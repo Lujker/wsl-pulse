@@ -972,11 +972,12 @@ void services(const Canvas& c) {
     c.text(30,112,276,32,busy?tr(L"Working…",L"Выполняется…"):report.empty()?L"—":report.front(),
         15,white,true);
     if(!busy) mainUI.button(c,306,113,108,30,Status,label(Status));
-    reportOffset=std::clamp(reportOffset,0,std::max(0,int(report.size())-15));
-    for(int i=0;i<14 && i+1+reportOffset<int(report.size());++i) {
+    int perColumn=report.size()>15?9:7;
+    reportOffset=std::clamp(reportOffset,0,std::max(0,int(report.size())-1-2*perColumn));
+    for(int i=0;i<2*perColumn && i+1+reportOffset<int(report.size());++i) {
         auto& line=report[i+1+reportOffset];
         if(line.empty()) continue;
-        int x=28+(i/7)*200,y=154+(i%7)*34;
+        int x=28+(i/perColumn)*200,y=154+(i%perColumn)*(238/perColumn);
         c.box(x,y+9,7,7,line[0]=='+'?mint:line[0]=='-'?orange:muted,4);
         auto name=line.substr(1);
         bool sys=name.starts_with(L"system/");
@@ -1668,6 +1669,8 @@ void setupAction(int id) {
                     L"Переход отменён или не выполнен. Проверьте планировщик. Восстановление Pulse не включено."));return;
             }
             storeText(L"Retired/"+selected,stored(L"ManagedTask"));
+            remember(L"PreviousLocalProfile",setting(L"LocalProfile",0));
+            remember(L"LocalProfile",0);
             scanScheduler();
         }
         if(r && (p.name!=selected || (!setup.transfer && !p.save()))) {
@@ -1725,6 +1728,8 @@ void setupAction(int id) {
                 if(r->pending.valid() || operation.valid()) {info(tr(L"Wait for the current operation.",L"Дождитесь завершения операции."));return;}
                 if(!changeBoot(panel,selected,-3)) {info(tr(L"Rollback not completed. Check Task Scheduler.",L"Откат не выполнен. Проверьте планировщик."));return;}
                 storeText(L"Takeover/"+selected,L"");storeText(L"Retired/"+selected,L"");
+                if(GetFileAttributesW(adapter.c_str())!=INVALID_FILE_ATTRIBUTES && setting(L"PreviousLocalProfile",0)==1)
+                    remember(L"LocalProfile",1);
                 *r=Runtime{};r->config=Policy::read(selected);
                 scanScheduler();recordEvent(selected,tr(L"External task restored",L"Прежняя задача восстановлена"));return;
             }

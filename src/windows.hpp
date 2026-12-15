@@ -42,6 +42,10 @@ inline ComPtr<ITaskService> scheduler() {
        FAILED(s->Connect(_variant_t(),_variant_t(),_variant_t(),_variant_t()))) return {};
     return s;
 }
+inline bool sameWindowsPath(const wstring& path,const wstring& expected) {
+    return !expected.empty() && path.size()==expected.size() &&
+        CompareStringOrdinal(path.data(),int(path.size()),expected.data(),int(expected.size()),TRUE)==CSTR_EQUAL;
+}
 inline bool owned(ITaskDefinition* def,const wstring& name) {
     ComPtr<IActionCollection> actions;ComPtr<IAction> action;ComPtr<IExecAction> exec;
     _bstr_t path,args,source;
@@ -51,7 +55,7 @@ inline bool owned(ITaskDefinition* def,const wstring& name) {
         source==_bstr_t(L"WSL Pulse / boot 1") && SUCCEEDED(def->get_Actions(&actions)) &&
         SUCCEEDED(actions->get_Count(&count)) && count==1 && SUCCEEDED(actions->get_Item(1,&action)) &&
         SUCCEEDED(action.As(&exec)) && SUCCEEDED(exec->get_Path(path.GetAddress())) &&
-        SUCCEEDED(exec->get_Arguments(args.GetAddress())) && path==_bstr_t(systemFile(L"wsl.exe").c_str()) &&
+        SUCCEEDED(exec->get_Arguments(args.GetAddress())) && path.length() && sameWindowsPath(path.GetBSTR(),systemFile(L"wsl.exe")) &&
         args==_bstr_t(bootCommand(name).c_str());
 }
 struct Scheduled {

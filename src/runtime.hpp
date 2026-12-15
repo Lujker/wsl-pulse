@@ -168,6 +168,24 @@ inline bool profileListener(const Policy& p,DWORD port) {
     for(auto& row:*linesOut) if(row.find(endpoint)!=wstring::npos) return true;
     return false;
 }
+// Optional, read-only snapshot from a local network monitor. Bits describe
+// endpoint checks, not service states. Ignore stale samples and future timestamps.
+inline bool recentSample(Number now,Number stamp) {
+    return stamp && stamp<=now && now-stamp<=90ULL*10000000;
+}
+inline std::optional<DWORD> networkChecks() {
+    auto root=L"SOFTWARE\\WSL Pulse\\Network\\"+userSid();
+    DWORD flags{},size=sizeof(flags);
+    if(RegGetValueW(HKEY_LOCAL_MACHINE,root.c_str(),L"Flags",RRF_RT_REG_DWORD,nullptr,&flags,&size)!=ERROR_SUCCESS) return {};
+    Number stamp{};size=sizeof(stamp);
+    if(RegGetValueW(HKEY_LOCAL_MACHINE,root.c_str(),L"Stamp",RRF_RT_REG_QWORD,nullptr,&stamp,&size)!=ERROR_SUCCESS) return {};
+    wchar_t status[32]{};size=sizeof(status);
+    if(RegGetValueW(HKEY_LOCAL_MACHINE,root.c_str(),L"Status",RRF_RT_REG_SZ,nullptr,status,&size)!=ERROR_SUCCESS ||
+       wcscmp(status,L"Active")) return {};
+    FILETIME now{};GetSystemTimeAsFileTime(&now);
+    if(!recentSample(value(now),stamp)) return {};
+    return flags;
+}
 inline Output profileReport(const Policy& p,bool ru) {
     if(!runningNow(p.name)) return std::vector<wstring>{p.name+(ru?L" · Выкл.":L" · Off")};
     auto states=queryStates(p.name,p.services);
@@ -179,6 +197,17 @@ inline Output profileReport(const Policy& p,bool ru) {
     auto web=setting((L"HttpPort/"+p.name).c_str(),0),listener=setting((L"Listener/"+p.name).c_str(),0);
     if(web) out.push_back((profileHttp(web)?L"+HTTP ":L"-HTTP ")+std::to_wstring(web));
     if(listener) out.push_back((profileListener(p,listener)?L"+TCP ":L"-TCP ")+std::to_wstring(listener));
+    auto reverse=setting((L"ReversePort/"+p.name).c_str(),0);
+    if(reverse) out.push_back((profileListener(p,reverse)?L"+TCP ":L"-TCP ")+std::to_wstring(reverse));
+    if(setting((L"NetworkChecks/"+p.name).c_str(),0)) {
+        auto flags=networkChecks();
+        auto check=[&](DWORD bits,const wchar_t* label){
+            out.push_back(wstring(!flags?L"?":(*flags&bits)==bits?L"+":L"-")+label);
+        };
+        check(3,L"SSH · LAN");
+        check(4,ru?L"HTTP · приложение":L"HTTP · app");
+        check(8,ru?L"HTTPS · через прокси":L"HTTPS · via proxy");
+    }
     return out;
 }
 // Stop timers before their dependencies. Restore only previously active units on failure.
@@ -205,7 +234,9 @@ inline bool stopGroup(const Policy& p,bool optionalOnly) {
             if(step.optional?(status!=L"inactive" && status!=L"failed"):status!=L"active") ok=false;
         }
         auto http=setting((L"HttpPort/"+p.name).c_str(),0),tcp=setting((L"Listener/"+p.name).c_str(),0);
-        if((http && !profileHttp(http)) || (tcp && !profileListener(p,tcp))) ok=false;
+        auto reverse=setting((L"ReversePort/"+p.name).c_str(),0);
+        if((http && !profileHttp(http)) || (tcp && !profileListener(p,tcp)) ||
+           (reverse && !profileListener(p,reverse))) ok=false;
     }
     if(ok && !optionalOnly) {
         ok=capture(systemFile(L"wsl.exe"),prefix(p.name)+L"sync",true,true,30000).has_value() &&

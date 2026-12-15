@@ -23,6 +23,11 @@ int main() {
     Unit system=demo;system.user=false;
     assert(!safeForLogin({{system,Change::Start}}));
     assert(!safeForLogin({}));
+    assert(sameWindowsPath(L"System32\\wsl.exe",L"system32\\WSL.EXE"));
+    assert(!sameWindowsPath(L"elsewhere\\wsl.exe",L"System32\\wsl.exe"));
+    assert(!sameWindowsPath(L"",L""));
+    assert(recentSample(910000000,10000000));
+    assert(!recentSample(910000001,10000000) && !recentSample(1,2) && !recentSample(1,0));
     Policy personal;
     personal.name=L"Demo";personal.login=true;personal.services=routine;
     auto restored=Policy::decode(personal.name,personal.encode());
