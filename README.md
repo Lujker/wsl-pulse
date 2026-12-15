@@ -8,6 +8,8 @@
 
 <p align="center"><a href="https://lujker.github.io/wsl-pulse/">Website</a> · <a href="README.ru.md">Русский</a> · <a href="https://github.com/Lujker/wsl-pulse/releases">Releases</a> · <a href="https://github.com/Lujker/wsl-pulse/issues">Report an issue</a></p>
 
+<p align="center"><a href="https://web.tribute.tg/d/WsB"><img src="docs/tribute.svg" width="130" height="32" alt="Support the project via Tribute"></a></p>
+
 **WSL Pulse** shows running Linux distributions, VM memory, Windows CPU, RAM and network traffic. Check the taskbar without opening a terminal or waking a stopped distribution.
 
 <p align="center"><img src="docs/taskbar.png" alt="Example of the expanded taskbar widget" width="400"></p>

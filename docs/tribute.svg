@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="130" height="32" viewBox="0 0 130 32">
+ <rect x=".5" y=".5" width="129" height="31" rx="9" fill="#192034" stroke="#67435c"/>
+ <path fill="#ff9ab9" d="M23 23 16 16C11 10 19 6 23 11 27 6 35 10 30 16Z"/>
+ <text x="42" y="21.5" fill="#fff" font-family="Segoe UI,Arial,sans-serif" font-weight="600" font-size="15">Tribute</text>
+ <path d="M104 20l8-8m-7 0h7v7" stroke="#ff9ab9" stroke-width="1.6" fill="none"/>
+</svg>

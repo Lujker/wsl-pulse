@@ -83,3 +83,7 @@ footer{padding:40px 0;color:#52637a;font-size:14px}
  footer{font-size:12px;gap:12px}pre{font-size:12px;padding-bottom:9px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.support{display:inline-flex;align-items:center;gap:7px;border-radius:9px;padding:7px 13px;background:#282135;border:1px solid #68415b;color:#ffb1cb;font-weight:600}
+.support:hover,.support:focus-visible{background:#462b43;color:white}
+footer{flex-wrap:wrap;gap:16px}
+@media(max-width:540px){nav .support{display:none}footer .support{justify-content:center;flex-basis:100%}}

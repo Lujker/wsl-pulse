@@ -8,6 +8,8 @@
 
 <p align="center"><a href="https://lujker.github.io/wsl-pulse/?lang=ru">Сайт</a> · <a href="README.md">English</a> · <a href="https://github.com/Lujker/wsl-pulse/releases">Версии</a> · <a href="https://github.com/Lujker/wsl-pulse/issues">Сообщить о проблеме</a></p>
 
+<p align="center"><a href="https://web.tribute.tg/d/WsB"><img src="docs/tribute.svg" width="130" height="32" alt="Поддержать проект через Tribute"></a></p>
+
 **WSL Pulse** показывает нагрузку Windows и состояние дистрибутивов Linux прямо на панели задач. Проверка не запускает остановленные дистрибутивы.
 
 <p align="center"><img src="docs/taskbar.png" alt="Расширенный индикатор на панели задач" width="400"></p>
