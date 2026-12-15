@@ -28,7 +28,7 @@ inline std::wstring systemFile(const wchar_t* name) {
 }
 
 using Output = std::optional<std::vector<std::wstring>>;
-inline Output capture(const std::wstring& exe, std::wstring cmd, bool listOnly) {
+inline Output capture(const std::wstring& exe, std::wstring cmd, bool listOnly, bool utf8=false) {
     if (exe.empty()) return {};
     SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
     Handle reader, writer;
@@ -48,6 +48,7 @@ inline Output capture(const std::wstring& exe, std::wstring cmd, bool listOnly) 
     Handle child(process.hProcess), thread(process.hThread);
     writer.reset();
     std::wstring output;
+    std::string raw;
     auto stopAt = GetTickCount64() + 6000;
     for (;;) {
         bool done = WaitForSingleObject(child.value, 25) == WAIT_OBJECT_0;
@@ -56,8 +57,9 @@ inline Output capture(const std::wstring& exe, std::wstring cmd, bool listOnly) 
             std::array<wchar_t,2048> buf{};
             DWORD n = 0;
             if (!ReadFile(reader.value, buf.data(), std::min(bytes, DWORD(sizeof(buf))), &n, nullptr)
-                || n % 2 || output.size() > 65536) return {};
-            output.append(buf.data(), n/2);
+                || (!utf8 && n % 2) || output.size() > 65536 || raw.size()>2097152) return {};
+            if(utf8) raw.append(reinterpret_cast<const char*>(buf.data()),n);
+            else output.append(buf.data(), n/2);
         } else if (done) break;
         if (listOnly && GetTickCount64() > stopAt) {
             // Only our list client, never a VM or service.
@@ -67,6 +69,12 @@ inline Output capture(const std::wstring& exe, std::wstring cmd, bool listOnly) 
     }
     DWORD code{};
     if (!GetExitCodeProcess(child.value, &code) || code) return {};
+    if(utf8 && !raw.empty()) {
+        auto n=MultiByteToWideChar(CP_UTF8,0,raw.data(),int(raw.size()),nullptr,0);
+        if(n<=0) return {};
+        output.resize(n);
+        MultiByteToWideChar(CP_UTF8,0,raw.data(),int(raw.size()),output.data(),n);
+    }
     return lines(output);
 }
 

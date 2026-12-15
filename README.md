@@ -10,7 +10,7 @@
 
 **WSL Pulse** shows running Linux distributions, VM memory, Windows CPU, RAM and network traffic. Check the taskbar without opening a terminal or waking a stopped distribution.
 
-<p align="center"><img src="docs/taskbar.png" alt="Example of the expanded taskbar widget" width="472"></p>
+<p align="center"><img src="docs/taskbar.png" alt="Example of the expanded taskbar widget" width="400"></p>
 
 ## Get WSL Pulse
 
@@ -36,12 +36,12 @@ The binaries are unsigned. Use the official releases linked above. Before updati
 
 Hover over a capsule for a live summary. Move the pointer into the preview to use its quick actions. Click a capsule to open the full dashboard. Escape or × hides it. Right-click for the menu and language switch.
 
-**Customize** lets you toggle the widget and preview, choose from seven metrics and reorder them with the arrows. Keep at least one metric selected. Click a metric name or the gear in its preview to edit it.
+**Customize** lets you toggle the widget and preview, choose from six metrics and drag the dotted handles to reorder them. Keep at least one metric selected. Click a metric name or the gear in its preview to edit it.
 
 - **Groups.** Choose Separate or one of three groups. Members share a capsule at the first member’s position. Each number keeps its own hover target.
-- **Previews.** Choose any two different sections from distributions, memory and VM, CPU and RAM graphs, network peaks, top CPU apps or top memory apps. Disable previews individually or for the whole bar.
-- **Shortcuts.** Use ‹ and › for three independent slots per metric. Choose No button to hide one. Overview shortcuts have their own settings.
-- **Network.** ↓ shows receive speed and ↑ shows transmit speed. K, M and G are binary units per second. Hover for full units and peaks over the last two minutes.
+- **Previews.** Choose any two different sections from distributions, pinned services, memory and VM, CPU and RAM graphs, network peaks, top CPU apps or top memory apps. Disable previews individually or for the whole bar.
+- **Shortcuts.** Click a slot to pick one of three independent actions per metric. Choose No button to hide one. Overview shortcuts have their own settings.
+- **Network.** Group download and upload together to stack two readings in one compact capsule. Hover over the top or bottom row separately. ↓ shows receive speed and ↑ shows transmit speed. K, M and G are binary units per second. Hover for full units and peaks over the last two minutes.
 - **Resources.** Switch between executable names and individual processes. Sort by CPU or resident memory, scroll and pause the list. Pause freezes the view only. Open Resource Monitor, Task Manager or Windows network settings for more controls.
 
 The monitor samples individual processes when the resource list or a top-app section is visible. CPU needs two samples. Protected processes may lack readings. Sums by executable name can count shared memory more than once. These are Windows processes. The WSL VM is listed as a whole.
@@ -56,15 +56,23 @@ Setup shortcuts request the widget on first use. A portable launch without flags
 
 The optional overlay follows the primary horizontal taskbar, beside the notification area or Argus. It stays visible on hover, hides for full-screen windows and never resizes Explorer. It can cover buttons on crowded taskbars. Disable it in the tray menu if space is limited. Mixed DPI and alternative shells have limited testing. When space is limited, put the most important metrics first. Preferences persist under `HKCU\Software\WSL Pulse` across restarts and upgrades.
 
+## Discover services
+
+Open **WSL** or click a distribution on the overview. Choose a running distribution with systemd. The WSL tab reads both the default Linux user’s service manager and the system manager. Type part of a unit name to filter the list. Use the star to pin a service. Choose **Pinned services** as a hover section for a timestamped snapshot of up to three pins.
+
+- The list combines runtime states from `list-units` with installed definitions from `list-unit-files`. An enabled or disabled entry describes startup policy. A failed query shows partial or unavailable data.
+- The selected distribution, pinned names and live refresh preferences stay under the current Windows account. Pins are separate for each distribution and service scope. Removing the star never stops a service.
+- Auto-refresh is off by default. When enabled it polls every 20 seconds while this tab is visible. Before each call Pulse checks the running list. WSL offers no atomic check-and-execute here, so avoid stopping a distribution during a scan. Names with spaces or quotes are unsupported. Service discovery needs `/usr/bin/systemctl` and does not request elevation.
+
 ## Privacy and integration
 
 Samples stay in memory. The app has no telemetry, accounts or remote API. Every 30 seconds it queries `wsl.exe --list --quiet` and `wsl.exe --list --running --quiet`. These can contact the WSL service. These list queries run no commands inside distributions. A question mark means the query failed. A dash means a reading is unavailable.
 
-**Services** is optional. A trusted shortcut at `%LOCALAPPDATA%\WSL Pulse\Controller.lnk` opens on click. An explicitly enabled local profile can instead supply a separate controller. No controller or service configuration ships in the release. Keep private settings and screenshots out of public reports.
+**Profile** is optional. A trusted shortcut at `%LOCALAPPDATA%\WSL Pulse\Controller.lnk` opens on click. An explicitly enabled local profile can instead supply a separate controller. No controller or service configuration ships in the release. Keep private settings and screenshots out of public reports.
 
 <details><summary>Local controller interface</summary>
 
-Use a trusted `%LOCALAPPDATA%\WSL Pulse\PulseControl.exe` and set the DWORD `LocalProfile` to 1 in the preferences key. Restart Pulse as a standard user. Opening Services requests `status`. Profile actions request confirmation before passing exactly one argument, `on`, `eco`, `restart` or `off`. The controller defines their effects. It must handle its own permissions and timeouts and exit when complete.
+Use a trusted `%LOCALAPPDATA%\WSL Pulse\PulseControl.exe` and set the DWORD `LocalProfile` to 1 in the preferences key. Restart Pulse as a standard user. Opening Profile requests `status`. Profile actions request confirmation before passing exactly one argument, `on`, `eco`, `restart` or `off`. The controller defines their effects. It must handle its own permissions and timeouts and exit when complete.
 
 Return UTF-16LE text on stdout with a summary line and up to 12 status lines prefixed by `+`, `-` or `?`. Prefix the summary with `!` for a diagnostic. Nonzero exit codes indicate failure. The monitor never invokes the controller during automatic sampling.
 

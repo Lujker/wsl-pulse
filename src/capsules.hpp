@@ -50,7 +50,7 @@ struct Capsules {
         if (dc) DeleteDC(dc);
     }
     void pill(float x,float length,Gdiplus::Color dot,const std::wstring& name,
-              const std::wstring& value,bool warning=false,bool left=true,bool right=true,bool net=false) {
+              const std::wstring& value,bool warning=false,bool left=true,bool right=true,bool net=false,int lane=0) {
         using namespace Gdiplus;
         if (!bits) return;
         Bitmap surface(w,h,w*4,PixelFormat32bppPARGB,static_cast<BYTE*>(bits));
@@ -68,17 +68,18 @@ struct Capsules {
         if(right) outline.AddArc(x+length-26.f,0.f,26.f,26.f,270.f,180.f);
         else outline.AddLine(x+length,0.f,x+length,26.f);
         outline.CloseFigure();
+        if(lane) g.SetClip(RectF(x,lane==1?0.f:13.f,length,13.f));
         g.FillPath(&bg,&outline);
         if(!left) g.FillRectangle(&label,x,9.f,0.65f,8.f);
         if(!net) g.FillEllipse(&accent,x+8.f,10.f,6.f,6.f);
         FontFamily face(L"Segoe UI");
         Font captionFont(&face,11.5f,FontStyleRegular,UnitPixel);
-        Font normal(&face,12.f,FontStyleRegular,UnitPixel);
+        Font normal(&face,lane?10.7f:12.f,FontStyleRegular,UnitPixel);
         StringFormat fmt(StringFormat::GenericTypographic());
         fmt.SetLineAlignment(StringAlignmentCenter);
         fmt.SetFormatFlags(StringFormatFlagsNoWrap);
-        float start=net?5.f:18.f;
-        RectF area(x+start,0.f,length-start-6.f,26.f);
+        float start=lane?8.f:net?5.f:18.f;
+        RectF area(x+start,lane==2?13.f:0.f,length-start-(lane?9.f:6.f),lane?13.f:26.f);
         g.DrawString(name.c_str(),-1,net?&normal:&captionFont,area,&fmt,net?&accent:&label);
         fmt.SetAlignment(StringAlignmentFar);
         g.DrawString(value.c_str(),-1,&normal,area,&fmt,&number);

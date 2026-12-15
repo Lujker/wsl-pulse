@@ -1,6 +1,7 @@
 #include "metrics.hpp"
 #include "capsules.hpp"
-#include "preferences.hpp"
+#include "discovery.hpp"
+#include <cwctype>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <cmath>
@@ -31,7 +32,7 @@ Processes processes;
 bool wantsProcesses() {
     if(page==Resources && IsWindowVisible(panel)) return !paused;
     auto b=prefs.details[current].blocks;
-    return IsWindowVisible(mini) && (b[0]>=TopCpu || b[1]>=TopCpu);
+    return IsWindowVisible(mini) && (b[0]==TopCpu || b[0]==TopRam || b[1]==TopCpu || b[1]==TopRam);
 }
 void prime() {
     if(wantsProcesses() && processes.items.empty()) resident(&processes);
@@ -113,6 +114,7 @@ bool hasController() {
 }
 wstring label(int id) {
     switch (id) {
+    case Machines: return L"WSL";
     case Resources: return tr(L"Resources",L"Ресурсы");
     case SystemMonitor: return tr(L"Resmon",L"Монитор ОС");
     case NetworkSettings: return tr(L"Network",L"Сеть Windows");
@@ -120,7 +122,7 @@ wstring label(int id) {
     case Tasks: return tr(L"Task Manager",L"Диспетчер");
     case Refresh: return tr(L"Refresh WSL",L"Обновить WSL");
     case Settings: return tr(L"Customize",L"Настроить");
-    case Controls: return tr(L"Services",L"Службы");
+    case Controls: return tr(L"Profile",L"Профиль");
     case Widget: return widget?tr(L"Hide widget",L"Скрыть виджет"):tr(L"Show widget",L"Виджет");
     case StartProfile: return tr(L"Start / Normal",L"Вкл. / Обычный");
     case SaveMemory: return tr(L"Eco",L"Экономный");
@@ -130,9 +132,10 @@ wstring label(int id) {
     default: return tr(L"Overview",L"Обзор");
     }
 }
-enum { Close=20, Preview, Reset, Toggle=30, Up=40, Down=50, Previous=60, Next=70,
-       Edit=80, Group=90, BackBlock=100, ForwardBlock=102, Enabled=104, ResetOne,
-       Grouped, SortCpu, SortRam, Pause };
+enum { Close=20, Preview, Reset, Toggle=30, Drag=40, Next=70,
+       Edit=80, Group=90, ForwardBlock=102, Enabled=104, ResetOne,
+       Grouped, SortCpu, SortRam, Pause, SelectMachine, AutoRead, ReadNow, Cancel, ClearSearch,
+       Filter=120, Pin=130, Distro=140, Pick=150 };
 struct Region { RECT area; int id; };
 struct Surface {
     int hot=-1;
@@ -174,32 +177,177 @@ wstring metricValue(int i) {
 wstring blockName(int i) {
     return std::array{tr(L"Distributions",L"Дистрибутивы"),tr(L"Memory and VM",L"Память и ВМ"),
         tr(L"CPU and RAM graphs",L"Графики CPU и ОЗУ"),tr(L"Network and peaks",L"Сеть и пики"),
-        tr(L"Top CPU apps",L"Лидеры по CPU"),tr(L"Top memory apps",L"Лидеры по ОЗУ")}[i];
+        tr(L"Top CPU apps",L"Лидеры по CPU"),tr(L"Top memory apps",L"Лидеры по ОЗУ"),tr(L"Pinned services",L"Избранные службы")}[i];
+}
+int picker=0,dragFrom=-1,dragTo=-1,dragY=0;
+void switches(const Canvas& c,int x,int y,int id,bool on) {
+    mainUI.regions.push_back({{c.p(x-6),c.p(y-8),c.p(x+40),c.p(y+26)},id});
+    c.box(x,y,34,18,on?mint:RGB(91,91,91),9);
+    c.box(x+(on?18:2),y+2,14,14,on?paper:white,7);
+}
+void shortcuts(const Canvas& c,int y,const Buttons& buttons) {
+    for(int i=0;i<3;i++) {
+        int x=16+i*140;
+        mainUI.button(c,x,y,132,52,Next+i,L"");
+        c.text(x+4,y+2,124,19,tr(L"Action ",L"Действие ")+to_wstring(i+1),11,muted,false,DT_CENTER);
+        c.text(x+4,y+20,124,27,label(buttons[i]),13,white,true,DT_CENTER);
+    }
+}
+void selector(const Canvas& c) {
+    bool blocks=picker>=ForwardBlock;
+    c.text(18,100,405,34,blocks?tr(L"Preview content",L"Содержимое сводки"):tr(L"Select an action",L"Выберите действие"),17,white,true);
+    int n=0;
+    for(int i=0;i<(blocks?int(BlockCount):int(choices.size()));i++) {
+        if(!blocks && !allowed(choices[i],hasController(),profile)) continue;
+        auto& d=prefs.details[std::max(0,editing)];
+        bool active=blocks?d.blocks[picker-ForwardBlock]==i:
+            (editing>=0?d.buttons:prefs.buttons)[picker-Next]==choices[i];
+        mainUI.button(c,16+210*(n%2),148+40*(n/2),202,34,Pick+i,
+            (active?wstring(L"✓   "):L"")+(blocks?blockName(i):label(choices[i])),active);
+        ++n;
+    }
+    mainUI.button(c,16,484,412,34,Cancel,tr(L"Cancel",L"Отмена"));
 }
 void editDetail(const Canvas& c) {
     auto& d=prefs.details[editing];
-    mainUI.button(c,16,101,83,30,Settings,tr(L"‹  Back",L"‹  Назад"));
-    c.text(111,101,208,30,metricName(editing),16,white,true);
-    mainUI.button(c,323,101,105,30,Enabled,d.enabled?tr(L"Preview on",L"Сводка вкл."):tr(L"Preview off",L"Сводка выкл."),d.enabled);
-    c.text(17,145,410,21,tr(L"GROUP   /   share one capsule",L"ГРУППА   /   объединить в одну капсулу"),12,muted,true);
-    for(int i=0;i<4;i++) mainUI.button(c,16+i*105,172,97,30,Group+i,
+    c.text(18,100,270,36,metricName(editing),18,white,true);
+    c.text(269,104,103,28,tr(L"Preview",L"Сводка"),13,muted,true,DT_RIGHT);
+    switches(c,388,109,Enabled,d.enabled);
+    c.text(18,149,400,21,tr(L"CAPSULE",L"ГРУППИРОВКА"),12,muted,true);
+    for(int i=0;i<4;i++) mainUI.button(c,16+i*105,177,97,32,Group+i,
         i?tr(L"Group ",L"Группа ")+to_wstring(i):tr(L"Separate",L"Отдельно"),i==d.group);
-    c.text(17,219,410,22,tr(L"HOVER PREVIEW   /   select two sections",L"ПРИ НАВЕДЕНИИ   /   выберите два блока"),12,muted,true);
+    c.text(18,228,410,22,tr(L"HOVER PREVIEW",L"ПРИ НАВЕДЕНИИ"),12,muted,true);
     for(int row=0;row<2;row++) {
-        int y=249+row*44;
-        mainUI.button(c,16,y,40,36,BackBlock+row,L"‹",false,20);
-        mainUI.button(c,62,y,320,36,ForwardBlock+row,to_wstring(row+1)+L"    "+blockName(d.blocks[row]));
-        mainUI.button(c,388,y,40,36,ForwardBlock+row,L"›",false,20);
+        int x=16+row*210;
+        mainUI.button(c,x,257,202,59,ForwardBlock+row,L"");
+        c.text(x+9,261,184,20,row?tr(L"Bottom",L"Снизу"):tr(L"Top",L"Сверху"),12,muted,false,DT_CENTER);
+        c.text(x+5,281,192,28,blockName(d.blocks[row]),14,white,true,DT_CENTER);
     }
-    c.text(18,346,410,25,tr(L"SHORTCUTS   /   only for this indicator",L"КНОПКИ   /   только для этого показателя"),12,muted,true);
-    for(int i=0;i<3;i++) {
-        int x=16+i*140;
-        mainUI.button(c,x,379,132,34,Next+i,label(d.buttons[i]));
-        mainUI.button(c,x,420,63,26,Previous+i,L"‹",false,18);
-        mainUI.button(c,x+69,420,63,26,Next+i,L"›",false,18);
-    }
+    c.text(18,336,410,25,tr(L"QUICK ACTIONS",L"БЫСТРЫЕ ДЕЙСТВИЯ"),12,muted,true);
+    shortcuts(c,368,d.buttons);
     mainUI.button(c,16,478,170,36,ResetOne,tr(L"Reset indicator",L"Сбросить индикатор"));
     mainUI.button(c,196,478,232,36,Settings,tr(L"Done",L"Готово"),true);
+}
+Catalog catalog;
+Watch watch;
+std::future<Catalog> discovery;
+int filter=0,unitScroll=0,menuScroll=0;
+ULONGLONG nextDiscovery=0,lastRead=0;
+bool pendingRead=false;
+wstring search;
+std::vector<Unit> visibleUnits;
+std::vector<wstring> machineMenu;
+bool isUp(const wstring& machine) {
+    for(auto& d:inventory.entries) if(d.name==machine) return inventory.known && d.running;
+    return false;
+}
+void selectMachine(wstring name) {
+    if(name!=watch.machine) {
+        watch.select(name);catalog={};unitScroll=0;search.clear();filter=0;lastRead=0;pendingRead=false;
+    }
+}
+void readServices() {
+    if(discovery.valid() || !isUp(watch.machine) || operation.valid()) {
+        pendingRead=true;
+        return;
+    }
+    pendingRead=false;
+    nextDiscovery=GetTickCount64()+20000;
+    discovery=std::async(std::launch::async,discover,watch.machine);
+}
+void discoveryTick() {
+    if(discovery.valid() && discovery.wait_for(std::chrono::milliseconds(0))==std::future_status::ready) {
+        auto result=discovery.get();
+        if(result.machine==watch.machine) {
+            catalog=std::move(result);
+            lastRead=GetTickCount64();
+            nextDiscovery=lastRead+20000;
+        }
+        InvalidateRect(panel,nullptr,FALSE);
+        InvalidateRect(mini,nullptr,FALSE);
+    }
+    if(page==Machines && IsWindowVisible(panel) && !discovery.valid() && !operation.valid() &&
+        isUp(watch.machine) && (pendingRead || (watch.live && GetTickCount64()>=nextDiscovery))) readServices();
+}
+wstring unitState(const Unit& u) {
+    if(u.active==L"active") return u.sub==L"running"?tr(L"Running",L"Работает"):u.sub;
+    if(u.active==L"failed") return tr(L"Failed",L"Ошибка");
+    if(u.active==L"inactive") return tr(L"Inactive",L"Остановлена");
+    if(!u.active.empty()) return u.active;
+    return u.startup.empty()?L"—":u.startup;
+}
+COLORREF unitColor(const Unit& u) {
+    return u.active==L"active"?mint:u.active==L"failed"?orange:muted;
+}
+void unitList(const Canvas& c) {
+    bool up=isUp(watch.machine);
+    bool ready=up && catalog.running && watch.machine==catalog.machine;
+    if(picker==SelectMachine) {
+        c.text(18,96,400,34,tr(L"Choose a distribution",L"Выберите дистрибутив"),16,white,true);
+        menuScroll=std::clamp(menuScroll,0,std::max(0,int(machineMenu.size())-8));
+        for(int i=0;i<8 && i+menuScroll<int(machineMenu.size());i++) {
+            auto& name=machineMenu[i+menuScroll];
+            mainUI.button(c,16,143+i*41,412,35,Pick+i,name+(isUp(name)?L"   •   ON":L"   •   OFF"),name==watch.machine);
+        }
+        mainUI.button(c,16,481,412,34,Cancel,tr(L"Cancel",L"Отмена"));
+        return;
+    }
+    mainUI.button(c,16,100,206,34,SelectMachine,watch.machine.empty()?tr(L"Choose WSL",L"Выбрать WSL"):watch.machine);
+    mainUI.button(c,228,100,97,34,AutoRead,tr(L"Live 20s",L"Авто 20 с"),watch.live);
+    mainUI.button(c,331,100,97,34,ReadNow,discovery.valid()?L"…":tr(L"Refresh",L"Обновить"));
+    for(int i=0;i<4;i++) {
+        auto title=std::array{tr(L"All",L"Все"),tr(L"User",L"Личные"),tr(L"System",L"Система"),tr(L"★ Pinned",L"★ Избранное")}[i];
+        mainUI.button(c,16+105*i,143,97,30,Filter+i,title,filter==i,12);
+    }
+    c.box(16,182,412,31,card,6);
+    c.text(27,182,350,31,search.empty()?tr(L"Type to filter services…",L"Начните вводить имя службы…"):search,13,search.empty()?muted:white);
+    if(!search.empty()) mainUI.button(c,396,182,32,31,ClearSearch,L"×");
+    visibleUnits.clear();
+    if(ready) for(auto& u:catalog.units) {
+        if(filter==1 && !u.user) continue;
+        if(filter==2 && u.user) continue;
+        if(filter==3 && !watch.stars.contains(u.id())) continue;
+        if(!search.empty() && std::search(u.name.begin(),u.name.end(),search.begin(),search.end(),
+           [](wchar_t a,wchar_t b){return towlower(a)==towlower(b);})==u.name.end()) continue;
+        visibleUnits.push_back(u);
+    }
+    if(filter==3) for(auto& id:watch.stars) {
+        if(ready && std::any_of(catalog.units.begin(),catalog.units.end(),[&](auto& u){return u.id()==id;})) continue;
+        auto name=id.substr(id.find(L'/')+1);
+        if(search.empty() || name.find(search)!=wstring::npos)
+            visibleUnits.push_back({name,L"",L"",L"",id.starts_with(L"user/")});
+    }
+    auto count=int(visibleUnits.size());
+    unitScroll=std::clamp(unitScroll,0,std::max(0,count-7));
+    c.box(16,222,412,240,card,8);
+    for(int i=0;i<7 && i+unitScroll<count;i++) {
+        const auto& u=visibleUnits[i+unitScroll];
+        bool pinned=watch.stars.contains(u.id());
+        int y=226+33*i;
+        mainUI.button(c,21,y,31,28,Pin+i,pinned?L"★":L"☆",pinned,16);
+        c.text(59,y,235,28,u.name.substr(0,u.name.size()-8),13,white);
+        c.text(292,y,21,28,u.user?L"U":L"S",11,muted,true,DT_CENTER);
+        c.text(314,y,100,28,unitState(u),12,unitColor(u),true,DT_RIGHT);
+    }
+    if(count>7) c.box(420,232+198*unitScroll/(count-7),3,18,muted,2);
+    if(!count) {
+        wstring msg=!inventory.known?tr(L"WSL status unavailable",L"Нет данных о WSL"):
+            watch.machine.empty()?tr(L"No distributions",L"Нет дистрибутивов"):
+            !up?tr(L"Stopped • No service queries",L"Остановлен • службы не опрашиваются"):
+            discovery.valid()?tr(L"Reading systemd…",L"Чтение systemd…"):
+            !validMachine(watch.machine)?tr(L"Unsupported distribution name",L"Имя дистрибутива не поддерживается"):
+            !ready?tr(L"Refresh to inspect systemd",L"Нажмите «Обновить» для проверки systemd"):
+            !catalog.userOk && !catalog.systemOk?tr(L"systemd unavailable",L"Нет доступа к systemd"):
+            filter==3?tr(L"Use ☆ to pin a service",L"Нажмите ☆ рядом с нужной службой"):
+            tr(L"No matches",L"Нет совпадений");
+        c.text(23,308,397,56,msg,14,muted,false,DT_CENTER);
+    }
+    auto status=ready?to_wstring(count)+tr(L" entries  ·  ",L" записей  ·  ")+to_wstring((GetTickCount64()-lastRead)/1000)+tr(L"s ago",L" с назад"):
+        tr(L"Only running distributions",L"Только работающие дистрибутивы");
+    if(ready && catalog.partial) status+=tr(L"  ·  Partial data",L"  ·  Данные неполные");
+    c.text(18,465,410,26,status,12,ready && catalog.partial?orange:muted);
+    c.text(18,491,410,26,tr(L"U user   S system   ·   enabled / disabled refer to startup",
+        L"U личная   S системная   ·   enabled / disabled — автозапуск"),12,muted);
 }
 wstring appTitle(const App& a,bool byName) {
     if(!byName) return a.name+L"   #"+to_wstring(a.pid);
@@ -236,34 +384,49 @@ void resources(const Canvas& c) {
     mainUI.button(c,296,489,132,31,NetworkSettings,label(NetworkSettings));
 }
 void preferences(const Canvas& c) {
+    if(picker) return selector(c);
     if(editing>=0) return editDetail(c);
-    auto toggle=[&](int x,int y,int w,int id,const wstring& title,bool on) {
-        mainUI.button(c,x,y,w,30,id,(on?L"✓   ":L"○   ")+title,on);
-    };
-    toggle(16,100,202,Widget,tr(L"Taskbar widget",L"На панели задач"),widget);
-    toggle(226,100,202,Preview,tr(L"Hover preview",L"При наведении"),prefs.preview);
-    c.text(18,134,410,24,tr(L"INDICATORS    /    click a name to customize",L"ИНДИКАТОРЫ    /    нажмите название для настройки"),12,muted,true);
-    for(int row=0;row<7;row++) {
-        int i=prefs.order[row],y=160+row*31;
+    for(int i=0;i<2;++i) {
+        int x=16+i*210;
+        c.box(x,98,202,39,card,7);
+        c.text(x+10,98,143,39,i?tr(L"On hover",L"При наведении"):tr(L"Taskbar",L"Панель задач"),13,white,true);
+        switches(c,x+156,108,i?Preview:Widget,i?prefs.preview:widget);
+    }
+    c.text(18,141,410,24,tr(L"Drag the dots to reorder • Click a name to edit",
+        L"Тяните за точки для сортировки • Нажмите имя для настройки"),12,muted);
+    auto row=[&](int pos,int y,bool moving) {
+        int i=prefs.order[pos];
         bool on=(prefs.mask&(1u<<i))!=0;
-        mainUI.button(c,16,y,26,26,Toggle+i,on?L"✓":L"○",on);
         int g=prefs.details[i].group;
-        mainUI.button(c,48,y,178,26,Edit+i,metricName(i)+L"   ›",false,12);
-        c.text(231,y,92,26,metricValue(i),12,on?white:muted,false,DT_RIGHT);
-        c.text(324,y,30,26,g?tr(L"G",L"Г")+to_wstring(g):L"·",12,muted,true,DT_CENTER);
-        if(row) mainUI.button(c,358,y,32,26,Up+row,L"↑");
-        if(row<6) mainUI.button(c,396,y,32,26,Down+row,L"↓");
+        c.box(16,y,412,35,moving?RGB(68,68,68):mainUI.hot==Edit+i?faint:card,6);
+        for(int a=0;a<2;a++) for(int b=0;b<3;b++)
+            c.box(29+a*5,y+11+b*5,2,2,muted,1);
+        c.text(50,y,162,35,metricName(i),13,on?white:muted,true);
+        c.text(207,y,98,35,metricValue(i),12,muted,false,DT_RIGHT);
+        c.box(316,y+7,51,21,faint,6);
+        c.text(316,y+7,51,21,g?tr(L"Grp ",L"Гр. ")+to_wstring(g):L"—",11,muted,true,DT_CENTER);
+        mainUI.regions.push_back({{c.p(16),c.p(y),c.p(48),c.p(y+35)},Drag+pos});
+        mainUI.regions.push_back({{c.p(48),c.p(y),c.p(374),c.p(y+35)},Edit+i});
+        switches(c,382,y+8,Toggle+i,on);
+    };
+    for(int i=0;i<6;i++) {
+        if(i==dragFrom) continue;
+        int pos=i;
+        if(dragFrom>=0) {
+            if(i>dragFrom && i<=dragTo) --pos;
+            if(i<dragFrom && i>=dragTo) ++pos;
+        }
+        row(i,169+pos*39,false);
     }
-    c.text(18,377,410,26,tr(L"QUICK ACTIONS    /    overview",L"БЫСТРЫЕ КНОПКИ    /    обзор"),12,muted,true);
-    for(int i=0;i<3;i++) {
-        int x=16+i*140;
-        mainUI.button(c,x,408,132,34,Next+i,label(prefs.buttons[i]));
-        mainUI.button(c,x,447,63,25,Previous+i,L"‹",false,18);
-        mainUI.button(c,x+69,447,63,25,Next+i,L"›",false,18);
+    if(dragFrom>=0) {
+        c.box(16,169+dragTo*39,412,35,faint,6);
+        row(dragFrom,std::clamp(dragY-17,169,364),true);
     }
-    mainUI.button(c,16,488,128,30,Reset,tr(L"Defaults",L"Сбросить"));
-    c.text(152,488,275,30,limited?tr(L"Only metrics that fit are shown",L"Видны только поместившиеся метрики"):
-        tr(L"Changes are saved automatically",L"Изменения сохраняются сразу"),12,muted,false,DT_RIGHT);
+    c.text(18,405,410,23,tr(L"OVERVIEW SHORTCUTS",L"КНОПКИ ОБЗОРА"),12,muted,true);
+    shortcuts(c,430,prefs.buttons);
+    mainUI.button(c,16,493,103,28,Reset,tr(L"Defaults",L"Сбросить"));
+    c.text(125,492,301,30,limited?tr(L"Some indicators do not fit",L"Часть показателей не помещается"):
+        tr(L"Group members stay together",L"Участники группы остаются рядом"),12,muted,false,DT_RIGHT);
 }
 void services(const Canvas& c) {
     c.box(16,104,412,298,card,9);
@@ -318,7 +481,20 @@ void section(const Canvas& c,int y,int block) {
         return;
     }
     c.text(23,y+4,200,23,blockName(block),13,muted,true);
-    if(block==MemoryInfo) {
+    if(block==Favorites) {
+        c.text(236,y+4,105,23,watch.machine,12,muted,false,DT_RIGHT);
+        if(watch.stars.empty()) c.text(23,y+34,310,25,tr(L"Pin services in WSL",L"Выберите службы во вкладке WSL"),13,muted);
+        int i=0;
+        for(auto& id:watch.stars) {
+            if(i==3) break;
+            auto item=std::find_if(catalog.units.begin(),catalog.units.end(),[&](auto& u){return u.id()==id;});
+            bool available=isUp(watch.machine) && catalog.running && item!=catalog.units.end();
+            int b=y+26+20*i++;
+            c.text(23,b,200,20,id.substr(id.find(L'/')+1),12,white);
+            c.text(227,b,116,20,available?unitState(*item):L"—",12,available?unitColor(*item):muted,true,DT_RIGHT);
+        }
+        if(lastRead && isUp(watch.machine)) c.text(164,y+4,68,23,to_wstring((GetTickCount64()-lastRead)/1000)+tr(L"s",L" с"),11,muted);
+    } else if(block==MemoryInfo) {
         c.text(191,y+4,152,23,L"VM   "+vmText(),13,white,true,DT_RIGHT);
         c.text(23,y+28,319,25,metricValue(6)+tr(L" free of ",L" свободно из ")+(sample.total?gb(sample.total):L"—"),15,white,true);
         c.box(23,y+65,319,6,faint,3);
@@ -371,11 +547,12 @@ void paintPanel(const Canvas& c) {
     c.text(54,5,170,41,L"WSL Pulse",19,white,true);
     c.text(222,6,162,40,state(),14,muted,true,DT_RIGHT);
     mainUI.button(c,396,10,32,31,Close,L"×",false,20);
-    int n=hasController()?4:3;
+    int n=hasController()?5:4;
     for(int i=0;i<n;++i) {
-        int id=i==0?Open:i==1?Resources:i==n-1?Settings:Controls;
-        mainUI.button(c,16+i*420/n,53,420/n-8,32,id,label(id),page==id);
+        int id=i==0?Open:i==1?Resources:i==2?Machines:i==n-1?Settings:Controls;
+        mainUI.button(c,16+i*420/n,53,420/n-8,32,id,label(id),page==id,n==5?12:13);
     }
+    if(page==Machines) return unitList(c);
     if(page==Resources) return resources(c);
     if(page==Settings) return preferences(c);
     if(page==Controls) return services(c);
@@ -404,6 +581,8 @@ void paintPanel(const Canvas& c) {
     }
     for (int i=0;i<rows && i+scroll<int(inventory.entries.size());++i) {
         auto& d=inventory.entries[i+scroll]; int y=296+i*27;
+        mainUI.regions.push_back({{c.p(25),c.p(y),c.p(415),c.p(y+26)},Distro+i});
+        if(mainUI.hot==Distro+i) c.box(25,y,390,26,faint,4);
         c.box(31,y+10,7,7,d.running?mint:RGB(115,115,115),4);
         c.text(48,y,251,26,d.name,14,white);
         c.text(300,y,110,26,d.running?tr(L"Running",L"Работает"):tr(L"Stopped",L"Остановлен"),
@@ -442,6 +621,9 @@ void paint(HWND hwnd) {
 bool fullScreen(HWND bar) {
     auto front=GetForegroundWindow();
     if (!front || front==bar || front==panel || front==GetShellWindow()) return false;
+    wchar_t kind[128]{};
+    GetClassNameW(front,kind,128);
+    if(!wcscmp(kind,L"WorkerW") || !wcscmp(kind,L"Progman") || IsIconic(front)) return false;
     MONITORINFO m{}; m.cbSize=sizeof(m);
     RECT frame{};
     if (!GetMonitorInfoW(MonitorFromWindow(bar,MONITOR_DEFAULTTOPRIMARY),&m) ||
@@ -453,24 +635,37 @@ bool fullScreen(HWND bar) {
 bool stripHot=false;
 DWORD shown=3;
 int bandWidth=168;
-struct Segment { int id,x; bool left,right; };
+struct Segment { int id,x; bool left,right; int lane=0; };
 std::vector<Segment> band;
 void chooseMetrics(int room) {
     band.clear();shown=0;bandWidth=0;
     for(auto i:prefs.layout()) {
         if(i<0) break;
+        if(i==6) continue;
         bool join=!band.empty() && prefs.together(band.back().id,i);
-        int x=bandWidth+(join||band.empty()?0:4);
-        if(x+lengths[i]>room) break;
-        if(join) band.back().right=false;
-        band.push_back({i,x,!join,true});
-        bandWidth=x+lengths[i];
+        bool paired=join && i>=4 && band.back().id>=4;
+        if(paired) {
+            band.back().lane=1;
+            band.push_back({i,band.back().x,band.back().left,true,2});
+        } else {
+            int x=bandWidth+(join||band.empty()?0:4);
+            if(x+lengths[i]>room) break;
+            if(join) {
+                if(band.back().lane==2) band[band.size()-2].right=false;
+                band.back().right=false;
+            }
+            band.push_back({i,x,!join,true});
+            bandWidth=x+lengths[i];
+        }
         shown|=1u<<i;
     }
-    limited=shown!=prefs.mask;
+    limited=shown!=(prefs.mask&63);
 }
-int metricAt(int pixel) {
-    for(auto s:band) if(pixel>=MulDiv(s.x,dpi,96) && pixel<MulDiv(s.x+lengths[s.id],dpi,96)) return s.id;
+int metricAt(int pixel,int y=0) {
+    for(auto s:band) {
+        if(s.lane && s.lane!=(y<MulDiv(13,dpi,96)?1:2)) continue;
+        if(pixel>=MulDiv(s.x,dpi,96) && pixel<MulDiv(s.x+lengths[s.id],dpi,96)) return s.id;
+    }
     return -1;
 }
 wstring compactSpeed(Number bytes) {
@@ -495,7 +690,7 @@ void drawStrip() {
         auto val=net && sample.network?compactSpeed(i==4?sample.network->down:sample.network->up):metricValue(i);
         art.hover=stripHot && i==current;
         art.pill(float(s.x),float(lengths[i]),dots[i],names[i],val,
-            (i==2 && sample.cpu>=90)||(i==3 && sample.memory>=88),s.left,s.right,net);
+            (i==2 && sample.cpu>=90)||(i==3 && sample.memory>=88),s.left,s.right,net,s.lane);
     }
     art.display(strip);
 }
@@ -531,10 +726,15 @@ void locateStrip() {
     if (!widget) {limited=false;return hide();}
     HWND bar=FindWindowW(L"Shell_TrayWnd",nullptr);
     if (!bar || !IsWindowVisible(bar) || fullScreen(bar)) return hide();
-    HWND anchor=FindWindowExW(bar,nullptr,L"ArgusTaskbarMonitor",nullptr);
-    if (!anchor || !IsWindowVisible(anchor)) anchor=FindWindowExW(bar,nullptr,L"TrayNotifyWnd",nullptr);
     RECT bounds{}, edge{};
-    if (!anchor || !GetWindowRect(bar,&bounds) || !GetWindowRect(anchor,&edge)) return hide();
+    if(!GetWindowRect(bar,&bounds)) return hide();
+    HWND anchor=FindWindowExW(bar,nullptr,L"ArgusTaskbarMonitor",nullptr);
+    auto valid=[&] {
+        return anchor && IsWindowVisible(anchor) && GetWindowRect(anchor,&edge) &&
+            edge.left>(bounds.left+bounds.right)/2 && edge.right>edge.left && edge.left<bounds.right;
+    };
+    if(!valid()) anchor=FindWindowExW(bar,nullptr,L"TrayNotifyWnd",nullptr);
+    if(!valid()) return hide();
     int gap=MulDiv(4,dpi,96);
     int room=edge.left-gap-(bounds.left+bounds.right)/2;
     auto old=shown;
@@ -542,10 +742,12 @@ void locateStrip() {
     if(!shown) return hide();
     int w=MulDiv(bandWidth,dpi,96),h=MulDiv(Capsules::height,dpi,96);
     int x=edge.left-w-MulDiv(4,dpi,96),y=(bounds.top+bounds.bottom-h)/2;
-    if (bounds.bottom-bounds.top<h || bounds.right-bounds.left<900 ||
+    if (bounds.bottom-bounds.top<h || bounds.right-bounds.left<480 ||
         x<bounds.left+(bounds.right-bounds.left)/2 || y<bounds.top) return hide();
     RECT r{};
-    if (old!=shown || !IsWindowVisible(strip) || !GetWindowRect(strip,&r) || r.left!=x || r.top!=y ||
+    auto covering=WindowFromPoint(POINT{x+MulDiv(16,dpi,96),y+h/2});
+    bool behind=covering==bar || (covering && IsChild(bar,covering));
+    if (behind || old!=shown || !IsWindowVisible(strip) || !GetWindowRect(strip,&r) || r.left!=x || r.top!=y ||
         r.right-r.left!=w || r.bottom-r.top!=h) {
         drawStrip();
         SetWindowPos(strip,HWND_TOPMOST,x,y,w,h,SWP_NOACTIVATE|SWP_SHOWWINDOW);
@@ -611,6 +813,10 @@ void launch(const wstring& path) {
                     L"WSL Pulse",MB_OK|MB_ICONWARNING);
 }
 void startOperation(int id) {
+    if(discovery.valid() && id!=Status) {
+        MessageBoxW(panel,tr(L"Wait for the service scan to finish.",L"Дождитесь окончания проверки служб."),L"WSL Pulse",MB_OK);
+        return;
+    }
     if(!profile || operation.valid() || id<StartProfile || id>Status) return;
     if(id!=Status) {
         auto warn=id==StartProfile?tr(L"Start the configured services?",L"Запустить настроенные службы?"):
@@ -631,6 +837,52 @@ void command(int id) {
     if(id==Exit && !operation.valid()) {DestroyWindow(panel);return;}
     if(id==SystemMonitor) launch(systemFile(L"resmon.exe"));
     if(id==NetworkSettings) launch(L"ms-settings:network-status");
+    if(id==Cancel) {picker=0;InvalidateRect(panel,nullptr,FALSE);return;}
+    if(id>=Pick && id<Pick+16 && picker) {
+        int i=id-Pick;
+        if(picker==SelectMachine) {
+            if(i+menuScroll<int(machineMenu.size())) {
+                selectMachine(machineMenu[i+menuScroll]);
+                storeText(L"Distribution",watch.machine);
+                readServices();
+            }
+        } else if(picker>=ForwardBlock && i<BlockCount && editing>=0) {
+            auto& blocks=prefs.details[editing].blocks;
+            int slot=picker-ForwardBlock;
+            if(blocks[1-slot]==i) std::swap(blocks[0],blocks[1]);
+            else blocks[slot]=i;
+            prefs.save();
+        } else if(picker>=Next && picker<Next+3 && i<int(choices.size()) && allowed(choices[i],hasController(),profile)) {
+            (editing>=0?prefs.details[editing].buttons:prefs.buttons)[picker-Next]=choices[i];
+            prefs.save();
+        }
+        picker=0;InvalidateRect(panel,nullptr,FALSE);return;
+    }
+    if(id==SelectMachine) {
+        machineMenu.clear();menuScroll=0;
+        for(auto& d:inventory.entries) machineMenu.push_back(d.name);
+        picker=SelectMachine;
+    }
+    if(id==AutoRead && !watch.machine.empty()) {
+        watch.live=!watch.live;watch.save();
+        if(watch.live) readServices();
+    }
+    if(id==ReadNow) {refreshInventory();readServices();}
+    if(id>=Filter && id<Filter+4) {filter=id-Filter;unitScroll=0;}
+    if(id==ClearSearch) {search.clear();unitScroll=0;}
+    if(id>=Pin && id<Pin+7 && unitScroll+id-Pin<int(visibleUnits.size())) {
+        auto keyId=visibleUnits[unitScroll+id-Pin].id();
+        if(!watch.stars.erase(keyId)) watch.stars.insert(keyId);
+        watch.save();
+    }
+    if(id>=Distro && id<Distro+rows && scroll+id-Distro<int(inventory.entries.size())) {
+        selectMachine(inventory.entries[scroll+id-Distro].name);
+        storeText(L"Distribution",watch.machine);
+        id=Machines;
+    }
+    if((id>=Next && id<Next+3) || id==ForwardBlock || id==ForwardBlock+1) {
+        picker=id;InvalidateRect(panel,nullptr,FALSE);return;
+    }
     if(id==Grouped) {grouped=!grouped;offset=0;}
     if(id==SortCpu || id==SortRam) {sortCpu=id==SortCpu;offset=0;}
     if(id==Pause) {paused=!paused;if(!paused) processes={};}
@@ -639,9 +891,11 @@ void command(int id) {
     if(id==Controls && !profile) {if(hasController()) launch(controllerPath);return;}
     if(id==Settings) editing=-1;
     if(id>=Edit && id<Edit+7) {editing=id-Edit;id=Settings;}
-    if(id==Open || id==Resources || id==Settings || id==Controls || (id>=StartProfile && id<=Status)) {
+    if(id==Open || id==Machines || id==Resources || id==Settings || id==Controls || (id>=StartProfile && id<=Status)) {
         page=id>=StartProfile && id<=Status?Controls:id;
+        picker=0;
         if(!IsWindowVisible(panel)) present();
+        if(page==Machines) {refreshInventory();readServices();}
         if(page==Resources) prime(); else paused=false;
         if(page==Controls) startOperation(id==Controls?Status:id);
         if(page==Open) refreshInventory();
@@ -661,26 +915,9 @@ void command(int id) {
             Preferences factory;factory.defaults(hasController());
             d=factory.details[editing];
         }
-        if(id>=BackBlock && id<ForwardBlock+2) {
-            int row=(id-BackBlock)%2;
-            auto& block=d.blocks[row];
-            do {block=(block+(id>=ForwardBlock?1:BlockCount-1))%BlockCount;}
-            while(block==d.blocks[1-row]);
-        }
     }
     if(id==Preview) prefs.preview=!prefs.preview;
-    if(id>=Toggle && id<Toggle+7) prefs.toggle(id-Toggle);
-    if(id>Up && id<Up+7) std::swap(prefs.order[id-Up],prefs.order[id-Up-1]);
-    if(id>=Down && id<Down+6) std::swap(prefs.order[id-Down],prefs.order[id-Down+1]);
-    if((id>=Previous && id<Previous+3)||(id>=Next && id<Next+3)) {
-        auto& a=(editing>=0?prefs.details[editing].buttons:prefs.buttons)[id%10];
-        int i=int(std::find(choices.begin(),choices.end(),a)-choices.begin());
-        int n=int(choices.size());
-        do {
-            i=(i+(id>=Next?1:n-1))%n;
-            a=choices[i];
-        } while(!allowed(a,hasController(),profile));
-    }
+    if(id>=Toggle && id<Toggle+6) prefs.toggle(id-Toggle);
     if(id>=Preview && id<=ResetOne) prefs.save();
     if(id==Widget || id==Language || (id>=Preview && id<=ResetOne)) {
         dismiss();locateStrip();drawStrip();
@@ -692,6 +929,7 @@ void menu() {
     dismiss();
     auto m=CreatePopupMenu();
     AppendMenuW(m,MF_STRING,4,tr(L"Open WSL Pulse",L"Открыть WSL Pulse"));
+    AppendMenuW(m,MF_STRING,Machines,tr(L"WSL services",L"Службы WSL"));
     AppendMenuW(m,MF_STRING,5,tr(L"Refresh WSL",L"Обновить WSL"));
     AppendMenuW(m,MF_STRING|(widget?MF_CHECKED:0),2,tr(L"Taskbar widget",L"Виджет на панели задач"));
     AppendMenuW(m,MF_STRING,Settings,tr(L"Customize widget",L"Настроить виджет"));
@@ -710,7 +948,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
         case WM_SETCURSOR: SetCursor(LoadCursorW(nullptr,IDC_HAND));return TRUE;
         case WM_MOUSEMOVE: {
-            int i=metricAt(short(LOWORD(lp)));
+            int i=metricAt(short(LOWORD(lp)),short(HIWORD(lp)));
             if(i<0) return 0;
             if(!stripHot || i!=current) {
                 TRACKMOUSEEVENT tracking{sizeof(tracking),TME_LEAVE,strip,0};
@@ -736,7 +974,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
             }
             return 0;
         case WM_LBUTTONUP:
-            page=Open;present();
+            picker=0;page=Open;present();
             return 0;
         case WM_RBUTTONUP: menu();return 0;
         }
@@ -746,12 +984,37 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
     if(msg==WM_PAINT) {paint(hwnd);return 0;}
     if(msg==WM_ERASEBKGND) return 1;
     auto& ui=hwnd==mini?miniUI:mainUI;
+    if(hwnd==panel && msg==WM_LBUTTONDOWN) {
+        int h=ui.hit(lp);
+        if(h>=Drag && h<Drag+6) {
+            dragFrom=dragTo=h-Drag;
+            dragY=MulDiv(short(HIWORD(lp)),96,dpi);
+            SetCapture(panel);
+            InvalidateRect(panel,nullptr,FALSE);return 0;
+        }
+    }
+    if(hwnd==panel && dragFrom>=0) {
+        bool cancel=msg==WM_CAPTURECHANGED || msg==WM_CANCELMODE || (msg==WM_KEYDOWN && wp==VK_ESCAPE);
+        if(msg==WM_MOUSEMOVE || msg==WM_LBUTTONUP || cancel) {
+            dragY=MulDiv(short(HIWORD(lp)),96,dpi);
+            dragTo=std::clamp((dragY-169)/39,0,5);
+            if(msg==WM_LBUTTONUP || cancel) {
+                if(!cancel) {
+                    prefs.move(dragFrom,dragTo);
+                    prefs.save();locateStrip();drawStrip();
+                }
+                dragFrom=dragTo=-1;
+                if(GetCapture()==panel) ReleaseCapture();
+            } else SetCursor(LoadCursorW(nullptr,IDC_SIZEALL));
+            InvalidateRect(panel,nullptr,FALSE);return 0;
+        }
+    }
     if(msg==WM_MOUSEMOVE) {
         TRACKMOUSEEVENT tracking{sizeof(tracking),TME_LEAVE,hwnd,0};
         TrackMouseEvent(&tracking);
         int h=ui.hit(lp);
         if(h!=ui.hot) {ui.hot=h;InvalidateRect(hwnd,nullptr,FALSE);}
-        SetCursor(LoadCursorW(nullptr,h>=0?IDC_HAND:IDC_ARROW));return 0;
+        SetCursor(LoadCursorW(nullptr,h>=Drag && h<Drag+6?IDC_SIZEALL:h>=0?IDC_HAND:IDC_ARROW));return 0;
     }
     if(msg==WM_MOUSELEAVE) {
         ui.hot=-1;InvalidateRect(hwnd,nullptr,FALSE);
@@ -769,14 +1032,21 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         if(msg==WM_RBUTTONUP) {menu();return 0;}
         return DefWindowProcW(hwnd,msg,wp,lp);
     }
-    if (taskbarCreated && msg==taskbarCreated) {tooltip(NIM_ADD);return 0;}
+    if (taskbarCreated && msg==taskbarCreated) {tooltip(NIM_ADD);dismiss();locateStrip();drawStrip();return 0;}
     switch (msg) {
     case showPanel: present();return 0;
     case WM_TIMER:
+        if(wp==2) discoveryTick();
         if (wp==1) tick();
         if (wp==2 && scanning.valid() &&
             scanning.wait_for(std::chrono::milliseconds(0))==std::future_status::ready) {
             inventory=scanning.get();checked=true;
+            if(inventory.known && !inventory.entries.empty() &&
+               std::none_of(inventory.entries.begin(),inventory.entries.end(),[](auto& d){return d.name==watch.machine;})) {
+                selectMachine(inventory.entries.front().name);
+                if(page==Machines && IsWindowVisible(panel)) readServices();
+            }
+            if(!isUp(watch.machine)) {catalog={};lastRead=0;pendingRead=false;}
             scroll=std::min(scroll,std::max(0,int(inventory.entries.size())-rows));
             tooltip(NIM_MODIFY);
             InvalidateRect(panel,nullptr,FALSE);drawStrip();
@@ -800,6 +1070,11 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         return 0;
     case WM_RBUTTONUP: menu();return 0;
     case WM_MOUSEWHEEL:
+        if(page==Machines) {
+            int& pos=picker==SelectMachine?menuScroll:unitScroll;
+            pos=std::max(0,pos+(GET_WHEEL_DELTA_WPARAM(wp)>0?-3:3));
+            InvalidateRect(panel,nullptr,FALSE);return 0;
+        }
         if(page==Resources) {
             offset=std::max(0,offset+(GET_WHEEL_DELTA_WPARAM(wp)>0?-3:3));
             InvalidateRect(hwnd,nullptr,FALSE);return 0;
@@ -812,7 +1087,17 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
             ReleaseCapture();SendMessageW(hwnd,WM_NCLBUTTONDOWN,HTCAPTION,0);
         }
         return 0;
+    case WM_CHAR:
+        if(page==Machines && !picker) {
+            if(wp==VK_BACK && !search.empty()) search.pop_back();
+            if(wp>=32 && wp<127 && search.size()<128) search+=wchar_t(wp);
+            unitScroll=0;InvalidateRect(panel,nullptr,FALSE);
+        }
+        return 0;
     case WM_KEYDOWN:
+        if(wp==VK_ESCAPE && picker) {command(Cancel);return 0;}
+        if(wp==VK_ESCAPE && page==Machines && !search.empty()) {command(ClearSearch);return 0;}
+        if(wp==VK_F5 && page==Machines) {command(ReadNow);return 0;}
         if (wp==VK_ESCAPE) ShowWindow(panel,SW_HIDE);
         if (wp==VK_F5) refreshInventory();
         if (wp==VK_APPS) menu();
@@ -865,6 +1150,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR options,int) {
     tick();
     SetTimer(panel,1,2000,nullptr);SetTimer(panel,2,500,nullptr);
     prefs.read(hasController(),profile);
+    selectMachine(stored(L"Distribution"));
     russian=setting(L"Russian",russian)!=0;
     bool host=wcsstr(options,L"--host")!=nullptr;
     if(host) prefs.mask|=15;

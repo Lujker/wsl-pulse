@@ -25,7 +25,7 @@ int main() {
     prefs.restore(127,p.packed());
     assert(prefs.order==p.order);
     chooseMetrics(100);
-    assert(limited && shown==32 && bandWidth==68);
+    assert(limited && shown==48 && bandWidth==64);
     Buttons b{Tasks,Tasks,Tasks};
     decode(b,encode({Empty,Resources,StartProfile}),false,false);
     assert(b[0]==Empty && b[1]==Resources && b[2]==Tasks);
@@ -37,10 +37,20 @@ int main() {
     assert(mock.ranked(true,false).front().name==L"B");
     assert(compactSpeed(1024)==L"1.0K/s");
     prefs={};
-    prefs.mask=127;
+    prefs.restore(127,0x5463210);
+    assert(prefs.mask==63 && prefs.order[5]==5 && prefs.order[6]==6);
+    prefs.move(0,4);assert(prefs.order[4]==0 && prefs.order[0]==1);
+    prefs.move(4,0);assert(prefs.order[0]==0 && prefs.order[4]==4);
+    Catalog fixture;
+    mergeUnits(fixture,true,std::vector<std::wstring>{L"demo.service loaded active running Demo"},
+        std::vector<std::wstring>{L"demo.service enabled enabled",L"other.service disabled enabled"});
+    mergeUnits(fixture,false,std::vector<std::wstring>{L"demo.service loaded failed failed Demo"},std::nullopt);
+    assert(fixture.units.size()==3 && fixture.units[0].id()!=fixture.units[2].id());
+    assert(fixture.units[0].startup==L"enabled" && fixture.units[2].active==L"failed");
+    assert(!validMachine(L"--help") && !validMachine(L"test\"") && !validMachine(L"Demo Linux") && validMachine(L"Demo-Linux"));
     chooseMetrics(1024);
-    assert(band.size()==7 && band[4].id==4 && band[5].id==5);
-    assert(metricAt(band[5].x)==5 && !band[4].right && !band[5].left);
+    assert(band.size()==6 && band[4].id==4 && band[5].id==5);
+    assert(metricAt(band[4].x,5)==4 && metricAt(band[4].x,19)==5 && bandWidth==400);
     prefs.details[4].group=0;
     chooseMetrics(1024);
     assert(band[4].right && band[5].left);
@@ -68,7 +78,7 @@ int main() {
             assert(IsWindowVisible(mini));
             assert(SendMessageW(mini,WM_MOUSEACTIVATE,0,0)==MA_NOACTIVATE);
             UpdateWindow(mini);
-            assert(miniUI.hit(MAKELPARAM(24*dpi/96,259*dpi/96))==Refresh);
+            assert(miniUI.hit(MAKELPARAM(24*dpi/96,259*dpi/96))==Machines);
             SendMessageW(strip,WM_MOUSEMOVE,0,MAKELPARAM(90*dpi/96,12));
             UpdateWindow(mini);
             assert(current==1 && miniUI.hit(MAKELPARAM(24*dpi/96,259*dpi/96))==Resources);

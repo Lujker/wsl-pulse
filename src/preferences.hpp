@@ -6,11 +6,11 @@
 
 namespace pulse {
 enum Action { Tasks=1, Widget, Controls, Open, Refresh, Exit, Language, Settings,
-              StartProfile, SaveMemory, RestartProfile, StopProfile, Status, Resources, SystemMonitor, NetworkSettings, Empty };
-constexpr std::array choices{Tasks,Resources,SystemMonitor,NetworkSettings,Refresh,Settings,Open,Widget,
+              StartProfile, SaveMemory, RestartProfile, StopProfile, Status, Resources, SystemMonitor, NetworkSettings, Empty, Machines };
+constexpr std::array choices{Machines,Tasks,Resources,SystemMonitor,NetworkSettings,Refresh,Settings,Open,Widget,
     Controls,StartProfile,SaveMemory,RestartProfile,StopProfile,Empty};
 using Buttons=std::array<Action,3>;
-enum Block { LinuxList, MemoryInfo, WindowsGraphs, NetworkGraph, TopCpu, TopRam, BlockCount };
+enum Block { LinuxList, MemoryInfo, WindowsGraphs, NetworkGraph, TopCpu, TopRam, Favorites, BlockCount };
 struct Detail {
     int group=0;
     bool enabled=true;
@@ -31,7 +31,7 @@ inline void decode(Buttons& b,DWORD bits,bool controls,bool profile,int shift=5)
         bits>>=shift;
     }
 }
-constexpr std::array lengths{72,96,76,84,68,68,102};
+constexpr std::array lengths{72,96,76,84,64,64,0};
 constexpr wchar_t key[]=L"Software\\WSL Pulse";
 inline DWORD setting(const wchar_t* name,DWORD fallback) {
     DWORD v{},n=sizeof(v);
@@ -46,7 +46,7 @@ struct Preferences {
     std::array<int,7> order{0,1,2,3,4,5,6};
     std::array<Action,3> buttons{Tasks,Refresh,Settings};
     std::array<Detail,7> details{{
-        {1,true,{LinuxList,MemoryInfo},{Refresh,Resources,Settings}},
+        {1,true,{LinuxList,MemoryInfo},{Machines,Resources,Settings}},
         {1,true,{MemoryInfo,LinuxList},{Resources,Tasks,Settings}},
         {2,true,{WindowsGraphs,TopCpu},{Resources,Tasks,SystemMonitor}},
         {2,true,{MemoryInfo,TopRam},{Resources,Tasks,SystemMonitor}},
@@ -62,7 +62,8 @@ struct Preferences {
         }
     }
     void restore(DWORD visible,DWORD arrangement) {
-        mask=visible&127;
+        // Slot 6 was the standalone free-memory value in 0.4.
+        mask=visible&63;
         if(!mask) mask=3;
         auto candidate=order;
         DWORD seen=0;
@@ -73,6 +74,7 @@ struct Preferences {
             arrangement>>=4;
         }
         order=candidate;
+        std::rotate(std::find(order.begin(),order.end(),6),std::find(order.begin(),order.end(),6)+1,order.end());
     }
     DWORD packed() const {
         DWORD n=0;
@@ -98,7 +100,14 @@ struct Preferences {
         return i>=0 && j>=0 && details[i].group && details[i].group==details[j].group;
     }
     void toggle(int i) {
+        if(i<0 || i>=6) return;
         if(mask!=(1u<<i)) mask^=1u<<i;
+    }
+    void move(int from,int to) {
+        if(from<0 || from>=6 || to<0 || to>=6 || from==to) return;
+        auto first=order.begin();
+        if(from<to) std::rotate(first+from,first+from+1,first+to+1);
+        else std::rotate(first+to,first+from,first+from+1);
     }
     void read(bool controls,bool profile) {
         restore(setting(L"Metrics",3),setting(L"Order",packed()));
