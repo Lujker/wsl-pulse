@@ -41,6 +41,8 @@ void prime() {
 }
 std::future<Output> operation;
 std::vector<wstring> report;
+int reportOffset=0;
+bool reloadProfile=false;
 UINT taskbarCreated{};
 NOTIFYICONDATAW tray{};
 Monitor monitor;
@@ -218,7 +220,7 @@ bool silent=true;
 std::optional<LoginLink> loginLink;
 struct Setup {
     int step=0,mode=3,first=0;
-    bool link=false,tray=true,band=true;
+    bool link=false,tray=true,band=true,transfer=false;
     Policy draft;
     Catalog scan;
     std::vector<wstring> history;
@@ -240,7 +242,7 @@ bool originalDisabled(const wstring& machine) {
     if(machine!=stored(L"ManagedDistribution")) return true;
     auto task=stored(L"ManagedTask");
     for(auto& t:schedules) if(t.path==task || t.path==L"\\"+task) return !t.enabled;
-    return false;
+    return !task.empty() && stored(L"Takeover/"+machine)==task && stored(L"Retired/"+machine)==task;
 }
 bool conflicts(const wstring& machine) {
     if(!originalDisabled(machine)) return true;
@@ -318,6 +320,11 @@ void updateLogin() {
                ((r.state==Run::Failed || r.state==Run::Stopped) && !r.config.recover)) r.armed=false;
             r.due=now+1000*(r.state==Run::Running?45:Runtime::retrySeconds(r.failures++));
             if(!r.armed) r.lease.reset();
+            if(r.relaunch) {
+                r.relaunch=false;
+                if(result.state==Run::Paused) r.resume();
+            }
+            if(page==Controls && name==stored(L"ManagedDistribution")) reloadProfile=true;
             InvalidateRect(panel,nullptr,FALSE);
         }
         if(!r.armed || now<r.due || operation.valid() || unitBusy() || searching.valid() || probing.valid()) continue;
@@ -444,20 +451,21 @@ void startupPage(const Canvas& c) {
         nav();return;
     }
     if(setup.step==3) {
-        title(tr(L"User services",L"Службы пользователя"));
-        note(140,selected+L"   ·   "+to_wstring(p.services.size())+L" / 8");
-        ui.button(c,16,173,201,34,UnitScan,probing.valid()?tr(L"Reading…",L"Чтение…"):tr(L"Discover services",L"Найти службы"));
+        title(tr(L"Services and timers",L"Службы и таймеры"));
+        note(140,selected+L"   ·   "+to_wstring(p.services.size())+L" / 32");
+        ui.button(c,16,173,201,34,UnitScan,probing.valid()?tr(L"Reading…",L"Чтение…"):tr(L"Discover units",L"Найти юниты"));
         ui.button(c,225,173,203,34,ScenarioCopy,tr(L"Load scenario",L"Из сценария"));
         auto& list=setup.scan.units;
         if(list.empty()) {
-            note(231,tr(L"Select user services to start and monitor.",L"Выберите службы для запуска и наблюдения."));
-            note(258,tr(L"System services follow Linux boot settings.",L"Системные службы запускает Linux."));
-            for(int i=0;i<int(p.services.size());++i) c.text(20,290+i*21,402,21,p.services[i].unit.name,12,mint);
+            note(231,tr(L"Select user or system units to start and monitor.",L"Выберите службы или таймеры."));
+            note(258,tr(L"System units use Linux root. Eco skips optional units.",L"Системные юниты требуют root в Linux."));
+
         }
         for(int i=0;i<5 && setup.first+i<int(list.size());++i) {
             auto& u=list[setup.first+i];
-            bool marked=std::any_of(p.services.begin(),p.services.end(),[&](auto& step){return step.unit.name==u.name;});
-            rowOption(c,215+42*i,UnitCheck+i,u.name,L"",marked);
+            auto item=std::find_if(p.services.begin(),p.services.end(),[&](auto& step){return step.unit.id()==u.id();});
+            auto tag=item==p.services.end()?L"  ":item->optional?L"◇ ":L"✓ ";
+            rowOption(c,215+42*i,UnitCheck+i,tag+u.id(),L"",item!=p.services.end());
         }
         if(!list.empty()) {
             ui.button(c,16,430,105,30,UnitPrev,tr(L"Previous",L"Назад"));
@@ -475,7 +483,7 @@ void startupPage(const Canvas& c) {
         note(324,tr(L"Microsoft Autologon opens separately.",L"Microsoft Autologon откроется отдельно."));
         sectionTitle(c,361,tr(L"REVIEW",L"ПРОВЕРКА"));
         note(386,p.name+L"   ·   "+(!p.link.empty()?tr(L"External task",L"Внешняя задача"):p.keep?tr(L"Keep running",L"Поддержание"):p.login?tr(L"Sign-in",L"Вход"):tr(L"Monitor only",L"Наблюдение")),mint);
-        note(416,to_wstring(p.delay)+tr(L" s delay  ·  User services  ",L" с задержки  ·  Службы  ")+to_wstring(p.services.size()));
+        note(416,to_wstring(p.delay)+tr(L" s delay  ·  Units  ",L" с задержки  ·  Юниты  ")+to_wstring(p.services.size()));
         nav();return;
     }
     if(setup.step==5) {
@@ -494,7 +502,8 @@ void startupPage(const Canvas& c) {
     if(linked) {
         bool local=hasController() && selected==stored(L"ManagedDistribution");
         ui.button(c,24,208,195,39,local?Controls:ImportTask,local?tr(L"Service profile",L"Профиль служб"):tr(L"Linked task",L"Связь"));
-        ui.button(c,227,208,193,39,StartupMenu,tr(L"Task Scheduler",L"Планировщик"));
+        bool ready=local && !stored(L"Import/"+selected).empty();
+        ui.button(c,227,208,193,39,ready?ConvertProfile:StartupMenu,ready?tr(L"Migrate…",L"Перенести…"):tr(L"Task Scheduler",L"Планировщик"));
     } else {
         ui.button(c,24,208,195,39,RuntimeNow,r && r->paused()?tr(L"Resume",L"Продолжить"):tr(L"Start now",L"Запустить"));
         ui.button(c,227,208,193,39,RuntimePause,tr(L"Pause…",L"Пауза…"));
@@ -963,12 +972,17 @@ void services(const Canvas& c) {
     c.text(30,112,276,32,busy?tr(L"Working…",L"Выполняется…"):report.empty()?L"—":report.front(),
         15,white,true);
     if(!busy) mainUI.button(c,306,113,108,30,Status,label(Status));
-    for(int i=0;i<12 && i+1<int(report.size());++i) {
-        auto& line=report[i+1];
+    reportOffset=std::clamp(reportOffset,0,std::max(0,int(report.size())-15));
+    for(int i=0;i<14 && i+1+reportOffset<int(report.size());++i) {
+        auto& line=report[i+1+reportOffset];
         if(line.empty()) continue;
-        int x=31+(i/6)*199,y=159+(i%6)*38;
+        int x=28+(i/7)*200,y=154+(i%7)*34;
         c.box(x,y+9,7,7,line[0]=='+'?mint:line[0]=='-'?orange:muted,4);
-        c.text(x+15,y,166,25,line.substr(1),14,white);
+        auto name=line.substr(1);
+        bool sys=name.starts_with(L"system/");
+        if(sys || name.starts_with(L"user/")) name.erase(0,name.find(L'/')+1);
+        if(name.ends_with(L".service")) name.resize(name.size()-8);
+        c.text(x+13,y,176,25,name,13,sys?blue:white);
     }
     c.text(18,405,410,28,tr(L"Green: active    •    Amber: inactive    •    Gray: unknown",
         L"Зелёный — активна    •    Оранжевый — нет    •    Серый — нет данных"),12,muted);
@@ -1437,10 +1451,44 @@ void startOperation(int id) {
         MessageBoxW(panel,tr(L"Wait for the service scan to finish.",L"Дождитесь окончания проверки служб."),L"WSL Pulse",MB_OK);
         return;
     }
-    if(id!=Status && !stored(L"ManagedDistribution").empty() &&
-       Policy::read(stored(L"ManagedDistribution")).link.empty()) {
-        info(tr(L"Pulse manages this distribution. Restore the task link before using legacy controls.",
-            L"Этой ОС управляет Pulse. Для старого профиля верните связь с задачей."));return;
+    auto machine=stored(L"ManagedDistribution");
+    auto it=runtimes.find(machine);
+    if(it!=runtimes.end() && it->second.config.link.empty() && !machine.empty()) {
+        auto& rt=it->second;
+        if(operation.valid() || rt.pending.valid() || id<StartProfile || id>Status) return;
+        auto policy=rt.config;
+        if(id==Status) {
+            operation=std::async(std::launch::async,profileReport,policy,russian);return;
+        }
+        if(!schedulesKnown || conflicts(machine)) {
+            info(tr(L"Check the original task before continuing.",L"Проверьте состояние исходной задачи."));return;
+        }
+        if(id==SaveMemory) {
+            if(!isUp(machine) || economy(policy)) {startOperation(Status);return;}
+            if(!confirm(tr(L"Stop optional units until Normal mode or reboot? System units use Linux root.",
+                L"Остановить дополнительные службы до обычного режима или перезагрузки? Системные службы используют root в Linux."))) return;
+            operation=std::async(std::launch::async,[policy,ru=russian]()->Output {
+                if(!stopGroup(policy,true)) return std::vector<wstring>{ru?L"!Не удалось применить экономию. Проверьте службы.":L"!Eco mode failed. Check the units."};
+                storeText(L"Economy/"+policy.name,bootStamp());
+                return profileReport(policy,ru);
+            });
+        } else {
+            if(!confirm(machine+wstring(id==StartProfile?tr(L"\nStart all selected units? System units use Linux root.",
+                 L"\nЗапустить все выбранные службы и таймеры? Системные службы используют root в Linux."):
+                 tr(L"\nThis stops all distribution sessions. Save your work. Continue?",
+                    L"\nЭто завершит все сеансы дистрибутива. Сохраните работу. Продолжить?")))) return;
+            if(id!=StopProfile) storeText(L"Economy/"+machine,L"");
+            if(id==StartProfile) {
+                if(rt.lease && rt.lease->alive()) rt.lease.reset();
+                rt.resume();
+            } else rt.suspend(true,id==RestartProfile);
+            report={runtimeText(rt.state)};
+        }
+        recordEvent(machine,label(id));InvalidateRect(panel,nullptr,FALSE);return;
+    }
+    if(!machine.empty() && Policy::read(machine).link.empty()) {
+        if(id==Status && !operation.valid()) operation=std::async(std::launch::async,profileReport,Policy::read(machine),russian);
+        return;
     }
     if(!profile || operation.valid() || busyRuntime() || id<StartProfile || id>Status) return;
     if(id!=Status) {
@@ -1459,6 +1507,7 @@ void startOperation(int id) {
 void command(int id);
 void applyMode() {
     auto r=activeRuntime();if(!r) return;
+    setup.transfer=false;
     auto& p=setup.draft;p=r->config;
     setup.scan={};setup.first=0;previewLease.reset();
     if(setup.mode==3 || !p.link.empty()) return;
@@ -1472,7 +1521,9 @@ wstring describe(const Policy& p) {
     if(p.keep) text+=tr(L"Keep running while Pulse is open\n",L"Поддерживать при открытом Pulse\n");
     if(p.recover) text+=tr(L"Restore stopped WSL and selected services\n",L"Восстанавливать WSL и выбранные службы\n");
     if(!p.active()) text+=tr(L"Manual start only\n",L"Только ручной запуск\n");
-    for(auto& step:p.services) text+=L"\n+ "+step.unit.name;
+    for(auto& step:p.services) text+=(step.optional?L"\n◇ ":L"\n+ ")+step.unit.id();
+    if(std::any_of(p.services.begin(),p.services.end(),[](auto& s){return !s.unit.user;}))
+        text+=tr(L"\n\nSystem units run as Linux root, including recovery.",L"\n\nУправление системными юнитами, включая восстановление, выполняется от root в Linux.");
     return text;
 }
 bool configCheck(const Policy& p,bool link,bool dialog) {
@@ -1485,7 +1536,8 @@ bool configCheck(const Policy& p,bool link,bool dialog) {
     else if(p.login && !link) problem=tr(L"Enable Pulse at sign-in.",L"Включите запуск Pulse при входе.");
     else if((p.active() || !p.link.empty()) && (!schedulesKnown || searching.valid()))
         problem=tr(L"Wait for Task Scheduler or reopen Startup.",L"Дождитесь поиска задач или откройте раздел заново.");
-    else if((p.active() || (p.name==stored(L"ManagedDistribution") && p.link.empty())) && conflicts(p.name))
+    else if((p.active() || (p.name==stored(L"ManagedDistribution") && p.link.empty())) && conflicts(p.name) &&
+            !(setup.transfer && p.name==stored(L"ManagedDistribution") && !hasBoot(p.name)))
         problem=tr(L"An existing task already targets this distribution. Link it instead.",L"Для этой ОС уже есть задача. Подключите её.");
     else if(!p.link.empty() && std::none_of(schedules.begin(),schedules.end(),[&](auto& t){
         return t.enabled && (t.path==p.link || t.path==L"\\"+p.link);}))
@@ -1532,6 +1584,7 @@ void setupAction(int id) {
     if(id==SkipSetup) {remember(L"WelcomeSeen",1);beginSetup(0);return;}
     if(id==BackSetup) {
         if(setup.step==5) beginSetup(0);
+        else if(setup.transfer && setup.step==3) beginSetup(2);
         else if(setup.step==4 && (!p.link.empty() || setup.mode==0)) setup.step=2;
         else --setup.step;
         return;
@@ -1574,6 +1627,7 @@ void setupAction(int id) {
         else if(setup.step==2) {
             if(!r && setup.mode!=0) {info(tr(L"Select a distribution.",L"Выберите дистрибутив."));return;}
             setup.step=(!p.link.empty() || setup.mode==0)?4:3;
+            if(setup.scan.units.empty()) for(auto& item:p.services) setup.scan.units.push_back(item.unit);
         } else if(setup.step==3) setup.step=4;
         return;
     }
@@ -1593,7 +1647,30 @@ void setupAction(int id) {
         if(change && !setup.link && !confirm(tr(L"This also turns off sign-in launch for other distributions. Continue?",
             L"Запуск при входе отключится и для других дистрибутивов. Продолжить?"))) return;
         if(change && !loginLink->toggle()) {info(tr(L"Shortcut update failed.",L"Ошибка записи ярлыка."));return;}
-        if(r && (p.name!=selected || !p.save())) {
+        if(setup.transfer) {
+            if(!r || !setup.link || !p.keep || !p.recover || !p.login || p.services.empty() ||
+                !p.link.empty() || !p.valid() || p.name!=selected || p.name!=stored(L"ManagedDistribution") ||
+                hasBoot(selected) || !isUp(selected) || !servicesReady(p)) {
+                if(change) loginLink->toggle();
+                info(tr(L"Switch requires a running distribution, active units and Server mode. No tasks changed.",
+                    L"Нужны работающий дистрибутив, активные юниты и режим сервера. Задачи не изменены."));return;
+            }
+            auto check=profileReport(p,russian);
+            if(!check || check->size()<p.services.size()+1 ||
+                std::any_of(check->begin()+1,check->end(),[](auto& line){return line.empty() || line[0]!=L'+';})) {
+                if(change) loginLink->toggle();
+                info(tr(L"Some local checks failed. The original task is unchanged.",
+                    L"Не все локальные проверки прошли. Прежняя задача сохранена."));return;
+            }
+            if(!p.save() || !changeBoot(panel,selected,-2)) {
+                if(change) loginLink->toggle();
+                scanScheduler();info(tr(L"Switch cancelled or failed. Check Task Scheduler. No Pulse recovery enabled.",
+                    L"Переход отменён или не выполнен. Проверьте планировщик. Восстановление Pulse не включено."));return;
+            }
+            storeText(L"Retired/"+selected,stored(L"ManagedTask"));
+            scanScheduler();
+        }
+        if(r && (p.name!=selected || (!setup.transfer && !p.save()))) {
             if(change) loginLink->toggle();
             info(tr(L"Profile save failed.",L"Не удалось сохранить профиль."));return;
         }
@@ -1611,13 +1688,16 @@ void setupAction(int id) {
         remember(L"WelcomeSeen",1);beginSetup(0);return;
     }
     if(!r) return;
-    if(id==ConvertProfile && selected==stored(L"ManagedDistribution")) {
-        auto saved=parsePlan(stored(L"Import/"+selected));
-        if(!safeForLogin(saved)) {info(tr(L"No compatible local service list.",L"Нет совместимого списка служб."));return;}
+    if(id==ConvertProfile && selected==stored(L"ManagedDistribution") && !r->config.link.empty()) {
+        auto saved=parsePlan(stored(L"Import/"+selected),true);
+        if(saved.empty()) {info(tr(L"No compatible local service list.",L"Нет совместимого списка служб."));return;}
         Policy draft;draft.name=selected;draft.login=draft.keep=draft.recover=true;draft.services=saved;
-        if(!confirm(describe(draft)+tr(L"\n\nPreview this profile? Keep the original task until you are ready. Before applying, disable it in Task Scheduler and reopen Startup. Timers and system services keep their Linux settings.",
-            L"\n\nПодготовить профиль? Сохраните исходную задачу до перехода. Перед применением отключите её в планировщике и заново откройте «Запуск». Таймеры и системные службы сохранят настройки Linux."))) return;
-        p=draft;setup.mode=3;setup.link=true;setup.step=3;return;
+        if(!confirm(describe(draft)+tr(L"\n\nReview the imported units? Apply will request administrator consent, test a Pulse boot task and disable the idle original task. Keep it for rollback.",
+            L"\n\nПроверить профиль? При применении Pulse запросит права администратора, проверит загрузочную задачу и отключит прежнюю, если она не запущена. Сохраните её для отката."))) return;
+        p=draft;setup.mode=3;setup.link=true;setup.transfer=true;setup.step=3;
+        setup.first=0;setup.scan.units.clear();
+        for(auto& item:p.services) setup.scan.units.push_back(item.unit);
+        return;
     }
     if(id==ImportTask) {
         if(!setup.step) {beginSetup(2);return;}
@@ -1637,6 +1717,18 @@ void setupAction(int id) {
         }
     }
     if(id==Schedule) {
+        if(selected==stored(L"ManagedDistribution") && r->config.link.empty() &&
+           !stored(L"Retired/"+selected).empty() && hasBoot(selected)) {
+            int pick=chooseMenu({tr(L"Boot settings",L"Настройки загрузки"),tr(L"Restore previous task…",L"Вернуть прежнюю задачу…")},-1);
+            if(pick<0) return;
+            if(pick==1) {
+                if(r->pending.valid() || operation.valid()) {info(tr(L"Wait for the current operation.",L"Дождитесь завершения операции."));return;}
+                if(!changeBoot(panel,selected,-3)) {info(tr(L"Rollback not completed. Check Task Scheduler.",L"Откат не выполнен. Проверьте планировщик."));return;}
+                storeText(L"Takeover/"+selected,L"");storeText(L"Retired/"+selected,L"");
+                *r=Runtime{};r->config=Policy::read(selected);
+                scanScheduler();recordEvent(selected,tr(L"External task restored",L"Прежняя задача восстановлена"));return;
+            }
+        }
         if(!r->config.link.empty() && !hasBoot(selected)) {command(StartupMenu);return;}
         if(searching.valid() || !schedulesKnown || !bootName(selected) || (!hasBoot(selected) && conflicts(selected))) {
             info(tr(L"Check for task conflicts, scheduler access and distribution name.",L"Проверьте доступ к планировщику, имя ОС и конфликты."));return;
@@ -1680,7 +1772,7 @@ void setupAction(int id) {
         probing=std::async(std::launch::async,[name=selected,hold=previewLease]{
             if(hold && !hold->alive()) hold->hold(name);
             auto result=discover(name);
-            std::erase_if(result.units,[](auto& u){return !u.user || !addressable(u);});
+            std::erase_if(result.units,[](auto& u){return !addressable(u);});
             return result;
         });
     }
@@ -1695,10 +1787,14 @@ void setupAction(int id) {
     }
     if(id>=UnitCheck && id<UnitCheck+5 && setup.first+id-UnitCheck<int(setup.scan.units.size())) {
         auto u=setup.scan.units[setup.first+id-UnitCheck];
-        if(!std::erase_if(p.services,[&](auto& step){return step.unit.name==u.name;})) {
-            if(p.services.size()<8) p.services.push_back({u,Change::Start});
-            else info(tr(L"Select up to eight services.",L"Можно выбрать до восьми служб."));
-        }
+        auto item=std::find_if(p.services.begin(),p.services.end(),[&](auto& step){return step.unit.id()==u.id();});
+        int i=chooseMenu({tr(L"Off",L"Выкл."),tr(L"Required",L"Основной"),tr(L"Optional • stop in Eco",L"Дополнительный • остановка при экономии")},
+            item==p.services.end()?0:item->optional?2:1);
+        if(i<0) return;
+        if(!i) {if(item!=p.services.end()) p.services.erase(item);}
+        else if(item!=p.services.end()) item->optional=i==2;
+        else if(p.services.size()<profileLimit) p.services.push_back({u,Change::Start,i==2});
+        else info(tr(L"Select up to 32 units.",L"Можно выбрать до 32 юнитов."));
     }
 }
 
@@ -1966,6 +2062,9 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
             } else report=std::move(*result);
             refreshInventory();InvalidateRect(panel,nullptr,FALSE);
         }
+        if(wp==2 && reloadProfile && page==Controls && !operation.valid() && !busyRuntime()) {
+            reloadProfile=false;startOperation(Status);
+        }
         if (wp==3) locateStrip();
         return 0;
     case callback:
@@ -1974,6 +2073,10 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         return 0;
     case WM_RBUTTONUP: menu();return 0;
     case WM_MOUSEWHEEL:
+        if(page==Controls) {
+            reportOffset+=GET_WHEEL_DELTA_WPARAM(wp)>0?-2:2;
+            InvalidateRect(panel,nullptr,FALSE);return 0;
+        }
         if(page==Machines) {
             if(view==View::Journal) {
                 logScroll=std::max(0,logScroll+(GET_WHEEL_DELTA_WPARAM(wp)>0?-3:3));
@@ -2039,8 +2142,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR options,int) {
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&local))) {
         controllerPath=wstring(local)+L"\\WSL Pulse\\Controller.lnk";
         adapter=wstring(local)+L"\\WSL Pulse\\PulseControl.exe";
-        profile=setting(L"LocalProfile",0)==1 && !IsUserAnAdmin() &&
-                GetFileAttributesW(adapter.c_str())!=INVALID_FILE_ATTRIBUTES;
+        auto nativeName=stored(L"ManagedDistribution");
+        profile=!IsUserAnAdmin() && ((!nativeName.empty() && Policy::read(nativeName).link.empty()) ||
+                (setting(L"LocalProfile",0)==1 && GetFileAttributesW(adapter.c_str())!=INVALID_FILE_ATTRIBUTES));
         CoTaskMemFree(local);
     }
     WNDCLASSW cls{};

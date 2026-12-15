@@ -137,13 +137,84 @@ inline bool bootDefinition(ITaskService* s,const wstring& name,int delay,ComPtr<
         SUCCEEDED(act.As(&exec)) && SUCCEEDED(exec->put_Path(_bstr_t(systemFile(L"wsl.exe").c_str()))) &&
         SUCCEEDED(exec->put_Arguments(_bstr_t(bootCommand(name).c_str())));
 }
+// An explicit switch handles a linked WSL boot task only. The previous definition
+// stays in Task Scheduler, disabled. Never run or edit the imported action.
+inline int switchBoot(ITaskService* service,ITaskFolder* folder,const wstring& name,bool undo) {
+    auto task=stored(L"ManagedTask");
+    if(stored(L"ManagedDistribution")!=name || task.empty() || task.size()>160 ||
+       task.find_first_of(L"/\\\r\n")!=wstring::npos || task==bootTask(name)) return 10;
+    auto hint=task;CharLowerBuffW(hint.data(),DWORD(hint.size()));
+    if(hint.find(L"wsl")==wstring::npos) return 11;
+    ComPtr<IRegisteredTask> previous,current;
+    ComPtr<ITaskDefinition> old;
+    ComPtr<IPrincipal> who;
+    ComPtr<ITriggerCollection> triggers;
+    _bstr_t account;
+    TASK_LOGON_TYPE logon{};
+    TASK_STATE state{};
+    if(FAILED(folder->GetTask(_bstr_t(task.c_str()),&previous)) ||
+       FAILED(previous->get_Definition(&old)) || FAILED(old->get_Principal(&who)) ||
+       FAILED(who->get_UserId(account.GetAddress())) || !account.length() ||
+       FAILED(who->get_LogonType(&logon)) || logon!=TASK_LOGON_S4U ||
+       FAILED(previous->get_State(&state)) || state!=(undo?TASK_STATE_DISABLED:TASK_STATE_READY) ||
+       FAILED(old->get_Triggers(&triggers))) return 12;
+    BYTE sid[SECURITY_MAX_SID_SIZE]{};wchar_t domain[256]{};
+    DWORD len=sizeof(sid),cap=256;SID_NAME_USE type{};
+    if(account!=_bstr_t(userSid().c_str())) {
+        LPWSTR text{};
+        if(!LookupAccountNameW(nullptr,account,sid,&len,domain,&cap,&type) || type!=SidTypeUser ||
+           !ConvertSidToStringSidW(sid,&text)) return 13;
+        bool same=userSid()==text;LocalFree(text);if(!same) return 13;
+    }
+    long count=0;bool boot=false;
+    if(FAILED(triggers->get_Count(&count))) return 14;
+    for(long i=1;i<=count;++i) {
+        ComPtr<ITrigger> trigger;TASK_TRIGGER_TYPE2 kind{};
+        if(FAILED(triggers->get_Item(i,&trigger)) || FAILED(trigger->get_Type(&kind))) return 14;
+        if(kind==TASK_TRIGGER_BOOT) boot=true;
+    }
+    if(!boot) return 14;
+    _bstr_t id(bootTask(name).c_str());
+    bool exists=SUCCEEDED(folder->GetTask(id,&current));
+    if(exists!=undo) return 15;
+    if(undo) {
+        ComPtr<ITaskDefinition> def;
+        if(FAILED(current->get_Definition(&def)) || !owned(def.Get(),name)) return 16;
+    }
+    bool ru=setting(L"Russian",0)!=0;
+    wstring msg=task+L"\n"+bootTask(name)+L"\n\n";
+    if(undo) msg+=ru?L"Включить прежнюю задачу и удалить загрузочную задачу Pulse?":L"Enable the previous task and remove the Pulse boot task?";
+    else msg+=ru?L"Создать и проверить задачу Pulse, затем отключить первую задачу без удаления?":L"Create and test the Pulse task, then disable the first task without deleting it?";
+    if(MessageBoxW(nullptr,msg.c_str(),L"WSL Pulse",MB_OKCANCEL|MB_DEFBUTTON2|MB_ICONWARNING|MB_SETFOREGROUND)!=IDOK) return 17;
+    if(undo) {
+        if(FAILED(previous->put_Enabled(VARIANT_TRUE))) return 18;
+        if(FAILED(folder->DeleteTask(id,0))) {previous->put_Enabled(VARIANT_FALSE);return 19;}
+        return 0;
+    }
+    ComPtr<ITaskDefinition> next;
+    if(!bootDefinition(service,name,0,next) ||
+       FAILED(folder->RegisterTaskDefinition(id,next.Get(),TASK_CREATE,_variant_t(userSid().c_str()),
+           _variant_t(),TASK_LOGON_S4U,_variant_t(),&current))) return 20;
+    ComPtr<IRunningTask> test;
+    bool ok=SUCCEEDED(current->Run(_variant_t(),&test)) && test;
+    if(ok) {
+        Sleep(5000);
+        ok=SUCCEEDED(test->Refresh()) && SUCCEEDED(test->get_State(&state)) && state==TASK_STATE_RUNNING;
+    }
+    if(ok && SUCCEEDED(previous->get_State(&state)) && state==TASK_STATE_READY &&
+        SUCCEEDED(previous->put_Enabled(VARIANT_FALSE))) return 0;
+    if(test) test->Stop();
+    folder->DeleteTask(id,0);
+    return 21;
+}
 inline int bootHelper(const wstring& options) {
     Apartment init;
     std::wistringstream in(options);wstring flag,sid,name,extra;int delay{};
     if(!(in>>flag>>sid>>name>>delay) || in>>extra || flag!=L"--pulse-boot" || !IsUserAnAdmin() ||
-        sid!=userSid() || !bootName(name) || delay< -1 || delay>300) return 1;
+        sid!=userSid() || !bootName(name) || delay< -3 || delay>300) return 1;
     auto s=scheduler();ComPtr<ITaskFolder> folder;
     if(!s || FAILED(s->GetFolder(_bstr_t(L"\\"),&folder))) return 2;
+    if(delay==-2 || delay==-3) return switchBoot(s.Get(),folder.Get(),name,delay==-3);
     ComPtr<IRegisteredTask> old,registered;
     _bstr_t id(bootTask(name).c_str());
     bool exists=SUCCEEDED(folder->GetTask(id,&old));
@@ -167,7 +238,7 @@ inline bool changeBoot(HWND owner,const wstring& name,int delay) {
     request.lpDirectory=nullptr;request.nShow=SW_NORMAL;
     if(!ShellExecuteExW(&request)) return false;
     Handle process(request.hProcess);DWORD result{};
-    return WaitForSingleObject(process.value,30000)==WAIT_OBJECT_0 && GetExitCodeProcess(process.value,&result) && result==0;
+    return WaitForSingleObject(process.value,INFINITE)==WAIT_OBJECT_0 && GetExitCodeProcess(process.value,&result) && result==0;
 }
 
 #pragma comment(lib,"version.lib")

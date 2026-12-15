@@ -7,12 +7,14 @@ enum class Change { Start, Stop, Restart };
 struct Step {
     Unit unit;
     Change action;
+    bool optional=false;
 };
 using Plan=std::vector<Step>;
 inline bool addressable(const Unit& unit) {
     auto& s=unit.name;
-    return s.size()>8 && s.size()<=255 && s.front()!=L'-' && s.ends_with(L".service") &&
-        !s.ends_with(L"@.service") && std::all_of(s.begin(),s.end(),[](wchar_t c){
+    bool kind=(s.size()>8 && s.ends_with(L".service") && !s.ends_with(L"@.service")) ||
+        (s.size()>6 && s.ends_with(L".timer") && !s.ends_with(L"@.timer"));
+    return kind && s.size()<=255 && s.front()!=L'-' && std::all_of(s.begin(),s.end(),[](wchar_t c){
             return (c>=L'a'&&c<=L'z') || (c>=L'A'&&c<=L'Z') || (c>=L'0'&&c<=L'9') ||
                 c==L'-' || c==L'_' || c==L'.' || c==L'@' || c==L':';
         });
@@ -26,19 +28,21 @@ inline wstring planKey(const wstring& machine,int slot) {
 }
 inline wstring serialize(const Plan& plan) {
     wstring data;
-    for(auto& step:plan) data+=std::to_wstring(int(step.action))+step.unit.id()+L"\n";
+    for(auto& step:plan) data+=std::to_wstring(step.optional?3:int(step.action))+step.unit.id()+L"\n";
     return data;
 }
-inline Plan parsePlan(const wstring& data) {
+inline constexpr size_t profileLimit=32;
+inline Plan parsePlan(const wstring& data,bool runtime=false) {
     Plan out;
     std::set<wstring> seen;
     for(auto& line:lines(data)) {
-        if(line[0]<L'0'||line[0]>L'2'||out.size()==8) return {};
+        if(runtime?(line[0]!=L'0' && line[0]!=L'3'):(line[0]<L'0'||line[0]>L'2')) return {};
+        if(out.size()>=(runtime?profileLimit:8)) return {};
         auto id=line.substr(1);
         if(!seen.insert(id).second || (!id.starts_with(L"user/") && !id.starts_with(L"system/"))) return {};
         Unit u;u.user=id.starts_with(L"user/");u.name=id.substr(id.find(L'/')+1);
         if(!addressable(u)) return {};
-        out.push_back({u,Change(line[0]-L'0')});
+        out.push_back({u,runtime?Change::Start:Change(line[0]-L'0'),runtime && line[0]==L'3'});
     }
     return out;
 }

@@ -54,13 +54,13 @@ inline void mergeUnits(Catalog& result,bool user,const Output& loaded,const Outp
     if(files) for(auto& line:*files) {
         std::wistringstream in(line);
         std::wstring name,start;
-        if(!(in>>name>>start) || !name.ends_with(L".service")) continue;
+        if(!(in>>name>>start) || (!name.ends_with(L".service") && !name.ends_with(L".timer"))) continue;
         units[name]={name,L"",L"",start,user};
     }
     if(loaded) for(auto& line:*loaded) {
         std::wistringstream in(line);
         std::wstring name,load,active,sub;
-        if(!(in>>name>>load>>active>>sub) || !name.ends_with(L".service") || load==L"not-found") continue;
+        if(!(in>>name>>load>>active>>sub) || (!name.ends_with(L".service") && !name.ends_with(L".timer")) || load==L"not-found") continue;
         auto& row=units[name];
         row.name=name;row.active=active;row.sub=sub;row.user=user;
     }
@@ -83,7 +83,7 @@ inline Catalog discover(std::wstring name) {
     for(bool user:{true,false}) {
         // Some WSL versions treat quotes around the distro as literal characters.
         auto cmd=L"wsl.exe -d "+name+L" --exec /usr/bin/systemctl "+
-            (user?L"--user ":L"")+L"--no-legend --no-pager --plain --full --type=service ";
+            (user?L"--user ":L"")+L"--no-legend --no-pager --plain --full --type=service,timer ";
         if(!runningNow(name)) return result;
         auto loaded=capture(exe,cmd+L"list-units --all",true,true);
         if(!runningNow(name)) return result;

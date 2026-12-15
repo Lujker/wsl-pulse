@@ -27,6 +27,23 @@ int main() {
     personal.name=L"Demo";personal.login=true;personal.services=routine;
     auto restored=Policy::decode(personal.name,personal.encode());
     assert(restored.valid() && restored.login && !restored.keep && restored.services.size()==1);
+    Policy mixed=personal;
+    Unit timer;timer.name=L"check.timer";timer.user=true;
+    mixed.services.push_back({timer,Change::Start});
+    mixed.services.push_back({system,Change::Start,true});
+    for(int i=0;i<8;i++) {
+        Unit more;more.user=true;more.name=L"extra"+std::to_wstring(i)+L".service";
+        mixed.services.push_back({more,Change::Start,true});
+    }
+    assert(mixed.valid() && Policy::decode(mixed.name,mixed.encode()).encode()==mixed.encode());
+    assert(parsePlan(serialize(mixed.services)).empty());
+    auto missing=missingSteps(mixed.services,{{timer.id(),L"active"},{demo.id(),L"activating"}});
+    assert(missing.size()==9 && missing.front().unit.id()==system.id());
+    assert(parsePlan(L"3system/unsafe@.timer",true).empty());
+    assert(parsePlan(L"2user/extra.timer",true).empty());
+    assert(parsePlan(L"0system/foo.timer\n0system/foo.timer",true).empty());
+    mixed.services.push_back({timer,Change::Start});
+    assert(!mixed.valid());
     auto malformed=personal.encode()+L"1user/extra.service\n";
     assert(!Policy::decode(personal.name,malformed).active());
     personal.recover=true;assert(!personal.valid());
