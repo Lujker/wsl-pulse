@@ -8,6 +8,28 @@
 #include <deque>
 #include <future>
 #include <format>
+#include "rules.hpp"
+#include "process_control.hpp"
+#include "management.hpp"
+#include <WebView2.h>
+#include <wrl/event.h>
+#include <dwmapi.h>
+#include <commdlg.h>
+#include <fstream>
+#include <bcrypt.h>
+#include <wininet.h>
+#include <wtsapi32.h>
+#include <powrprof.h>
+#include <aclapi.h>
+#include <wbemidl.h>
+#include <dxgi1_2.h>
+#include "graph_ring.hpp"
+#pragma comment(lib,"wbemuuid.lib")
+#pragma comment(lib,"dxgi.lib")
+#pragma comment(lib,"powrprof.lib")
+#pragma comment(lib,"wtsapi32.lib")
+#pragma comment(lib,"bcrypt.lib")
+#pragma comment(lib,"wininet.lib")
 
 namespace {
 using namespace pulse;
@@ -15,7 +37,7 @@ using std::wstring;
 using std::to_wstring;
 
 constexpr wchar_t panelClass[]=L"WslPulseDashboard", bandClass[]=L"WslPulseStrip";
-constexpr UINT callback=WM_APP+10, showPanel=WM_APP+11;
+constexpr UINT trayCallback=WM_APP+10, showPanel=WM_APP+11;
 constexpr COLORREF navy=RGB(32,32,32), paper=RGB(29,29,29), white=RGB(247,247,247),
     muted=RGB(178,178,178), blue=RGB(96,201,235), mint=RGB(79,211,162), teal=RGB(179,154,245),
     orange=RGB(249,183,102), faint=RGB(49,49,49), card=RGB(39,39,39);
@@ -266,6 +288,16 @@ wstring runtimeText(Run state) {
     default:return tr(L"Idle",L"Ожидание");
     }
 }
+namespace desk {
+    bool autoMachine(const Policy&);
+    std::set<wstring> omitted(const Policy&);
+    namespace awake {extern HMENU root;void menuItems(HMENU);void picked(int);}
+    void modeMenu(HMENU);
+    void chooseMode(int);
+    void registerModes();
+    bool needsRanking();
+    void historyTick();
+}
 void registerRuntimes() {
     if(!inventory.known) return;
     if(!selected.empty() && std::none_of(inventory.entries.begin(),inventory.entries.end(),
@@ -281,10 +313,10 @@ void registerRuntimes() {
     initialized=true;
     if(setup.step && setup.draft.name.empty() && activeRuntime()) setup.draft=activeRuntime()->config;
 }
-void info(const wstring& text) {MessageBoxW(panel,text.c_str(),L"WSL Pulse",MB_OK|MB_ICONINFORMATION);}
-bool confirm(const wstring& text) {
-    return MessageBoxW(panel,text.c_str(),L"WSL Pulse",MB_OKCANCEL|MB_ICONWARNING|MB_DEFBUTTON2)==IDOK;
-}
+namespace desk {bool approve(const wstring&);void information(const wstring&);void requestControl(int);}
+void info(const wstring& text) {desk::information(text);}
+bool confirm(const wstring& text) {return desk::approve(text);}
+namespace desk {bool working();}
 void updateLogin() {
     if(microsoft.valid() && microsoft.wait_for(std::chrono::milliseconds(0))==std::future_status::ready) {
         auto ok=microsoft.get();
@@ -327,7 +359,9 @@ void updateLogin() {
             if(page==Controls && name==stored(L"ManagedDistribution")) reloadProfile=true;
             InvalidateRect(panel,nullptr,FALSE);
         }
-        if(!r.armed || now<r.due || operation.valid() || unitBusy() || searching.valid() || probing.valid()) continue;
+        if(!r.lease&&!desk::autoMachine(r.config)&&r.due!=0)continue;
+        if(!desk::working() && now>=r.due && r.state==Run::Paused){r.checkExpiry();if(!r.armed)r.due=now+3000;}
+        if(!r.armed || now<r.due || operation.valid() || unitBusy() || searching.valid() || probing.valid() || desk::working()) continue;
         if(!schedulesKnown || conflicts(name) || !r.config.link.empty()) {
             r.state=Run::Conflict;r.armed=false;r.lease.reset();recordEvent(name,runtimeText(r.state));continue;
         }
@@ -336,13 +370,14 @@ void updateLogin() {
             r.lease.reset();r.state=Run::Stopped;
             recordEvent(name,runtimeText(r.state));
             if(!r.config.recover) r.armed=false;
+            else if(stored(L"ExternalStop/"+name)==L"pause"){r.suspend(false);recordEvent(name,runtimeText(r.state));}
             r.due=now+15000;continue;
         }
         if(!check) {
             r.state=Run::Starting;
             recordEvent(name,runtimeText(r.state));
         }
-        r.pending=std::async(std::launch::async,startRuntime,r.config,check);
+        r.pending=std::async(std::launch::async,startRuntime,r.config,check,desk::omitted(r.config));
     }
 }
 void beginSetup(int step) {
@@ -1419,11 +1454,12 @@ void refreshInventory() {
     }
 }
 void tick() {
-    bool details=wantsProcesses();
+    bool details=wantsProcesses()||desk::needsRanking();
     if(!details && !(paused && page==Resources && IsWindowVisible(panel))) {
         processes={};paused=false;
     }
     sample=monitor.read(details?&processes:nullptr);
+    desk::historyTick();
     history.push_back(sample);
     if (history.size()>60) history.pop_front();
     if (GetTickCount64()>=nextScan) refreshInventory();
@@ -1432,15 +1468,10 @@ void tick() {
     if (IsWindowVisible(panel)) InvalidateRect(panel,nullptr,FALSE);
     drawStrip();
 }
+namespace desk {bool show(int target=-1);void poll();void shutdown();void wake();bool working();}
 void present() {
     dismiss();
-    POINT pt{};GetCursorPos(&pt);
-    MONITORINFO m{};m.cbSize=sizeof(m);
-    GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTOPRIMARY),&m);
-    int w=MulDiv(width,dpi,96),h=MulDiv(height,dpi,96);
-    SetWindowPos(panel,display.top?HWND_TOPMOST:HWND_NOTOPMOST,m.rcWork.right-w-12,m.rcWork.bottom-h-12,w,h,SWP_SHOWWINDOW);
-    SetForegroundWindow(panel);
-    refreshInventory();
+    if(!desk::show())MessageBoxW(nullptr,L"Microsoft Edge WebView2 Runtime is required.",L"WSL Pulse",MB_ICONERROR);
 }
 void launch(const wstring& path) {
     if (path.empty() || INT_PTR(ShellExecuteW(panel,L"open",path.c_str(),nullptr,nullptr,SW_SHOW))<=32)
@@ -1449,7 +1480,7 @@ void launch(const wstring& path) {
 }
 void startOperation(int id) {
     if((discovery.valid() || unitBusy() || sampling.valid()) && id!=Status) {
-        MessageBoxW(panel,tr(L"Wait for the service scan to finish.",L"Дождитесь окончания проверки служб."),L"WSL Pulse",MB_OK);
+        info(tr(L"Wait for the service scan to finish.",L"Дождитесь окончания проверки служб."));
         return;
     }
     auto machine=stored(L"ManagedDistribution");
@@ -1497,7 +1528,7 @@ void startOperation(int id) {
             id==SaveMemory?tr(L"Stop optional services? Save your work first.",L"Остановить дополнительные службы? Сохраните работу."):
             tr(L"This will interrupt the configured WSL sessions. Save your work first. Continue?",
                L"Активные сеансы выбранного профиля WSL прервутся. Сохраните работу. Продолжить?");
-        if(MessageBoxW(panel,warn,label(id).c_str(),MB_OKCANCEL|MB_DEFBUTTON2|MB_ICONWARNING)!=IDOK) return;
+        if(!confirm(warn))return;
     }
     auto arg=std::array{L"on",L"eco",L"restart",L"off",L"status"}[id-StartProfile];
     operation=std::async(std::launch::async,[arg]{
@@ -1835,13 +1866,20 @@ void optionCommand(int id) {
     InvalidateRect(panel,nullptr,FALSE);
 }
 void command(int id) {
+    if(id==Open||id==Resources||id==Machines||id==Startup||id==Settings||id==WidgetPage||id==Controls||(id>=StartProfile&&id<=Status)) {
+        dismiss();
+        bool controls=id==Controls||(id>=StartProfile&&id<=Status);
+        if(!desk::show(id==Open?0:id==Resources?1:id==Machines?2:id==Startup||controls?3:4))present();
+        else if(controls)desk::requestControl(id==Controls?Status:id);
+        return;
+    }
     if(id>=General) {optionCommand(id);return;}
     if(!id) return;
     if(id==Support) {launch(L"https://web.tribute.tg/d/WsB");return;}
     if(id>=Inspect && id<Support) {serviceAction(id);return;}
     if(id==Close) {previewLease.reset();clearDetails();ShowWindow(panel,SW_HIDE);return;}
     if(id==Exit && microsoft.valid()) {info(tr(L"Finish Microsoft Autologon first.",L"Сначала завершите Microsoft Autologon."));return;}
-    if(id==Exit && !microsoft.valid() && !operation.valid() && !unitBusy() && !busyRuntime()) {DestroyWindow(panel);return;}
+    if(id==Exit && !microsoft.valid() && !operation.valid() && !unitBusy() && !busyRuntime() && !desk::working()) {DestroyWindow(panel);return;}
     if(id==SystemMonitor) launch(systemFile(L"resmon.exe"));
     if(id==NetworkSettings) launch(L"ms-settings:network-status");
     if(id==Cancel) {picker=0;InvalidateRect(panel,nullptr,FALSE);return;}
@@ -1895,19 +1933,7 @@ void command(int id) {
     if(id==Pause) {paused=!paused;if(!paused) processes={};}
     if(id==Tasks) launch(systemFile(L"Taskmgr.exe"));
     if(id==Refresh) refreshInventory();
-    if(id==Controls && !profile) {if(hasController()) launch(controllerPath);return;}
-    if(id==Settings || id==WidgetPage) editing=-1;
-    if(id>=Edit && id<Edit+7) {editing=id-Edit;id=WidgetPage;}
-    if(id==Open || id==Machines || id==Resources || id==Startup || id==WidgetPage || id==Settings || id==Controls || (id>=StartProfile && id<=Status)) {
-        page=id>=StartProfile && id<=Status?Controls:id;
-        picker=0;clearDetails();
-        if(!IsWindowVisible(panel)) present();
-        if(page==Machines) {refreshInventory();readServices();}
-        if(page==Startup) {beginSetup(0);scanScheduler();refreshInventory();} else previewLease.reset();
-        if(page==Resources) prime(); else paused=false;
-        if(page==Controls) startOperation(id==Controls?Status:id);
-        if(page==Open) refreshInventory();
-    }
+    if(id>=Edit && id<Edit+7){desk::show(4);return;}
     if(id==Language) {russian=!russian;remember(L"Russian",russian);if(page==Controls) startOperation(Status);}
     if(id==Widget || id==Reset) {
         widget=id==Reset || !widget;
@@ -1939,14 +1965,20 @@ void menu() {
     AppendMenuW(m,MF_STRING,4,tr(L"Open WSL Pulse",L"Открыть WSL Pulse"));
     AppendMenuW(m,MF_STRING,Startup,tr(L"Startup and automation",L"Запуск и автоматизация"));
     AppendMenuW(m,MF_STRING,Settings,label(Settings).c_str());
+    desk::modeMenu(m);
+    desk::awake::menuItems(m);
     if(hasController()) AppendMenuW(m,MF_STRING,Controls,tr(L"Service profile",L"Профиль служб"));
     AppendMenuW(m,MF_SEPARATOR,0,nullptr);
     AppendMenuW(m,MF_STRING,Support,tr(L"♥ Support via Tribute",L"♥ Поддержать через Tribute"));
     AppendMenuW(m,operation.valid()||unitBusy()||busyRuntime()?MF_GRAYED:MF_STRING,6,tr(L"Exit monitor",L"Закрыть монитор"));
     POINT p{};GetCursorPos(&p);SetForegroundWindow(panel);
     int picked=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,panel,nullptr);
-    DestroyMenu(m);PostMessageW(panel,WM_NULL,0,0);command(picked);
+    desk::awake::root=nullptr;
+    DestroyMenu(m);PostMessageW(panel,WM_NULL,0,0);
+    if(picked>=5200&&picked<5220)desk::awake::picked(picked);
+    else if(picked>=5000&&picked<5032)desk::chooseMode(picked-5000);else command(picked);
 }
+#include "desktop.hpp"
 LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
     if (hwnd==strip) {
         switch (msg) {
@@ -2039,9 +2071,22 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
     }
     if (taskbarCreated && msg==taskbarCreated) {tooltip(NIM_ADD);dismiss();locateStrip();drawStrip();return 0;}
     switch (msg) {
+    case WM_HOTKEY:if(wp>=5000&&wp<=5009)desk::chooseMode(int(wp)-5000);return 0;
     case showPanel: present();return 0;
+    case WM_WTSSESSION_CHANGE:
+        if(wp==WTS_SESSION_LOCK||wp==WTS_CONSOLE_DISCONNECT||wp==WTS_REMOTE_DISCONNECT)desk::awake::session(false);
+        else if(wp==WTS_SESSION_UNLOCK)desk::awake::session(true);
+        else if(wp==WTS_CONSOLE_CONNECT||wp==WTS_REMOTE_CONNECT||wp==WTS_SESSION_LOGON)desk::awake::session(desk::awake::sessionUnlocked());
+        return 0;
+    case WM_POWERBROADCAST:
+        if(wp==PBT_APMRESUMEAUTOMATIC||wp==PBT_APMRESUMESUSPEND){
+            if(wp==PBT_APMRESUMEAUTOMATIC)desk::wake();
+            desk::awake::unlocked=desk::awake::sessionUnlocked();
+            desk::awake::refresh(true,true);
+        }
+        return TRUE;
     case WM_TIMER:
-        if(wp==2) {updateLogin();pollOperations();discoveryTick();}
+        if(wp==2) {desk::awake::tick();desk::awake::updateMenu();updateLogin();pollOperations();discoveryTick();desk::poll();}
         if (wp==1) tick();
         if (wp==2 && scanning.valid() &&
             scanning.wait_for(std::chrono::milliseconds(0))==std::future_status::ready) {
@@ -2063,7 +2108,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
                 report.clear();
                 auto error=result&&!result->empty()?result->front().substr(1):
                     tr(L"Controller unavailable",L"Модуль управления недоступен");
-                MessageBoxW(panel,error.c_str(),L"WSL Pulse",MB_OK|MB_ICONWARNING);
+                info(error);
             } else report=std::move(*result);
             refreshInventory();InvalidateRect(panel,nullptr,FALSE);
         }
@@ -2072,7 +2117,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         }
         if (wp==3) locateStrip();
         return 0;
-    case callback:
+    case trayCallback:
         if (lp==WM_LBUTTONUP) present();
         if (lp==WM_RBUTTONUP) menu();
         return 0;
@@ -2123,8 +2168,12 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         if (wp==VK_F5) refreshInventory();
         if (wp==VK_APPS) menu();
         return 0;
+    case WM_APP+47: if(hwnd==panel)desk::updates::finish();return 0;
     case WM_CLOSE: previewLease.reset();clearDetails();ShowWindow(panel,SW_HIDE);return 0;
     case WM_DESTROY:
+        desk::admin::close();desk::awake::stop();
+        desk::resumeProcesses();
+        desk::shutdown();
         Shell_NotifyIconW(NIM_DELETE,&tray);DestroyIcon(tray.hIcon);
         DestroyWindow(mini);DestroyWindow(strip);PostQuitMessage(0);return 0;
     }
@@ -2133,6 +2182,10 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR options,int) {
+    if(wstring(options)==L"--pulse-uninstall-service")return int(desk::admin::persistent::uninstall());
+    if(wstring(options).starts_with(L"--pulse-service "))return int(desk::admin::persistent::setup(options));
+    if(wstring(options).starts_with(L"--pulse-admin "))return desk::admin::worker(options);
+    if(wstring(options)==L"--mcp")return desk::agent::run();
     if(wstring(options).starts_with(L"--pulse-boot ")) return bootHelper(options);
     SetProcessDPIAware();
     Handle lock(CreateMutexW(nullptr,FALSE,L"Local\\WslPulseDesktop"));
@@ -2165,7 +2218,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR options,int) {
     if (!panel || !strip || !mini) return 1;
     // Per-pixel alpha is supplied by UpdateLayeredWindow.
     tray.cbSize=sizeof(tray);tray.hWnd=panel;tray.uID=1;tray.uFlags=NIF_TIP|NIF_ICON|NIF_MESSAGE;
-    tray.uCallbackMessage=callback;
+    tray.uCallbackMessage=trayCallback;
     tray.hIcon=static_cast<HICON>(LoadImageW(instance,MAKEINTRESOURCEW(1),IMAGE_ICON,
         GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),0));
     if (!tray.hIcon) tray.hIcon=makeIcon();
@@ -2177,6 +2230,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR options,int) {
     silent=setting(L"SilentLogin",1)!=0;
     bool login=wstring(options)==L"--login --widget";
     signInSession=login;
+    desk::registerModes();
+    desk::admin::persistent::init();
+    desk::awake::start();
     scanScheduler();
     tooltip(NIM_ADD);
     tick();
@@ -2187,10 +2243,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR options,int) {
     if(widget) {SetTimer(panel,3,200,nullptr);locateStrip();}
     if(!(login && silent) && !wcsstr(options,L"--tray")) {
         bool welcome=!setting(L"WelcomeSeen",0) && !profile && !setting(L"LoginWSL",0) && !setting(L"Metrics",0);
-        if(welcome) {page=Startup;beginSetup(1);}
-        present();
+        if(welcome&&desk::show(3))remember(L"WelcomeSeen",1);
+        else present();
     }
     MSG msg{};
     while (GetMessageW(&msg,nullptr,0,0)>0) {TranslateMessage(&msg);DispatchMessageW(&msg);}
+    if(!desk::updates::installer.empty()){lock.reset();return desk::updates::launch();}
     return 0;
 }

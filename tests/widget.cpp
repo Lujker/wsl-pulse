@@ -1,9 +1,621 @@
 // Exercise our own window procedure off screen, without interacting with Explorer.
+#define PULSE_TEST
 #include "../src/pulse.cpp"
 #include <cassert>
 #include <iostream>
 
-int main() {
+void ruleTests(){
+    using namespace dashboard;
+    J r={{"name","Watch"},{"machine","Demo"},{"t",2},{"c",3},{"a",1},{"next",-1},{"on",true},{"limit",88},{"script",0},{"unit","user/example.timer"}};
+    assert(validRule(r));
+    Event e;
+    assert(!eventMatches(r,e,false,false,true,false,30,1,"12:00",1000));
+    assert(eventMatches(r,e,false,false,true,false,30,0,"12:01",5000));
+    assert(!eventMatches(r,e,false,false,true,false,30,0,"12:02",70000));
+    r["unit"]="system/--help.service";assert(!validRule(r));
+    r["unit"]="system/ok.service";r["t"]=1;r["time"]="09:25";r["c"]=0;
+    assert(validRule(r));
+    assert(eventMatches(r,e,false,false,true,false,30,0,"09:25",120000));
+    assert(!eventMatches(r,e,false,false,true,false,30,0,"09:25",190000));
+    r["time"]="99:99";assert(!validRule(r));
+    r["t"]=0;r["a"]=3;r["app"]="not-an-absolute-path.exe";assert(!validRule(r));
+    r["windows"]=true;r["machine"]="";r["unit"]="Mock";r["a"]=1;
+    assert(validRule(r));r["a"]=6;assert(!validRule(r));
+    r["a"]=1;r["unit"]="system/ok.service";assert(!validRule(r));
+    assert(!validEntry({{"path","example.exe"},{"on",true},{"delay",30}}));
+    J gpu;
+    gpuReading(gpu,63,29);assert(gpu["gpu"]==63);
+    gpuReading(gpu,10,53.5);assert(gpu["gpu"]==53.5);
+    gpu=J::object();gpuReading(gpu,-1,-1);assert(!gpu.contains("gpu"));
+    gpuReading(gpu,-1,100.02);assert(gpu["gpu"]==100);
+    auto file=systemFile(L"notepad.exe");
+    assert(executableOf(L"\""+file+L"\" --test")==file);
+    assert(executableOf(L"\\\\host\\share\\test.exe").empty());
+    auto encoded=wstring(L"7 15\n\n0user/demo.service\n3system/other.timer\n");
+    auto migrated=Policy::decode(L"Demo",encoded);
+    assert(migrated.encode()==encoded&&migrated.services.size()==2&&migrated.recover&&migrated.keep);
+}
+int liveDashboard(){
+    Apartment com;GraphicsSession graphics;
+    inventory=inspect();
+    for(auto& d:inventory.entries)if(eligible(d.name))runtimes[d.name].config=Policy::read(d.name);
+    russian=setting(L"Russian",0)!=0;
+    desk::rules=dashboard::J::array();
+    if(!desk::show(1))return 2;
+    ShowWindow(desk::window,SW_HIDE);
+    auto original=desk::window;
+    auto start=GetTickCount64();bool got=false,ok=false,asked=false;
+    while(!got&&GetTickCount64()-start<30000){
+        MSG msg{};
+        while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessageW(&msg);}
+        if(desk::failed)return 3;
+        desk::poll();
+        if(!asked&&desk::web&&GetTickCount64()-start>14000){
+            std::cout<<"ready="<<desk::ready<<" scan="<<desk::linuxScan.valid()<<" web="<<bool(desk::web)<<" view="<<desk::view<<std::endl;
+            asked=true;
+            desk::web->ExecuteScript(L"['.metric','[data-row]','.spark','.nav .ib','[data-row^=l]','.proc img'].map(q=>document.querySelectorAll(q).length).concat([document.querySelector('.proc img')?.naturalWidth,getComputedStyle(document.querySelector('.top')).backgroundColor,document.querySelectorAll('.metric .spark').length])",
+                Microsoft::WRL::Callback<ICoreWebView2ExecuteScriptCompletedHandler>([&](HRESULT code,LPCWSTR json)->HRESULT{
+                    got=true;std::wcout<<L"Dashboard [charts,rows,sparks,controls,linux,icons] "<<(json?json:L"null")<<std::endl;
+                    if(SUCCEEDED(code)&&json){
+                        auto counts=dashboard::J::parse(dashboard::utf(json),nullptr,false);
+                        ok=counts.is_array()&&counts.size()>=6&&counts[0]==5&&counts[1]>0&&counts[2]>=3&&counts[3]==13&&counts[6]>=32&&counts[7]=="rgb(30, 30, 31)";
+                    }
+                    return S_OK;
+                }).Get());
+        }
+        Sleep(25);
+    }
+    std::cout<<"complete ready="<<desk::ready<<" callback="<<got<<" asked="<<asked<<std::endl;
+    if(!desk::show(5))return 5;
+    ShowWindow(desk::window,SW_HIDE);
+    auto deadline=GetTickCount64()+20000;
+    while(GetTickCount64()<deadline&&desk::nativeServices.empty()){
+        MSG msg{};
+        while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessageW(&msg);}
+        desk::poll();Sleep(25);
+    }
+    std::cout<<"Windows services "<<desk::nativeServices.size()<<std::endl;
+    auto sources=dashboard::appCatalog(true);
+    int iconCount=0;
+    for(auto& row:sources["external"])if(!row.value("png","").empty())++iconCount;
+    std::cout<<"Startup icons "<<iconCount<<std::endl;
+    auto installed=dashboard::appCatalog();
+    std::cout<<"Applications "<<installed["apps"].size()<<" external entries "<<installed["external"].size()<<std::endl;
+    RECT outer{},client{};GetWindowRect(desk::window,&outer);GetClientRect(desk::window,&client);
+    assert(outer.bottom-outer.top-client.bottom==8);
+    ok=ok&&desk::ready&&desk::view==5&&desk::window==original&&!desk::nativeServices.empty();
+    dashboard::Counters counters;dashboard::J warm;counters.read(warm);Sleep(1050);
+    dashboard::J data;counters.read(data);
+    std::cout<<"Counters "<<data.dump()<<std::endl;
+    desk::shutdown();return ok?0:4;
+}
+void modeTests(){
+    using namespace desk;
+    namespace env=desk::modes;
+    using dashboard::J;
+    auto saved=env::data;
+    auto cfg=env::defaults();assert(env::valid(cfg));
+    assert(env::matchingApps(cfg["profiles"]).empty());
+    auto triggers=cfg.at("profiles");triggers[1]["trigger"]="app";triggers[1]["value"]="widget.exe";
+    triggers[2]["trigger"]="app";triggers[2]["value"]="wIdGeT.Exe";
+    assert(env::matchingApps(triggers).size()==2);
+    auto bad=cfg;bad["profiles"][0]["optional"]=true;assert(!env::valid(bad));
+    bad=cfg;bad["profiles"][1]["trigger"]="clock";bad["profiles"][1]["value"]="25:81";assert(!env::valid(bad));
+    bad=cfg;bad["profiles"][2]["skip"]=J::array({"a123"});assert(!env::valid(bad));
+    auto a=J{{"path","C:\\Demo.exe"}};
+    auto id=env::entry("a",a);
+    cfg["active"]=3;env::data=cfg;
+    assert(!env::enabled("a",a));
+    J appRule={{"a",3},{"next",-1},{"windows",true}};
+    assert(!env::enabled("r",appRule));
+    env::data["protected"].push_back(env::entry("r",appRule));
+    assert(env::enabled("r",appRule));
+    env::data["protected"].push_back(id);assert(env::valid(env::data)&&env::enabled("a",a));
+    Policy p;p.name=L"Example";p.services=parsePlan(L"0user/required.service\n3user/other.timer",true);
+    assert(p.services.size()==2&&omitted(p).size()==1);
+    auto m=env::mid(p.name);env::data["profiles"][3]["skip"].push_back(m);
+    assert(autoMachine(p));p.services.erase(p.services.begin());assert(!autoMachine(p));
+    env::data["protected"].push_back(env::uid(p.name,L"user/other.timer"));
+    assert(autoMachine(p)&&omitted(p).empty());
+    p.name=L"Other";assert(autoMachine(p));
+    env::data["active"]=0;assert(omitted(p).empty()&&env::enabled("a",a));
+    env::PressureWindow win;
+    assert(!win.observe(10,95,85,10)&&!win.observe(4000,56,85,10));
+    assert(!win.observe(6000,92,85,10)&&!win.observe(15000,90,85,10));
+    assert(win.observe(16000,93,85,10)&&win.observe(17000,82,85,10));
+    assert(!win.observe(18000,80,85,10));
+    assert(!win.observe(20000,91,85,10)&&!win.observe(39000,99,85,10));
+    env::data=saved;
+}
+void libraryTests(){
+    using namespace desk;
+    using dashboard::J;
+    auto unit=J{{"id","user/demo.service"},{"optional",false}};
+    J base={{"plan",J::array({unit})},{"recover",true},{"delay",15}};
+    J shelf={{"schema",1},{"revision",0u},{"original",base},{"copies",J::array()}};
+    J copy=base;copy["delay"]=90;copy["plan"][0]["optional"]=true;
+    J add={{"op","add"},{"label","Work"},{"revision",0},{"value",copy}};
+    auto next=library::revise(shelf,add,false);
+    assert(next.at("original")==base&&next.at("copies")[0]["value"]==copy&&next.at("revision")==1);
+    auto refused=[&](J req){try{library::revise(next,req,false);}catch(...){return true;}return false;};
+    assert(refused(add));
+    add["revision"]=1;add["label"]="work";assert(refused(add));
+    add["label"]=" Game";assert(refused(add));
+    add["label"]="Game";add["value"]["delay"]=301;assert(refused(add));
+    add["value"]=base;add["value"]["plan"].push_back(unit);assert(refused(add));
+    add["value"]=base;add["value"]["plan"][0]["id"]="invalid";assert(refused(add));
+    assert(refused({{"op","remove"},{"revision",1},{"label","Original"}}));
+    assert(library::revise(next,{{"op","remove"},{"revision",1},{"label","Work"}},false)["copies"].empty());
+    add["value"]=J::array({flow::migration("distro","Demo","Demo","")});
+    assert(refused(add));
+    shelf["original"]=J::array();add["revision"]=0;
+    assert(library::revise(shelf,add,true)["copies"].size()==1);
+    add["value"][0]["args"]="bad\nline";
+    assert(!library::validSequence(add["value"]));
+}
+void centerTests(){
+    using namespace desk;
+    using dashboard::J;
+    assert(Runtime::heldAt(L"manual",L"42",10));
+    assert(Runtime::heldAt(L"42",L"42",10)&&!Runtime::heldAt(L"41",L"42",10));
+    assert(Runtime::heldAt(L"until:20",L"42",19)&&!Runtime::heldAt(L"until:20",L"42",20));
+    assert(center::https(L"https://example.org/a.json"));
+    for(auto url:{L"http://example.org",L"https://a\" -o file",L"file:///tmp/manifest",L"https://user@a/"})assert(!center::https(url));
+    assert(!center::localPath(L"\\\\host\\share\\disk.tar")&&!center::localPath(L"C:\\foo\\..\\disk.tar"));
+    assert(!bootName(L"--name")&&!bootName(L"docker-desktop")&&!bootName(L"docker-desktop-data"));
+    assert(!center::checksum(L"abc"));
+    auto candidate=J{{"name","nixos.wsl"},{"size",123},{"digest","sha256:"+std::string(64,'a')},
+        {"browser_download_url","https://github.com/nix-community/NixOS-WSL/releases/download/1/nixos.wsl"}};
+    J release={{"tag_name","1"},{"assets",J::array({candidate})}};
+    assert(center::releaseImage(center::suggestions[0],release)["id"]=="NixOS");
+    {
+        auto releaseData=release;
+        auto& asset=releaseData["assets"][0];asset["name"]="sample-amd64.wsl";
+        asset["browser_download_url"]="https://github.com/demo/distro/releases/download/1/sample-amd64.wsl";
+        assert(center::repository("https://api.github.com/repos/demo/distro/releases/latest")=="demo/distro");
+        assert(center::repository("https://api.github.com/repos/demo/../releases/latest").empty());
+        auto x=center::communityImages("demo/distro",releaseData);assert(x.size()==1);
+        x.push_back(x.front());assert(center::uniqueImages(x).size()==1);
+        for(auto field:{"name","browser_download_url","digest"}){
+            auto altered=releaseData;altered["assets"][0][field]="bad";
+            bool refused=false;try{center::communityImages("demo/distro",altered);}catch(...){refused=true;}
+            assert(refused);
+        }
+    }
+    for(auto field:{"name","digest","browser_download_url"}){
+        auto invalid=release;invalid["assets"][0][field]="wrong";
+        bool rejected=false;try{center::releaseImage(center::suggestions[0],invalid);}catch(...){rejected=true;}
+        assert(rejected);
+    }
+    assert(flow::threshold("cpu",20,18,0)&&!flow::threshold("cpu",20,-1,0));
+    assert(flow::threshold("ram",50,55,50ull*1048576)&&!flow::threshold("ram",50,55,49ull*1048576));
+    auto step=flow::migration("unit","user/test.timer","Demo","");assert(flow::valid(step));
+    assert(flow::contains(J::array({step}),step));
+    step["delay"]=3601;assert(!flow::valid(step));step["delay"]=3;
+    step["name"]="system/--help.service";assert(!flow::valid(step));
+    step["name"]="user/x.timer";step["machine"]="docker-desktop";assert(!flow::valid(step));
+    assert(!flow::valid(flow::migration("script","/tmp/x;id","Demo","")));
+    auto old=flow::steps;
+    auto profileBefore=modes::data;modes::data=modes::defaults();
+    flow::steps=J::array({flow::migration("distro","Demo","Demo",""),flow::migration("unit","user/demo.service","Demo","")});
+    flow::steps[0]["on"]=false;flow::cursor=0;flow::prepare(100);
+    assert(flow::cursor==1&&flow::dueAt==3100&&flow::deadline==93100);
+    flow::steps=old;flow::cursor=0;modes::data=profileBefore;
+}
+// No elevation, no service handles and no machine writes. Test the actual channel
+// and PID handshake against a second copy of this fixture, substituting a refusal.
+void adminRoundTrip(){
+    namespace a=desk::admin;
+    GUID guid{};wchar_t id[48]{};
+    assert(SUCCEEDED(CoCreateGuid(&guid))&&StringFromGUID2(guid,id,48)&&a::listenFor(id));
+    auto file=a::imageOf(GetCurrentProcess());
+    auto cmd=L"\""+file+L"\" --mock-admin "+id;
+    STARTUPINFOW si{sizeof(si)};PROCESS_INFORMATION pi{};
+    assert(CreateProcessW(file.c_str(),cmd.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&si,&pi));
+    CloseHandle(pi.hThread);a::child.value=pi.hProcess;
+    a::deadline=GetTickCount64()+10000;
+    auto pump=[](auto readyFn){
+        auto limit=GetTickCount64()+10000;
+        while(!readyFn()&&a::child.value&&GetTickCount64()<limit){a::tick();Sleep(15);}
+        assert(a::child.value&&readyFn());
+    };
+    pump([]{return a::active;});
+    desk::window=CreateWindowW(L"STATIC",L"",0,0,0,0,0,HWND_MESSAGE,nullptr,nullptr,nullptr);
+    assert(desk::window);
+    a::Request request{};request.previous=3;wcscpy_s(request.name,L"Fixture");
+    a::submit(request);assert(a::waiting);
+    pump([]{return !a::waiting;});
+    assert(stored(L"StartupHistory").find(L"Fixture")!=wstring::npos);
+    a::server.reset();
+    assert(WaitForSingleObject(a::child.value,4000)==WAIT_OBJECT_0);
+    DWORD code{};assert(GetExitCodeProcess(a::child.value,&code)&&code==0);
+    a::close();DestroyWindow(desk::window);desk::window=nullptr;
+    assert(!a::active&&!a::child.value);
+    std::cout<<"Manual action transport and disconnect passed"<<std::endl;
+}
+int isolatedMigration(bool pipe=false){
+    // Override HKCU only inside this process. No real Run entry or startup link is changed.
+    HKEY testRoot{};
+    auto branch=L"Software\\PulseIsolatedTest-"+std::to_wstring(GetCurrentProcessId());
+    DWORD created{};
+    assert(!RegCreateKeyExW(HKEY_CURRENT_USER,branch.c_str(),0,nullptr,REG_OPTION_VOLATILE,KEY_ALL_ACCESS,nullptr,&testRoot,&created));
+    assert(created==REG_CREATED_NEW_KEY);
+    assert(!RegOverridePredefKey(HKEY_CURRENT_USER,testRoot));
+    HKEY prefsKey{};
+    assert(!RegCreateKeyExW(testRoot,pulse::key,0,nullptr,REG_OPTION_VOLATILE,KEY_ALL_ACCESS,nullptr,&prefsKey,nullptr));
+    RegCloseKey(prefsKey);
+    if(!pipe){
+        using dashboard::J;
+        {
+            namespace a=desk::admin;
+            namespace p=desk::admin::persistent;
+            p::State readyState{};
+            readyState.owned=readyState.compatible=readyState.running=readyState.automatic=true;
+            readyState.pid=1;readyState.granted=a::Services;
+            assert(p::bound(readyState,true,15)&&!p::bound(readyState,false,15)&&!p::bound(readyState,true,a::MachineRun));
+            auto missing=readyState;missing.compatible=false;assert(!p::bound(missing,true,15));
+            missing=readyState;missing.pid=0;assert(!p::bound(missing,true,15));
+            missing=readyState;missing.owned=false;assert(!p::bound(missing,true,15));
+            assert(!p::lifecycle(L"execute")&&a::protectedName(a::serviceId));
+            assert(a::permitted(a::Power,a::Action::Scheme)&&!a::permitted(a::Power,a::Action::Auto));
+            auto prior=p::state;p::state=readyState;p::scope=a::Services;p::setEnabled(true);
+            assert(a::active&&p::linked&&setting(a::preference,0)==1&&setting(a::scopeKey,0)==a::Services);
+            a::active=p::linked=false;
+            p::enabled=setting(a::preference,0)==1;p::scope=setting(a::scopeKey,0);p::updateLink();
+            assert(a::active&&p::linked&&a::effective()==a::Services);
+            p::setEnabled(false);assert(!a::active&&!p::linked&&setting(a::preference,1)==0);
+            p::state=prior;p::scope=a::maskAll;
+            GUID id{};assert(SUCCEEDED(CoCreateGuid(&id)));
+            auto image=std::filesystem::absolute(L"build")/(a::guidText(id)+L".fixture");
+            assert(!p::stage(image.wstring()));
+            assert(desk::center::hashFile(image)==desk::center::hashFile(std::filesystem::absolute(L"build/WslPulseService.exe")));
+            assert(DeleteFileW(image.c_str()));
+            std::cout<<"Persistent permission restore, revocation and embedded service passed"<<std::endl;
+        }
+        adminRoundTrip();
+        namespace engine=desk::flow;
+        auto wait=engine::migration("wait","Pause","","");
+        auto alt=wait;alt["name"]="Fallback";
+        wait["failTo"]=2;auto first=alt;first["finish"]=true;
+        J graph={{"name","Demo"},{"machine",""},{"windows",true},{"on",true},{"t",1},{"time","09:00"},
+           {"c",0},{"a",2},{"next",-1},{"limit",85},{"script",0},{"v",1},{"graph",J::array({wait,first,alt})}};
+        auto initial=engine::steps;
+        assert(engine::validChain(graph));
+        auto invalid=graph;invalid["graph"][0]["failTo"]=0;assert(!engine::validChain(invalid));
+        invalid=graph;invalid["graph"][2]["failTo"]=1;assert(!engine::validChain(invalid));
+        invalid=graph;invalid["graph"][1]["kind"]="unknown";assert(!engine::validChain(invalid));
+        invalid=graph;invalid["graph"][1]["timeout"]=0;assert(!engine::validChain(invalid));
+        assert(engine::beginChain(graph,20)&&engine::cursor==0);
+        engine::complete(false,100);assert(engine::cursor==2&&engine::lastSuccess==0);
+        engine::complete(true,150);assert(!engine::running&&initial==engine::steps);
+        assert(engine::beginChain(graph,20));engine::complete(true,40);assert(engine::lastSuccess==1);engine::complete(true,50);
+        assert(!engine::running&&engine::cursor==1&&initial==engine::steps);
+        engine::chain=nullptr;
+    }
+    if(!pipe){
+        desk::awake::Plan example;
+        example.edit({{"index",0},{"enabled",true},{"mode",0}},desk::awake::now());
+        example.edit({{"index",1},{"enabled",true},{"mode",1},{"minutes",45}},desk::awake::now());
+        desk::awake::currentPlan=example;desk::awake::save();
+        auto snapshot=dashboard::load(desk::awake::storage,dashboard::J::array());
+        assert(!desk::awake::failedSave&&desk::awake::Plan::decode(snapshot,desk::awake::now()).json()==example.json());
+        desk::awake::currentPlan={};
+        namespace hist=desk::timeline;
+        using dashboard::J;
+        hist::init();assert(!hist::enabled&&hist::entries.empty());
+        auto sampleAt=[](int t,int usage){return J::array({t,22,usage,2500,120,"Demo","one.exe",430,"two.exe",21});};
+        J points=J::array({sampleAt(5,60),sampleAt(900,65),sampleAt(901,90),sampleAt(902,71)});
+        hist::prune(points,1100);assert(points.size()==2&&points[1][2]==90);
+        hist::prune(points,44100);assert(points.size()==1);
+        hist::handle({{"op","enable"},{"value",true}});
+        auto oldSample=sample;sample.memory=82;sample.cpu=41;
+        hist::update(500);hist::update(1000);assert(hist::entries.size()==1);
+        hist::handle({{"op","enable"},{"value",false}});
+        hist::update(80000);assert(hist::entries.size()==1&&!hist::enabled);
+        desk::busy=true;desk::accepted=tr(L"Clear saved resource history?",L"Очистить сохранённую историю нагрузки?");
+        hist::handle({{"op","clear"}});desk::busy=false;
+        assert(hist::entries.empty()&&stored(hist::keyName)==L"[]");sample=oldSample;
+    }
+    if(pipe){
+        remember(desk::agent::accessKey,2);
+        int result=desk::agent::run();
+        assert(!RegOverridePredefKey(HKEY_CURRENT_USER,nullptr));RegCloseKey(testRoot);
+        assert(!RegDeleteTreeW(HKEY_CURRENT_USER,branch.c_str()));
+        return result;
+    }
+    {
+        using dashboard::J;
+        namespace api=desk::agent;
+        api::Session client;
+        J init={{"id",1},{"jsonrpc","2.0"},{"method","initialize"},{"params",{{"protocolVersion","2025-11-25"}}}};
+        assert(client.respond(init).contains("error"));
+        remember(api::accessKey,1);assert(client.respond(init)["result"].contains("serverInfo"));
+        J msg={{"jsonrpc","2.0"},{"method","notifications/initialized"}};
+        assert(client.respond(msg).is_null());
+        msg["id"]=2;msg["method"]="tools/list";assert(client.respond(msg)["result"]["tools"].size()==1);
+        remember(api::accessKey,2);assert(client.respond(msg)["result"]["tools"].size()==4);
+        auto token=api::stamp();
+        J args={{"name","Demo"},{"requestId","test-1"},{"revision",token},{"budgetMiB",512}};
+        msg["method"]="tools/call";msg["params"]={{"name","pulse_propose_profile"},{"arguments",args}};
+        assert(!client.respond(msg)["result"].contains("isError"));
+        assert(client.respond(msg)["result"]["isError"]==true);
+        assert(stored(desk::modes::storage).empty());
+        api::handle({{"op","dismiss"},{"token",desk::modes::token("d",dashboard::utf(stored(api::boxKey)))}});
+        assert(client.respond(msg)["result"]["isError"]==true);
+        msg["params"]["arguments"]["requestId"]="test-2";msg["params"]["arguments"]["revision"]="stale";
+        assert(client.respond(msg)["result"]["isError"]==true);
+        msg["params"]["arguments"]["revision"]=token;msg["params"]["arguments"]["cmd"]="not permitted";
+        assert(client.respond(msg)["result"]["isError"]==true);
+        assert(stored(api::boxKey).empty());
+        auto r=api::prepare("pulse_propose_rule",{{"name","Warn"},{"requestId","test-3"},{"revision",token},{"trigger","memory"},{"threshold",87}});
+        assert(r["value"]["on"]==false&&r["value"]["a"]==2&&r["value"]["limit"]==87);
+        J part={{"revision",token},{"name","Online"},{"requestId","part"},{"kind","wait"},{"gate","net"}};
+        assert(api::prepare("pulse_propose_component",part)["value"]["gate"]=="net");
+        part["kind"]="script";bool rejected=false;
+        try{api::prepare("pulse_propose_component",part);}catch(...){rejected=true;}
+        assert(rejected);
+        remember(api::accessKey,0);
+        assert(client.respond(msg)["error"]["code"]==-32001);
+    }
+    {
+        namespace env=desk::modes;
+        env::data=env::defaults();env::rawState.clear();
+        env::persist(env::data);
+        assert(env::initialState()==env::data);
+        env::change(3);assert(env::active()==3);
+        env::change(4,true,true);
+        assert(env::active()==4&&env::initialState()["active"]==3);
+        env::change(3,true);assert(env::active()==3);
+        env::change(4,true,true);env::change(1);
+        assert(env::active()==1&&env::temporary<0&&env::data["previous"]==3);
+        auto stale=env::data;env::change(0);
+        bool rejected=false;try{env::persist(stale);}catch(...){rejected=true;}
+        assert(rejected&&env::active()==0&&stored(L"Sequence.v1").empty());
+    }
+    {
+        using dashboard::J;
+        desk::flow::steps=J::array();
+        desk::library::dispatch({{"op","read"},{"ticket",1}} ,L"");
+        auto steps=J::array({desk::flow::migration("distro","Demo","Demo","")});
+        desk::library::dispatch({{"op","add"},{"ticket",2},{"label","Work"},{"revision",0},{"value",steps}},L"");
+        auto data=dashboard::load(L"Library.v1/Sequence",J::object());
+        assert(data["original"].empty()&&data["copies"][0]["value"]==steps);
+        assert(stored(desk::flow::seqKey).empty()&&desk::flow::steps.empty());
+        desk::library::dispatch({{"op","remove"},{"ticket",3},{"label","Work"},{"revision",1}},L"");
+        assert(dashboard::load(L"Library.v1/Sequence",J::object()).at("copies").empty());
+    }
+    auto file=std::filesystem::absolute(L"build\\widget.exe").wstring();
+    auto commandLine=desk::center::quotedArg(file);
+    HKEY k{};
+    assert(!RegCreateKeyExW(testRoot,desk::flow::runKey,0,nullptr,REG_OPTION_VOLATILE,KEY_ALL_ACCESS,nullptr,&k,nullptr));
+    auto put=[&](const wstring& data){assert(!RegSetValueExW(k,L"Sample",0,REG_SZ,reinterpret_cast<const BYTE*>(data.c_str()),DWORD(2*data.size()+2)));};
+    put(commandLine+L" --unsupported");
+    HKEY approvals{};
+    assert(!RegCreateKeyExW(testRoot,desk::flow::approvalPath(false).c_str(),0,nullptr,REG_OPTION_VOLATILE,KEY_ALL_ACCESS,nullptr,&approvals,nullptr));
+    assert(desk::flow::writeApproval(L"Sample",false,file,false));
+    assert(!desk::flow::readApproval(HKEY_CURRENT_USER,L"Sample",false).on());
+    assert(!desk::flow::writeApproval(L"Sample",false,file,false));
+    assert(desk::flow::writeApproval(L"Sample",false,file,true));
+    assert(desk::flow::readApproval(HKEY_CURRENT_USER,L"Sample",false).on());
+    std::array<BYTE,12> unknown{42};
+    assert(!RegSetValueExW(approvals,L"Sample",0,REG_BINARY,unknown.data(),12));
+    assert(!desk::flow::writeApproval(L"Sample",false,file,true));
+    assert(!RegDeleteValueW(approvals,L"Sample"));
+    RegCloseKey(approvals);
+    assert(desk::flow::snapshotOf(L"Sample",false).is_null());
+    put(commandLine);
+    auto before=desk::flow::snapshotOf(L"Sample",false);assert(!before.is_null());
+    assert(desk::flow::moveNative(before,false));
+    assert(desk::flow::snapshotOf(L"Sample",false).is_null());
+    assert(desk::flow::moveNative(before,true));
+    assert(!desk::flow::moveNative(before,true)&&desk::flow::snapshotOf(L"Sample",false)==before);
+    RegCloseKey(k);
+    assert(!RegOverridePredefKey(HKEY_CURRENT_USER,nullptr));RegCloseKey(testRoot);
+    assert(!RegDeleteTreeW(HKEY_CURRENT_USER,branch.c_str()));
+    std::cout<<"Isolated HKCU round trip passed"<<std::endl;
+    return 0;
+}
+int readCenter(){
+    auto native=desk::flow::sources(dashboard::J::array());
+    std::cout<<"Native entries "<<native["external"].size()<<" tasks "<<native["tasks"].size()<<std::endl;
+    size_t statuses=0,toggles=0;
+    for(auto& row:native["external"]){statuses+=row.contains("on");toggles+=row.value("canToggle",false);}
+    std::cout<<"Known states "<<statuses<<" switches "<<toggles<<std::endl;
+    auto data=desk::center::listOnline(dashboard::J::array());
+    std::cout<<"Catalog records "<<data["items"].size()<<std::endl;
+    auto inv=inspect();
+    for(auto& d:inv.entries)if(bootName(d.name)){
+        auto meta=desk::center::disk(d.name);
+        std::cout<<"Disk identity "<<meta.contains("identity")<<" size "<<meta.contains("vhdMB")<<std::endl;
+        if(!d.running)continue;
+        auto script=desk::flow::hookProgram();
+        auto end=script.rfind(L"if __name__");assert(end!=wstring::npos);
+        script.resize(end);
+        script+=L"assert render('','cron','/tmp/demo.sh','@daily').startswith('@daily')\nprint('ok')\"";
+        auto probe=capture(systemFile(L"wsl.exe"),prefix(d.name)+L"python3 -I -c "+script,true,true,10000);
+        std::cout<<"Embedded Python fixture "<<(probe&&!probe->empty()&&probe->front()==L"ok")<<std::endl;
+        auto metrics=dashboard::linuxData(d.name,false,true);
+        std::cout<<"Linux storage "<<metrics.contains("usedMB")<<" network "<<metrics.contains("bytes")<<std::endl;
+        auto result=desk::center::perform({{"op","audit"},{"machine",dashboard::utf(d.name)}});
+        std::cout<<"Audit rows "<<result["rows"].size()<<std::endl;
+    }
+    return data["items"].size()?0:1;
+}
+void awakeTests(){
+    using dashboard::J;
+    namespace a=desk::awake;
+    constexpr long long t=1900000000;
+    constexpr EXECUTION_STATE sys=ES_CONTINUOUS|ES_SYSTEM_REQUIRED;
+    constexpr EXECUTION_STATE both=sys|ES_DISPLAY_REQUIRED;
+    a::Plan p;
+    assert(p.flags(t,true)==ES_CONTINUOUS);
+    p.edit({{"index",0},{"enabled",true},{"mode",0}},t);
+    assert(p.flags(t+60000000,true)==sys);
+    p.edit({{"index",1},{"enabled",true},{"mode",1},{"minutes",5}},t);
+    assert(p.flags(t,true)==both&&p.flags(t,false)==sys);
+    auto restored=a::Plan::decode(p.json(),t+150);
+    assert(restored.flags(t+299,true)==both&&restored.flags(t+300,true)==sys);
+    assert(restored.expire(t+300)&&restored.rules[1].until==0&&!restored.expire(t+301));
+    p.edit({{"index",0},{"enabled",false}},t+20);
+    assert(p.flags(t+21,true)==both&&p.flags(t+300,true)==ES_CONTINUOUS);
+    p.edit({{"index",0},{"enabled",true},{"mode",2},{"until",t+50}},t+30);
+    assert(p.expire(t+50)&&p.flags(t+51,true)==both);
+    p.edit({{"index",1},{"enabled",true},{"mode",0}},t+60);
+    assert(p.flags(t+60000000,true)==both);
+    p.edit({{"index",1},{"enabled",false}},t+90);
+    assert(p.flags(t+90,true)==ES_CONTINUOUS);
+    for(auto invalid:{0,-1,a::maxMinutes+1}){
+        bool threw=false;
+        try{p.edit({{"index",1},{"enabled",true},{"mode",1},{"minutes",invalid}},t);}catch(...){threw=true;}
+        assert(threw&&p.flags(t,true)==ES_CONTINUOUS);
+    }
+    bool threw=false;
+    try{p.edit({{"index",1},{"enabled",true},{"mode",2},{"until",t-1}},t);}catch(...){threw=true;}
+    assert(threw);
+    auto malformed=p.json();malformed[0]["until"]=-1;
+    threw=false;try{a::Plan::decode(malformed,t);}catch(...){threw=true;}
+    assert(threw);
+}
+void updateTests(){
+    using dashboard::J;
+    namespace app=desk::updates;
+    J asset={{"name",app::fileName},{"size",1700000},{"state","uploaded"},
+        {"browser_download_url","https://github.com/Lujker/wsl-pulse/releases/download/v1.10.0/WSL-Pulse-Setup-x64.exe"},
+        {"digest","sha256:"+std::string(64,'a')}};
+    J r={{"draft",false},{"prerelease",false},{"tag_name","v1.10.0"},{"assets",J::array({asset})}};
+    assert(app::inspectRelease(r,"1.9.9")["phase"]=="available");
+    assert(app::inspectRelease(r,"1.10.0-preview.2")["phase"]=="available");
+    for(auto v:{"1.10.0","2.0.0-preview.1"})assert(app::inspectRelease(r,v)["phase"]=="current");
+    auto rejected=[](J x){try{app::inspectRelease(x,"1.9.0");return false;}catch(...){return true;}};
+    for(auto tag:{"v1.10.0-rc","v1.10","v1.10.0.1","v2/../a","v01.10.0"}){auto x=r;x["tag_name"]=tag;assert(rejected(x));}
+    for(auto k:{"draft","prerelease"}){auto x=r;x[k]=true;assert(rejected(x));}
+    for(auto k:{"browser_download_url","state","name","digest","size"}){auto x=r;x["assets"][0][k]="bad";assert(rejected(x));}
+    auto x=r;x["assets"].push_back(asset);assert(rejected(x));
+    auto path=std::filesystem::path("build")/"widget.exe";
+    J expected={{"bytes",std::filesystem::file_size(path)},{"sha",dashboard::utf(desk::center::hashFile(path))}};
+    assert(app::verified(path,expected));expected["sha"]=std::string(64,'0');assert(!app::verified(path,expected));
+}
+int main(int argc,char** argv) {
+    if(argc==3&&std::string(argv[1])=="--mock-admin")
+        return desk::admin::serve(dashboard::wide(argv[2]),[](const desk::admin::Request& r,HANDLE)->DWORD{
+            assert(desk::admin::valid(r)&&wstring(r.name)==L"Fixture");
+            return ERROR_CANCELLED;
+        });
+    if(argc==2&&std::string(argv[1])=="--cache-smoke"){
+        namespace a=desk::archive;
+        DWORD pid=GetCurrentProcessId();
+        auto path=std::filesystem::absolute(L"build")/(L"chart-fixture-"+std::to_wstring(pid)+L".dat");
+        assert(!std::filesystem::exists(path));
+        Handle mapping(CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,sizeof(graphs::Ring),graphs::channel(pid).c_str()));
+        assert(mapping.value&&GetLastError()!=ERROR_ALREADY_EXISTS);
+        auto ring=static_cast<graphs::Ring*>(MapViewOfFile(mapping.value,FILE_MAP_WRITE,0,0,sizeof(graphs::Ring)));assert(ring);
+        const auto now=graphs::now();
+        for(int i=0;i<17000;++i){
+            graphs::Point point{now-i*graphs::spacing,{float(i%90),9,2,1,1,31,20,11,16,10,1,1,31,-1}};
+            ring->write(point);
+        }
+        auto& service=desk::admin::persistent::state;
+        service.owned=service.running=true;service.pid=pid;
+        a::initialized=true;a::openFile(path);assert(a::file.value);
+        auto begin=GetTickCount64();a::copy(begin,true);auto imported=GetTickCount64()-begin;
+        assert(a::boot&&a::collect(900).size()>=175);
+        a::detach();UnmapViewOfFile(ring);mapping.reset();a::file.reset();
+        a::local=std::make_unique<graphs::Ring>();begin=GetTickCount64();a::openFile(path);
+        auto warm=a::encode(a::collect(900),900,true,false,false);auto preload=GetTickCount64()-begin;
+        assert(!warm.empty()&&a::collect(86400).size()==17000);
+        begin=GetTickCount64();
+        auto all=a::encode(a::collect(86400),86400,true,true,false);
+        auto duration=GetTickCount64()-begin;
+        auto envelope=dashboard::J::parse(dashboard::utf(all));
+        assert(envelope["graphCache"]["rows"].size()==17000&&envelope["graphCache"]["rows"].back()[0]==now);
+        a::cleared=now;assert(a::collect(86400).empty());
+        a::file.reset();assert(DeleteFileW(path.c_str()));
+        std::cout<<"Aggregate sensor cache (17000 rows) import "<<imported<<" ms, reopen + 15 min "<<preload<<" ms, full encode "<<duration<<" ms"<<std::endl;
+        return 0;
+    }
+    if(argc==2&&std::string(argv[1])=="--hardware-smoke"){
+        auto info=desk::equipment::scan();
+        std::cout<<"Detected CPU packages "<<info["cpu"].size()<<", memory modules "<<info["ram"]["modules"]<<" / "<<info["ram"]["slots"]<<", disks "<<info["disks"].size()<<", adapters "<<info["network"].size()<<", GPUs "<<info["gpu"].size()<<std::endl;
+        for(auto& d:info["disks"])std::cout<<d["media"]<<" "<<d["bus"]<<", letters "<<d.at("letters").get<std::string>().size()/3<<std::endl;
+        return info["cpu"].empty()||info["disks"].empty()||info["gpu"].empty()||!info["ram"]["modules"].get<int>();
+    }
+    {
+        auto t=graphs::now();auto b=t/graphs::spacing;
+        auto ring=std::make_unique<graphs::Ring>();
+        auto point=graphs::capture(dashboard::J{{"cpu",28},{"total",16.0},{"memory",7.5},{"gpu",52},{"up",0.125}},t);
+        assert(point.valid(t)&&!point.valid(t+graphs::day));
+        ring->write(point);
+        auto first=ring->read(b,t);
+        assert(first.time==t&&first.values[1]==7.5f&&first.values[2]==-1&&first.values[5]==52);
+        auto packed=desk::archive::pack(first);
+        assert(packed.size()==15&&packed[3].is_null()&&packed[5]==0.125);
+        point.time+=graphs::day;ring->write(point);
+        assert(!ring->read(b,t).time&&ring->read(b+graphs::capacity,point.time).time==point.time);
+        point.values[0]=101;assert(!point.valid(point.time));
+        point.values[0]=NAN;assert(!point.valid(point.time));
+    }
+    awakeTests();
+    updateTests();
+    if(argc==2&&std::string(argv[1])=="--awake-smoke"){
+        // Use the fixture thread only. No settings are written or power plans changed.
+        constexpr EXECUTION_STATE sys=ES_CONTINUOUS|ES_SYSTEM_REQUIRED;
+        auto& powerPlan=desk::awake::currentPlan;
+        {
+            using namespace desk;
+            assert(awake::choice(5200)["enabled"]==false&&awake::choice(5211)["mode"]==0);
+            assert(awake::choice(5216)["minutes"]==240&&awake::choice(5202)["index"]==0);
+            auto popup=CreatePopupMenu();awake::menuItems(popup);
+            assert(GetMenuItemCount(popup)==2&&GetMenuItemCount(GetSubMenu(popup,1))==9);
+            assert((GetMenuState(GetSubMenu(popup,0),5200,MF_BYCOMMAND)&MF_CHECKED)!=0);
+            auto& item=powerPlan.rules[1];item.mode=1;item.minutes=15;
+            auto time=awake::now();item.until=time+900;awake::lastTime=0;awake::updateMenu();
+            assert(awake::title(1,time).ends_with(L"00:15:00"));
+            assert((GetMenuState(GetSubMenu(popup,1),5212,MF_BYCOMMAND)&MF_CHECKED)!=0);
+            item={};awake::root=nullptr;DestroyMenu(popup);
+            admin::Request req{};req.previous=3;wcscpy_s(req.name,L"Example");
+            assert(admin::valid(req)&&admin::peer(GetCurrentProcess())&&admin::protectedName(L"RpcSs"));
+            req.action=admin::Action::RunOff;assert(!admin::valid(req));
+            req.action=admin::Action::Manual;req.previous=1;assert(!admin::valid(req));
+        }
+        desk::awake::unlocked=true;
+        powerPlan.rules[0].until=-1;
+        desk::awake::refresh();
+        assert(!desk::awake::failedRequest&&SetThreadExecutionState(sys)==sys);
+        powerPlan.rules[1].until=-1;
+        desk::awake::refresh();
+        assert(!desk::awake::failedRequest&&SetThreadExecutionState(sys|ES_DISPLAY_REQUIRED)==(sys|ES_DISPLAY_REQUIRED));
+        desk::awake::session(false);
+        assert(SetThreadExecutionState(sys)==sys);
+        desk::awake::stop();
+        assert(SetThreadExecutionState(ES_CONTINUOUS)==ES_CONTINUOUS);
+        std::cout<<"Awake requests, lock transition and cleanup passed"<<std::endl;
+        return 0;
+    }
+    if(argc==2&&std::string(argv[1])=="--check-release"){
+        try{
+            auto info=desk::updates::check();
+            std::cout<<info.at("phase")<<" "<<info.at("tag")<<std::endl;
+            return 0;
+        }catch(...){return 1;}
+    }
+    centerTests();
+    if(argc==2&&std::string(argv[1])=="--test-stdio")return isolatedMigration(true);
+    if(argc==2&&std::string(argv[1])=="--migration-test")return isolatedMigration();
+    if(argc==2&&std::string(argv[1])=="--read-center")return readCenter();
+    if(argc==2&&std::string(argv[1])=="--read-feeds"){
+        dashboard::J feeds=dashboard::J::array();
+        for(auto& src:desk::center::suggestions)feeds.push_back({{"url",desk::center::api(src)},{"on",true}});
+        auto data=desk::center::listOnline(feeds);
+        int n=0;
+        for(auto& row:data["items"])if(row.contains("sha")){
+            ++n;std::cout<<row["title"]<<" · "<<row["bytes"]<<std::endl;
+        }
+        return n==2?0:1;
+    }
+    ruleTests();
+    libraryTests();
+    modeTests();
+    if(argc==2&&std::string(argv[1])=="--dashboard-smoke")return liveDashboard();
     GraphicsSession graphics;
     assert(graphics.token);
     WNDCLASSW cls{};

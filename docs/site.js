@@ -19,3 +19,13 @@ for (const button of buttons) {
     for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
   });
 }
+
+const demos = document.querySelectorAll('[data-demo]');
+for (const tab of demos) {
+  tab.addEventListener('click', () => {
+    for (const item of demos) {
+      item.setAttribute('aria-pressed', String(item === tab));
+      document.getElementById(item.dataset.demo).hidden = item !== tab;
+    }
+  });
+}

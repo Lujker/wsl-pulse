@@ -127,7 +127,16 @@ struct Processes {
         App row{std::wstring(p.ImageName.Buffer,p.ImageName.Length/sizeof(wchar_t)),pid,1,p.WorkingSetSize};
         Handle h(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid));
         FILETIME birth{},end{},kernel{},user{};
-        if(h.value && GetProcessTimes(h.value,&birth,&end,&kernel,&user)) {
+        bool read=h.value && GetProcessTimes(h.value,&birth,&end,&kernel,&user);
+        if(!read&&(!_wcsicmp(row.name.c_str(),L"vmmemWSL")||!_wcsicmp(row.name.c_str(),L"vmmem"))){
+            // The x64 NT process snapshot includes creation/user/kernel times immediately before ImageName.
+            static_assert(offsetof(SYSTEM_PROCESS_INFORMATION,ImageName)==56);
+            auto bytes=reinterpret_cast<const BYTE*>(&p);
+            memcpy(&birth,bytes+32,8);memcpy(&user,bytes+40,8);memcpy(&kernel,bytes+48,8);
+            FILETIME now{};GetSystemTimeAsFileTime(&now);
+            read=value(birth)>0&&value(birth)<=value(now);
+        }
+        if(read){
             auto sum=value(kernel)+value(user);
             auto it=before.times.find(pid);
             if(elapsed && it!=before.times.end() && it->second.first==value(birth) && sum>=it->second.second)

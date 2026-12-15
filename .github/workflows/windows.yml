@@ -20,8 +20,14 @@ jobs:
         with:
           persist-credentials: false
       - run: .\build.cmd
+      - run: python tests/linux_hooks.py
       - run: .\tools\package.ps1 -FetchCompiler
       - run: .\tests\installer.ps1
+      - name: Include release notes when available
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          $notes = ".github/$env:GITHUB_REF_NAME.md"
+          if (Test-Path -LiteralPath $notes) { Copy-Item -LiteralPath $notes -Destination build/release/notes.md }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: startsWith(github.ref, 'refs/tags/v')
         with:
@@ -46,7 +52,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "WSL Pulse $GITHUB_REF_NAME" --generate-notes \
-            --notes "Windows x64. Choose Setup for a per-user installation or extract Portable. Exit the running monitor before upgrading. These binaries are unsigned. Verify the files with SHA256SUMS.txt." \
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          if [[ -f notes.md ]]; then
+            flags+=(--notes-file notes.md)
+          else
+            flags+=(--generate-notes)
+          fi
+          gh release create "${flags[@]}" "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "WSL Pulse $GITHUB_REF_NAME" \
             WSL-Pulse-Setup-x64.exe WSL-Pulse-Portable-x64.zip SHA256SUMS.txt

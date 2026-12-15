@@ -71,7 +71,9 @@ inline void recordEvent(const wstring& machine,const wstring& event) {
     SYSTEMTIME t;GetLocalTime(&t);
     auto entry=std::format(L"{:02}/{:02} {:02}:{:02}:{:02}  {}  ·  {}",t.wDay,t.wMonth,t.wHour,t.wMinute,t.wSecond,machine,event);
     auto recent=lines(stored(L"StartupHistory"));
-    for(size_t i=0;i<std::min<size_t>(recent.size(),39);++i) entry+=L"\n"+recent[i];
+    for(auto& c:entry)if(c==L'\n'||c==L'\r')c=L' ';
+    if(entry.size()>1600)entry.resize(1600);
+    for(size_t i=0;i<std::min<size_t>(recent.size(),199)&&entry.size()+recent[i].size()<320000;++i)entry+=L"\n"+recent[i];
     storeText(L"StartupHistory",entry);
 }
 // cat blocks on a private pipe. Closing this process's writer sends EOF without
@@ -245,7 +247,7 @@ inline bool stopGroup(const Policy& p,bool optionalOnly) {
     if(!ok && runningNow(p.name)) executePlan(p.name,restore);
     return ok;
 }
-inline Result startRuntime(Policy p,bool health) {
+inline Result startRuntime(Policy p,bool health,const std::set<wstring>& omit) {
     if(!p.valid() || !p.link.empty() || IsUserAnAdmin() || Policy::read(p.name).encode()!=p.encode()) return {Run::Conflict};
     auto inv=inspect();
     auto found=std::find_if(inv.entries.begin(),inv.entries.end(),[&](auto& d){return d.name==p.name;});
@@ -257,6 +259,8 @@ inline Result startRuntime(Policy p,bool health) {
         result.lease=std::make_shared<Lease>();
         if(!result.lease->hold(p.name)) return {Run::Failed};
     } else if(!found->running && !capture(systemFile(L"wsl.exe"),prefix(p.name)+L"true",true,true,30000)) return {Run::Failed};
+    const auto revision=p.encode();
+    std::erase_if(p.services,[&](const auto& step){return step.optional&&omit.contains(step.unit.id());});
     if(p.services.empty()) return result;
     if(health && servicesReady(p)) return result;
     if(!health) {
@@ -268,7 +272,7 @@ inline Result startRuntime(Policy p,bool health) {
         }
     }
     if(!health || p.recover) {
-        if(Policy::read(p.name).encode()!=p.encode()) return {Run::Conflict};
+        if(Policy::read(p.name).encode()!=revision) return {Run::Conflict};
         auto plan=required(p);
         auto missing=missingSteps(plan,queryStates(p.name,plan));
         auto done=executePlan(p.name,missing);
@@ -287,9 +291,27 @@ struct Runtime {
     unsigned failures=0;
     std::shared_ptr<Lease> lease;
     std::future<Result> pending;
-    bool paused() const {return stored(L"Hold/"+config.name)==bootStamp();}
+    static unsigned long long clockSeconds() {
+        FILETIME now{}; GetSystemTimeAsFileTime(&now);
+        return (ULONGLONG(now.dwHighDateTime)<<32 | now.dwLowDateTime)/10000000;
+    }
+    static bool heldAt(const wstring& tag,const wstring& boot,ULONGLONG now) {
+        return tag==L"manual" || (!tag.empty()&&tag==boot) ||
+            (tag.starts_with(L"until:")&&_wcstoui64(tag.c_str()+6,nullptr,10)>now);
+    }
+    bool paused() const {return heldAt(stored(L"Hold/"+config.name),bootStamp(),clockSeconds());}
+    void holdFor(int minutes) {
+        storeText(L"Hold/"+config.name,minutes<0?L"manual":minutes==0?bootStamp():
+            L"until:"+std::to_wstring(clockSeconds()+60ull*minutes));
+    }
+    void checkExpiry() {
+        if(armed || pending.valid())return;
+        auto tag=stored(L"Hold/"+config.name);
+        if(tag.starts_with(L"until:")&&!heldAt(tag,bootStamp(),clockSeconds()))resume();
+    }
     void arm(bool signIn,ULONGLONG now) {
         if(paused()) {state=Run::Paused;return;}
+        if(stored(L"Hold/"+config.name).starts_with(L"until:")){resume();return;}
         if(config.keep || (signIn && config.login)) {
             armed=true;state=Run::Pending;due=now+1000*config.delay;
         }

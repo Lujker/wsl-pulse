@@ -1,9 +1,10 @@
+#include "version.h"
 #include <windows.h>
 1 ICON "build\\pulse.ico"
 
 1 VERSIONINFO
-FILEVERSION 0,9,1,0
-PRODUCTVERSION 0,9,1,0
+FILEVERSION PULSE_VERSION_PARTS
+PRODUCTVERSION PULSE_VERSION_PARTS
 FILEFLAGSMASK 0x3fL
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
@@ -14,10 +15,10 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "WSL Pulse contributors"
             VALUE "FileDescription", "Windows and WSL resource monitor"
-            VALUE "FileVersion", "0.9.1"
+            VALUE "FileVersion", PULSE_VERSION
             VALUE "OriginalFilename", "WslPulse.exe"
             VALUE "ProductName", "WSL Pulse"
-            VALUE "ProductVersion", "0.9.1"
+            VALUE "ProductVersion", PULSE_VERSION
         END
     END
     BLOCK "VarFileInfo"
@@ -25,3 +26,7 @@ BEGIN
         VALUE "Translation", 0x409, 1200
     END
 END
+
+101 RCDATA "src\\dashboard.html"
+102 RCDATA "src\\linux_hooks.py"
+103 RCDATA "build\\WslPulseService.exe"
