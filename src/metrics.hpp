@@ -1,0 +1,190 @@
+#pragma once
+#include "core.hpp"
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#include <winternl.h>
+#include <iphlpapi.h>
+#include <array>
+#include <map>
+#include <memory>
+#include <utility>
+
+namespace pulse {
+struct Handle {
+    HANDLE value{};
+    explicit Handle(HANDLE h = nullptr) : value(h) {}
+    Handle(const Handle&) = delete;
+    Handle& operator=(const Handle&) = delete;
+    ~Handle() { reset(); }
+    void reset() { if (value && value != INVALID_HANDLE_VALUE) CloseHandle(value); value = nullptr; }
+};
+
+inline std::wstring systemFile(const wchar_t* name) {
+    wchar_t path[MAX_PATH]{};
+    auto n = GetSystemDirectoryW(path, MAX_PATH);
+    if (!n || n >= MAX_PATH) return {};
+    return std::wstring(path) + L"\\" + name;
+}
+
+// Two fixed list queries. Never invoke a shell or open a distribution.
+inline std::optional<std::vector<std::wstring>> query(bool running) {
+    auto exe = systemFile(L"wsl.exe");
+    if (exe.empty()) return {};
+    SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
+    Handle reader, writer;
+    if (!CreatePipe(&reader.value, &writer.value, &sa, 65536) ||
+        !SetHandleInformation(reader.value, HANDLE_FLAG_INHERIT, 0)) return {};
+    Handle nullDevice(CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE,
+        FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr));
+    if (nullDevice.value == INVALID_HANDLE_VALUE) return {};
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdOutput = writer.value;
+    si.hStdError = si.hStdInput = nullDevice.value;
+    PROCESS_INFORMATION process{};
+    std::wstring cmd = running ? L"wsl.exe --list --running --quiet" : L"wsl.exe --list --quiet";
+    if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW,
+                        nullptr, nullptr, &si, &process)) return {};
+    Handle child(process.hProcess), thread(process.hThread);
+    writer.reset();
+    std::wstring output;
+    auto stopAt = GetTickCount64() + 6000;
+    for (;;) {
+        bool done = WaitForSingleObject(child.value, 25) == WAIT_OBJECT_0;
+        DWORD bytes = 0;
+        if (PeekNamedPipe(reader.value, nullptr, 0, nullptr, &bytes, nullptr) && bytes) {
+            std::array<wchar_t,2048> buf{};
+            DWORD n = 0;
+            if (!ReadFile(reader.value, buf.data(), std::min(bytes, DWORD(sizeof(buf))), &n, nullptr)
+                || n % 2 || output.size() > 65536) return {};
+            output.append(buf.data(), n/2);
+        } else if (done) break;
+        if (GetTickCount64() > stopAt) {
+            // Only our list client, never a VM or service.
+            TerminateProcess(child.value, 1);
+            return {};
+        }
+    }
+    DWORD code{};
+    if (!GetExitCodeProcess(child.value, &code) || code) return {};
+    return lines(output);
+}
+
+struct Inventory {
+    bool known = false;
+    std::vector<Distribution> entries;
+    int count() const {
+        return int(std::count_if(entries.begin(), entries.end(), [](const auto& d){return d.running;}));
+    }
+};
+
+inline Inventory inspect() {
+    auto all = query(false);
+    if (!all) return {};
+    auto up = query(true);
+    if (!up) return {};
+    return {true, combine(*all, *up)};
+}
+
+inline Number value(FILETIME t) {
+    return (Number(t.dwHighDateTime) << 32) | t.dwLowDateTime;
+}
+
+inline std::optional<Ticks> readCpu() {
+    FILETIME i{}, k{}, u{};
+    if (!GetSystemTimes(&i, &k, &u)) return {};
+    return Ticks{value(i), value(k), value(u)};
+}
+
+// Use the process snapshot because protected VMs may deny OpenProcess.
+// Keep only aggregate resident bytes. The generic name can include other VMs.
+inline std::optional<Number> resident() {
+    std::vector<unsigned char> data(512 * 1024);
+    for (;;) {
+        ULONG required{};
+        auto rc = NtQuerySystemInformation(SystemProcessInformation,
+            data.data(), ULONG(data.size()), &required);
+        if (rc >= 0) break;
+        if (required <= data.size() || required > 64 * 1024 * 1024) return {};
+        data.resize(required + 65536);
+    }
+    Number specific{}, legacy{};
+    for (size_t pos=0; pos+sizeof(SYSTEM_PROCESS_INFORMATION)<=data.size();) {
+        auto p = reinterpret_cast<const SYSTEM_PROCESS_INFORMATION*>(data.data()+pos);
+        auto& n = p->ImageName;
+        if (n.Buffer && p->SessionId == 0) {
+            if (n.Length == 16 && !_wcsnicmp(n.Buffer,L"vmmemWSL",8)) specific += p->WorkingSetSize;
+            if (n.Length == 10 && !_wcsnicmp(n.Buffer,L"vmmem",5)) legacy += p->WorkingSetSize;
+        }
+        if (!p->NextEntryOffset) break;
+        pos += p->NextEntryOffset;
+    }
+    return specific ? specific : legacy;
+}
+
+struct Traffic { Number down, up; };
+class Network {
+    std::map<Number,Traffic> previous;
+    ULONGLONG stamp = 0;
+public:
+    std::optional<Traffic> sample() {
+        MIB_IF_TABLE2* raw{};
+        if (GetIfTable2(&raw) != NO_ERROR) return {};
+        std::unique_ptr<MIB_IF_TABLE2, decltype(&FreeMibTable)> table(raw, FreeMibTable);
+        auto now = GetTickCount64();
+        std::map<Number,Traffic> current;
+        Traffic delta{};
+        for (ULONG i=0; i<table->NumEntries; ++i) {
+            const auto& row = table->Table[i];
+            if (row.OperStatus != IfOperStatusUp || !row.InterfaceAndOperStatusFlags.HardwareInterface)
+                continue;
+            auto id = row.InterfaceLuid.Value;
+            current[id] = {row.InOctets, row.OutOctets};
+            if (auto it=previous.find(id); it!=previous.end()) {
+                auto old = it->second;
+                if (row.InOctets >= old.down) delta.down += row.InOctets - old.down;
+                if (row.OutOctets >= old.up) delta.up += row.OutOctets - old.up;
+            }
+        }
+        previous.swap(current);
+        auto before = std::exchange(stamp, now);
+        if (!before || now == before || previous.empty()) return {};
+        auto ms = now - before;
+        return Traffic{delta.down * 1000 / ms, delta.up * 1000 / ms};
+    }
+};
+
+struct Sample {
+    int cpu = -1, memory = -1;
+    Number available = 0, total = 0;
+    std::optional<Number> vm;
+    std::optional<Traffic> network;
+    Advice advice = Advice::Unknown;
+};
+
+class Monitor {
+    Network network;
+    Pressure pressure;
+    std::optional<Ticks> previous;
+public:
+    Sample read() {
+        Sample s;
+        auto t = readCpu();
+        if (previous && t) s.cpu = utilization(*previous,*t).value_or(-1);
+        previous = t;
+        MEMORYSTATUSEX m{};
+        m.dwLength = sizeof(m);
+        if (GlobalMemoryStatusEx(&m)) {
+            s.memory = int(m.dwMemoryLoad);
+            s.available = m.ullAvailPhys;
+            s.total = m.ullTotalPhys;
+        }
+        s.vm = resident();
+        s.network = network.sample();
+        s.advice = pressure.update(s.cpu, s.memory);
+        return s;
+    }
+};
+}

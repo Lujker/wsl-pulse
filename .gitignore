@@ -1,0 +1,11 @@
+# Allow only the public source tree. Runtime files and local plans are private.
+*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/build.cmd
+!/src/
+!/src/*.cpp
+!/src/*.hpp
+!/tests/
+!/tests/*.cpp
