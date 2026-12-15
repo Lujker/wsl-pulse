@@ -36,14 +36,14 @@ The binaries are unsigned. Use the official releases linked above. Before updati
 
 ## Taskbar and shortcuts
 
-Hover over a capsule for a live summary. Move the pointer into the preview to use its quick actions. Click a capsule to open the full dashboard. Escape or × hides it. Right-click for the menu and language switch.
+Hover over a capsule for a live summary. Move the pointer into the preview to use its quick actions. Click a capsule to open the full dashboard. Escape or × hides it. English is the default. Use the gear → **Language** to switch to Russian.
 
-**Customize** lets you toggle the widget and preview, choose from six metrics and drag the dotted handles to reorder them. Keep at least one metric selected. Click a metric name or the gear in its preview to edit it.
+**Settings → Taskbar and quick actions** lets you toggle the widget and preview, choose from six metrics and drag the dotted handles to reorder them. Keep at least one metric selected. Click a metric name or the gear in its preview to edit it.
 
 - **Groups.** Choose Separate or one of three groups. Members share a capsule at the first member’s position. Each number keeps its own hover target.
-- **Previews.** Choose any two different sections from distributions, pinned services, memory and VM, CPU and RAM graphs, network peaks, top CPU apps or top memory apps. Disable previews individually or for the whole bar.
+- **Previews.** Compact mode shows the first section and one optional action. Use the preview gear to enable a detailed layout for a single metric. Choose two different sections from distributions, pinned services, memory and VM, CPU and RAM graphs, network peaks, top CPU apps or top memory apps. Disable previews individually or for the whole bar.
 - **Shortcuts.** Click a slot to pick one of three independent actions per metric. Choose No button to hide one. Overview shortcuts have their own settings.
-- **Network.** Group download and upload together to stack two readings in one compact capsule. Hover over the top or bottom row separately. ↓ shows receive speed and ↑ shows transmit speed. K, M and G are binary units per second. Hover for full units and peaks over the last two minutes.
+- **Network.** Group download and upload together to stack two readings in one compact capsule. Hover over the top or bottom row separately. ↓ shows receive speed and ↑ shows transmit speed. K, M and G are binary units per second. Hover for the selected direction’s trend and two-minute peak.
 - **Resources.** Switch between executable names and individual processes. Sort by CPU or resident memory, scroll and pause the list. Pause freezes the view only. Open Resource Monitor, Task Manager or Windows network settings for more controls.
 
 The monitor samples individual processes when the resource list or a top-app section is visible. CPU needs two samples. Protected processes may lack readings. Sums by executable name can count shared memory more than once. These are Windows processes. The WSL VM is listed as a whole.
@@ -56,7 +56,15 @@ Setup shortcuts request the widget on first use. A portable launch without flags
 | `--widget` | Show the widget unless disabled in preferences |
 | `--host` | Include WSL, VM, CPU and RAM for this launch |
 
-The optional overlay follows the primary horizontal taskbar, beside the notification area or Argus. It stays visible on hover, hides for full-screen windows and never resizes Explorer. It can cover buttons on crowded taskbars. Disable it in the tray menu if space is limited. Mixed DPI and alternative shells have limited testing. When space is limited, put the most important metrics first. Preferences persist under `HKCU\Software\WSL Pulse` across restarts and upgrades.
+The optional overlay follows the primary horizontal taskbar, beside the notification area or Argus. It stays visible on hover, hides for full-screen windows and never resizes Explorer. It can cover buttons on crowded taskbars. Disable it in Settings if space is limited. Mixed DPI and alternative shells have limited testing. When space is limited, put the most important metrics first. Preferences persist under `HKCU\Software\WSL Pulse` across restarts and upgrades.
+
+## Startup and automation
+
+**Startup** lets you add or remove the current user’s Pulse sign-in shortcut and choose whether the dashboard opens. A desktop launch never triggers the sign-in job. If another program manages a distribution at boot, keep using that program. A linked external profile remains responsible for its distribution.
+
+For an unmanaged distribution, enable Pulse at sign-in and select a distribution, a delay and an optional scenario. Launching WSL is opt-in. The job runs once at sign-in and skips a distribution that is already running. A distribution can exit again without a persistent workload. Pulse does not restart a manually stopped instance. A scheduled scenario must contain only Start actions for user services. Review it again after changing its steps. Automatic Windows sign-in stays under Windows control. Pulse does not read or store passwords.
+
+**Settings → Monitoring and display** controls compact previews, hover delay, full-screen visibility, WSL polling, overview shortcuts, load advice and always-on-top behavior.
 
 ## Discover services
 
@@ -78,7 +86,7 @@ Click a service name to inspect its PID, task count, state and resource use. CPU
 
 ## Privacy and integration
 
-Samples stay in memory. The app sends no telemetry. The optional Tribute link opens a donation page in the browser. Every 30 seconds it queries `wsl.exe --list --quiet` and `wsl.exe --list --running --quiet`. These can contact the WSL service. These list queries run no commands inside distributions. A question mark means the query failed. A dash means a reading is unavailable.
+Samples stay in memory. The app sends no telemetry. The optional Tribute link opens a donation page in the browser. Every 30 seconds by default it queries `wsl.exe --list --quiet` and `wsl.exe --list --running --quiet`. These can contact the WSL service. These list queries run no commands inside distributions. A question mark means the query failed. A dash means a reading is unavailable.
 
 **Profile** is optional. A trusted shortcut at `%LOCALAPPDATA%\WSL Pulse\Controller.lnk` opens on click. An explicitly enabled local profile can instead supply a separate controller. No controller or service configuration ships in the release. Keep private settings and screenshots out of public reports.
 

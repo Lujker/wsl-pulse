@@ -9,7 +9,7 @@ function setLanguage(ru) {
   for (const item of translations) item.node.textContent = ru ? item.ru : item.en;
 }
 const requested = new URLSearchParams(location.search).get('lang');
-setLanguage(requested ? requested === 'ru' : navigator.language.startsWith('ru'));
+setLanguage(requested === 'ru');
 lang.addEventListener('click', () => setLanguage(document.documentElement.lang !== 'ru'));
 
 const buttons = document.querySelectorAll('[data-view]');

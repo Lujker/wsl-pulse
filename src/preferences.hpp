@@ -6,8 +6,8 @@
 
 namespace pulse {
 enum Action { Tasks=1, Widget, Controls, Open, Refresh, Exit, Language, Settings,
-              StartProfile, SaveMemory, RestartProfile, StopProfile, Status, Resources, SystemMonitor, NetworkSettings, Empty, Machines };
-constexpr std::array choices{Machines,Tasks,Resources,SystemMonitor,NetworkSettings,Refresh,Settings,Open,Widget,
+              StartProfile, SaveMemory, RestartProfile, StopProfile, Status, Resources, SystemMonitor, NetworkSettings, Empty, Machines, Startup };
+constexpr std::array choices{Machines,Startup,Tasks,Resources,SystemMonitor,NetworkSettings,Refresh,Settings,Open,Widget,
     Controls,StartProfile,SaveMemory,RestartProfile,StopProfile,Empty};
 using Buttons=std::array<Action,3>;
 enum Block { LinuxList, MemoryInfo, WindowsGraphs, NetworkGraph, TopCpu, TopRam, Favorites, BlockCount };
@@ -16,6 +16,7 @@ struct Detail {
     bool enabled=true;
     std::array<int,2> blocks{};
     Buttons buttons{};
+    bool expanded=false;
 };
 inline bool allowed(Action a,bool controls,bool profile) {
     return std::find(choices.begin(),choices.end(),a)!=choices.end() &&
@@ -121,6 +122,7 @@ struct Preferences {
             if(!(cfg&(1u<<30))) continue;
             d.group=(cfg>>16)&3;
             d.enabled=(cfg&(1u<<18))!=0;
+            d.expanded=(cfg&(1u<<25))!=0;
             int a=(cfg>>19)&7,b=(cfg>>22)&7;
             if(a<BlockCount && b<BlockCount && a!=b) d.blocks={a,b};
             decode(d.buttons,cfg,controls,profile);
@@ -134,7 +136,7 @@ struct Preferences {
         for(int i=0;i<7;i++) {
             const auto& d=details[i];
             DWORD cfg=(1u<<30)|encode(d.buttons)|(d.group<<16)|(int(d.enabled)<<18)|
-                (d.blocks[0]<<19)|(d.blocks[1]<<22);
+                (d.blocks[0]<<19)|(d.blocks[1]<<22)|(int(d.expanded)<<25);
             remember((L"Hover"+std::to_wstring(i)).c_str(),cfg);
         }
     }

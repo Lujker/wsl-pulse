@@ -1,6 +1,6 @@
 #include "metrics.hpp"
 #include "capsules.hpp"
-#include "operations.hpp"
+#include "startup.hpp"
 #include <cwctype>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -24,15 +24,17 @@ constexpr int width=444, height=534;
 constexpr int rows=4;
 HWND panel{}, strip{},mini{};
 Preferences prefs;
+bool compact=true;
 bool limited=false, profile=false;
 wstring adapter;
 int page=Open,editing=-1,current=0,offset=0;
 bool grouped=true,sortCpu=false,paused=false;
 Processes processes;
+bool briefMode(int index) {return compact && !prefs.details[index].expanded;}
 bool wantsProcesses() {
     if(page==Resources && IsWindowVisible(panel)) return !paused;
     auto b=prefs.details[current].blocks;
-    return IsWindowVisible(mini) && (b[0]==TopCpu || b[0]==TopRam || b[1]==TopCpu || b[1]==TopRam);
+    return IsWindowVisible(mini) && (b[0]==TopCpu || b[0]==TopRam || (!briefMode(current) && (b[1]==TopCpu || b[1]==TopRam)));
 }
 void prime() {
     if(wantsProcesses() && processes.items.empty()) resident(&processes);
@@ -46,7 +48,7 @@ Sample sample;
 Inventory inventory;
 std::future<Inventory> scanning;
 std::deque<Sample> history;
-bool russian = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN;
+bool russian=false;
 bool widget=false, checked=false;
 int scroll=0;
 int dpi=96;
@@ -114,6 +116,7 @@ bool hasController() {
 }
 wstring label(int id) {
     switch (id) {
+    case Startup: return tr(L"Startup",L"Запуск");
     case Machines: return L"WSL";
     case Resources: return tr(L"Resources",L"Ресурсы");
     case SystemMonitor: return tr(L"Resmon",L"Монитор ОС");
@@ -121,7 +124,7 @@ wstring label(int id) {
     case Empty: return tr(L"No button",L"Без кнопки");
     case Tasks: return tr(L"Task Manager",L"Диспетчер");
     case Refresh: return tr(L"Refresh WSL",L"Обновить WSL");
-    case Settings: return tr(L"Customize",L"Настроить");
+    case Settings: return tr(L"Settings",L"Настройки");
     case Controls: return tr(L"Profile",L"Профиль");
     case Widget: return widget?tr(L"Hide widget",L"Скрыть виджет"):tr(L"Show widget",L"Виджет");
     case StartProfile: return tr(L"Start / Normal",L"Вкл. / Обычный");
@@ -185,6 +188,145 @@ void switches(const Canvas& c,int x,int y,int id,bool on) {
     c.box(x,y,34,18,on?mint:RGB(91,91,91),9);
     c.box(x+(on?18:2),y+2,14,14,on?paper:white,7);
 }
+bool unitBusy();
+enum { Support=270, General=300, WidgetPage, MonitorPage, LoginToggle, SilentToggle, AutoWSL, LoginDelay, LoginTarget,
+       LoginPlan, CancelJob, ToggleCompact, HoverDelay, ScanRate, FullHide, ShowActions, Topmost,
+       ShowAdvice, ToolMenu, SigninOptions, ExpandIndicator, StartupMenu, AccountInfo };
+constexpr std::array<DWORD,4> delays{0,15,30,60};
+constexpr std::array<DWORD,4> hoverTimes{150,300,500,800};
+constexpr std::array<DWORD,4> scanTimes{15,30,60,120};
+DWORD option(const wchar_t* name,DWORD def) {
+    auto value=setting(name,def);
+    return value<4?value:def;
+}
+struct Display {
+    DWORD hover=option(L"HoverDelay",1),scan=option(L"InventoryInterval",1);
+    bool top=setting(L"OnTop",1)!=0,fullscreen=setting(L"HideFullscreen",1)!=0,
+        actions=setting(L"DashboardButtons",0)!=0,advice=setting(L"Advice",1)!=0;
+} display;
+LoginJob job;
+DWORD delayIndex=1;
+bool silent=true;
+std::optional<LoginLink> loginLink;
+std::future<JobResult> starter;
+JobResult jobStatus=JobResult::None;
+ULONGLONG launchAt=0;
+void cancelLogin() {
+    if(launchAt) {jobStatus=JobResult::Cancelled;launchAt=0;}
+}
+void updateLogin() {
+    if(starter.valid() && starter.wait_for(std::chrono::milliseconds(0))==std::future_status::ready) {
+        jobStatus=starter.get();nextScan=0;
+        remember(L"LoginOutcome",DWORD(jobStatus));
+        InvalidateRect(panel,nullptr,FALSE);
+    }
+    if(!launchAt || GetTickCount64()<launchAt) return;
+    launchAt=0;
+    if(operation.valid() || unitBusy()) {jobStatus=JobResult::Skipped;return;}
+    jobStatus=JobResult::Starting;
+    starter=std::async(std::launch::async,runLoginJob,job);
+}
+wstring jobText() {
+    switch(jobStatus) {
+    case JobResult::Waiting: return tr(L"Pending • click to cancel",L"Ожидание • нажмите для отмены");
+    case JobResult::Starting: return tr(L"Starting…",L"Запуск…");
+    case JobResult::Complete: return tr(L"Started",L"Запущено");
+    case JobResult::Changed: return tr(L"Review settings",L"Проверьте параметры");
+    case JobResult::Skipped: return tr(L"Skipped",L"Пропущено");
+    case JobResult::Cancelled: return tr(L"Cancelled",L"Отменено");
+    case JobResult::Failed: return tr(L"Check WSL",L"Проверьте WSL");
+    default: return tr(L"No runs",L"Нет запусков");
+    }
+}
+void rowOption(const Canvas& c,int y,int id,const wstring& text,const wstring& value=L"",int checkedState=-1) {
+    bool hot=mainUI.hot==id && id;
+    c.box(16,y,412,39,hot?faint:card,6);
+    if(id) mainUI.regions.push_back({{c.p(16),c.p(y),c.p(428),c.p(y+39)},id});
+    c.text(28,y,value.empty()?335:204,39,text,13,id?white:muted,true);
+    if(checkedState>=0) switches(c,380,y+10,id,checkedState!=0);
+    else c.text(231,y,184,39,value.empty()?L"›":value,value.empty()?19:13,hot?white:muted,false,DT_RIGHT);
+}
+void sectionTitle(const Canvas& c,int y,const wstring& text) {
+    c.text(18,y,404,24,text,12,muted,true);
+}
+void settingsHome(const Canvas& c) {
+    sectionTitle(c,98,tr(L"SETTINGS",L"НАСТРОЙКИ"));
+    rowOption(c,128,WidgetPage,tr(L"Taskbar and quick actions",L"Панель задач и быстрые действия"));
+    rowOption(c,171,MonitorPage,tr(L"Monitoring and display",L"Мониторинг и отображение"));
+    rowOption(c,214,Startup,tr(L"Startup and automation",L"Запуск и автоматизация"));
+    rowOption(c,257,Language,tr(L"Language",L"Язык"),russian?L"Русский":L"English");
+    if(hasController()) rowOption(c,300,Controls,tr(L"Local service profile",L"Локальный профиль служб"));
+    sectionTitle(c,359,tr(L"PROJECT",L"ПРОЕКТ"));
+    rowOption(c,389,Support,tr(L"Support via Tribute",L"Поддержать через Tribute"),L"↗");
+    c.text(19,483,402,26,L"WSL Pulse    0.7.0",12,muted);
+}
+void monitorSettings(const Canvas& c) {
+    sectionTitle(c,92,tr(L"PREVIEW",L"СВОДКА"));
+    rowOption(c,118,ToggleCompact,tr(L"Compact preview",L"Компактная сводка"),L"",compact);
+    rowOption(c,161,HoverDelay,tr(L"Hover delay",L"Задержка появления"),to_wstring(hoverTimes[display.hover])+tr(L" ms",L" мс"));
+    rowOption(c,204,FullHide,tr(L"Hide in full screen",L"Скрывать в полноэкранном режиме"),L"",display.fullscreen);
+    sectionTitle(c,249,tr(L"MONITOR",L"МОНИТОР"));
+    rowOption(c,275,ScanRate,tr(L"Refresh WSL list",L"Обновление WSL"),to_wstring(scanTimes[display.scan])+tr(L" s",L" с"));
+    rowOption(c,318,ShowActions,tr(L"Overview shortcuts",L"Кнопки обзора"),L"",display.actions);
+    rowOption(c,361,ShowAdvice,tr(L"Load advice",L"Советы о нагрузке"),L"",display.advice);
+    rowOption(c,404,Topmost,tr(L"Keep dashboard on top",L"Окно поверх других"),L"",display.top);
+    mainUI.button(c,16,480,412,34,Settings,tr(L"Done",L"Готово"));
+}
+wstring autoLoginSetting() {
+    wchar_t flag[12]{};DWORD bytes=sizeof(flag);
+    auto rc=RegGetValueW(HKEY_LOCAL_MACHINE,L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon",
+        L"AutoAdminLogon",RRF_RT_REG_SZ,nullptr,flag,&bytes);
+    if(rc==ERROR_FILE_NOT_FOUND) return tr(L"Off",L"Выкл.");
+    if(rc!=ERROR_SUCCESS) return L"—";
+    return !wcscmp(flag,L"1")?tr(L"On",L"Вкл."):tr(L"Off",L"Выкл.");
+}
+void startupPage(const Canvas& c) {
+    bool on=loginLink && loginLink->state==LinkState::Owned;
+    sectionTitle(c,91,tr(L"STARTUP AND AUTOMATION",L"ЗАПУСК И АВТОМАТИЗАЦИЯ"));
+    rowOption(c,117,LoginToggle,tr(L"Launch Pulse at sign-in",L"Запуск Pulse при входе"),L"",on);
+    rowOption(c,160,SilentToggle,tr(L"Start minimized to tray",L"Запускать в трее"),L"",silent);
+    auto external=stored(L"ManagedDistribution");
+    bool managed=hasController() && !external.empty();
+    if(managed && job.machine.empty() && std::none_of(inventory.entries.begin(),inventory.entries.end(),
+        [&](auto& item){return validMachine(item.name) && _wcsicmp(item.name.c_str(),external.c_str()) &&
+            _wcsicmp(item.name.c_str(),L"docker-desktop") && _wcsicmp(item.name.c_str(),L"docker-desktop-data");})) {
+        sectionTitle(c,211,tr(L"WSL   /   WINDOWS TASK SCHEDULER",L"WSL   /   ПЛАНИРОВЩИК WINDOWS"));
+        rowOption(c,239,Controls,tr(L"Service profile",L"Профиль служб"),external);
+        rowOption(c,282,StartupMenu,tr(L"Scheduled task",L"Задача Windows"),stored(L"ManagedTask"));
+        c.text(20,328,407,27,tr(L"Boot and sign-in are handled by your existing task.",
+            L"Запуск при загрузке и входе выполняет текущая задача."),13,muted);
+        c.text(20,355,407,27,tr(L"Pulse will not launch this distribution a second time.",
+            L"Pulse не будет запускать этот дистрибутив повторно."),13,muted);
+        sectionTitle(c,391,tr(L"WINDOWS ACCOUNT",L"УЧЁТНАЯ ЗАПИСЬ WINDOWS"));
+        rowOption(c,419,AccountInfo,tr(L"Automatic sign-in",L"Автоматический вход"),autoLoginSetting());
+        rowOption(c,462,SigninOptions,tr(L"Windows sign-in options",L"Параметры входа Windows"),L"↗");
+        return;
+    }
+    sectionTitle(c,205,tr(L"WSL AFTER SIGN-IN",L"WSL ПОСЛЕ ВХОДА"));
+    rowOption(c,231,LoginTarget,tr(L"Distribution",L"Дистрибутив"),
+        job.machine.empty()?tr(L"Choose…",L"Выбрать…"):job.machine);
+    rowOption(c,274,LoginDelay,tr(L"Delay",L"Задержка"),to_wstring(delays[delayIndex])+tr(L" s",L" с"));
+    rowOption(c,317,LoginPlan,tr(L"User services",L"Службы пользователя"),
+        job.scenario?tr(L"Scenario ",L"Сценарий ")+to_wstring(job.scenario):tr(L"None",L"Нет"));
+    rowOption(c,360,AutoWSL,tr(L"Launch WSL at sign-in",L"Запуск WSL при входе"),L"",job.enabled);
+    c.text(18,402,190,28,tr(L"Last sign-in job",L"Последний запуск"),12,muted);
+    c.text(194,402,231,28,jobText(),12,launchAt?mint:muted,true,DT_RIGHT);
+    if(launchAt) mainUI.regions.push_back({{c.p(16),c.p(402),c.p(428),c.p(430)},CancelJob});
+    if(hasController()) rowOption(c,435,Controls,tr(L"External boot profile",L"Внешний профиль"),external.empty()?label(Controls):external);
+    else rowOption(c,435,AccountInfo,tr(L"Automatic sign-in",L"Автоматический вход"),autoLoginSetting());
+    rowOption(c,480,SigninOptions,tr(L"Windows sign-in options",L"Параметры входа Windows"),L"↗");
+}
+int chooseMenu(const std::vector<wstring>& options,int selected) {
+    auto m=CreatePopupMenu();
+    for(int i=0;i<int(options.size());i++) {
+        wstring caption;
+        for(auto ch:options[i]) {if(ch==L'&') caption+=L'&';caption+=ch;}
+        AppendMenuW(m,MF_STRING|(i==selected?MF_CHECKED:0),i+1,caption.c_str());
+    }
+    POINT pt{};GetCursorPos(&pt);
+    int result=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,pt.x,pt.y,0,panel,nullptr);
+    DestroyMenu(m);return result-1;
+}
 void shortcuts(const Canvas& c,int y,const Buttons& buttons) {
     for(int i=0;i<3;i++) {
         int x=16+i*140;
@@ -216,17 +358,23 @@ void editDetail(const Canvas& c) {
     c.text(18,149,400,21,tr(L"CAPSULE",L"ГРУППИРОВКА"),12,muted,true);
     for(int i=0;i<4;i++) mainUI.button(c,16+i*105,177,97,32,Group+i,
         i?tr(L"Group ",L"Группа ")+to_wstring(i):tr(L"Separate",L"Отдельно"),i==d.group);
-    c.text(18,228,410,22,tr(L"HOVER PREVIEW",L"ПРИ НАВЕДЕНИИ"),12,muted,true);
-    for(int row=0;row<2;row++) {
-        int x=16+row*210;
-        mainUI.button(c,x,257,202,59,ForwardBlock+row,L"");
-        c.text(x+9,261,184,20,row?tr(L"Bottom",L"Снизу"):tr(L"Top",L"Сверху"),12,muted,false,DT_CENTER);
-        c.text(x+5,281,192,28,blockName(d.blocks[row]),14,white,true,DT_CENTER);
+    if(compact) rowOption(c,227,ExpandIndicator,tr(L"Detailed preview",L"Подробная сводка"),L"",d.expanded);
+    if(briefMode(editing)) {
+        rowOption(c,280,ForwardBlock,tr(L"Content",L"Содержимое"),blockName(d.blocks[0]));
+        rowOption(c,324,Next,tr(L"Quick action",L"Быстрое действие"),label(d.buttons[0]));
+        c.text(19,376,410,26,tr(L"Full layout and other actions are saved.",L"Полная раскладка и остальные действия сохранены."),12,muted);
+    } else {
+        for(int row=0;row<2;row++) {
+            int x=16+row*210;
+            mainUI.button(c,x,278,202,59,ForwardBlock+row,L"");
+            c.text(x+9,282,184,20,row?tr(L"Bottom",L"Снизу"):tr(L"Top",L"Сверху"),12,muted,false,DT_CENTER);
+            c.text(x+5,302,192,28,blockName(d.blocks[row]),14,white,true,DT_CENTER);
+        }
+        sectionTitle(c,345,tr(L"QUICK ACTIONS",L"БЫСТРЫЕ ДЕЙСТВИЯ"));
+        shortcuts(c,373,d.buttons);
     }
-    c.text(18,336,410,25,tr(L"QUICK ACTIONS",L"БЫСТРЫЕ ДЕЙСТВИЯ"),12,muted,true);
-    shortcuts(c,368,d.buttons);
     mainUI.button(c,16,478,170,36,ResetOne,tr(L"Reset indicator",L"Сбросить индикатор"));
-    mainUI.button(c,196,478,232,36,Settings,tr(L"Done",L"Готово"),true);
+    mainUI.button(c,196,478,232,36,WidgetPage,tr(L"Done",L"Готово"),true);
 }
 Catalog catalog;
 Watch watch;
@@ -242,7 +390,6 @@ bool isUp(const wstring& machine) {
     return false;
 }
 void clearDetails();
-bool unitBusy();
 void selectMachine(wstring name) {
     if(name!=watch.machine) {
         clearDetails();watch.select(name);catalog={};unitScroll=0;search.clear();filter=0;lastRead=0;pendingRead=false;
@@ -282,7 +429,7 @@ COLORREF unitColor(const Unit& u) {
     return u.active==L"active"?mint:u.active==L"failed"?orange:muted;
 }
 enum { Inspect=200, ReturnList=210, Logs, Stats, Scenarios, RunPlan, ReadDetail, StartOne=220,
-       ScenarioSlot=230, AddStep=240, RemoveStep=250, Support=270 };
+       ScenarioSlot=230, AddStep=240, RemoveStep=250 };
 enum class View { List, Details, Journal, Plans };
 View view=View::List;
 int slot=0,logScroll=0;
@@ -349,7 +496,7 @@ wstring actionTitle(int i) {
     return std::array{tr(L"Start",L"Запустить"),tr(L"Stop",L"Остановить"),tr(L"Restart",L"Перезапуск")}[i];
 }
 void confirmPlan(Plan steps) {
-    if(steps.empty() || operation.valid() || executing.valid()) return;
+    if(steps.empty() || starter.valid() || operation.valid() || executing.valid()) return;
     wstring machine=watch.machine;
     wstring msg=machine+L"\n";
     bool system=false;
@@ -567,9 +714,7 @@ void resources(const Canvas& c) {
     if(end) c.box(420,175+244*offset/end,3,28,muted,2);
     c.text(17,458,410,28,tr(L"Working sets can include shared pages. Scroll for more.",
         L"Общие страницы могут учитываться несколько раз."),12,muted);
-    mainUI.button(c,16,489,132,31,Tasks,label(Tasks));
-    mainUI.button(c,156,489,132,31,SystemMonitor,label(SystemMonitor));
-    mainUI.button(c,296,489,132,31,NetworkSettings,label(NetworkSettings));
+    mainUI.button(c,16,489,412,31,ToolMenu,tr(L"Windows tools",L"Инструменты Windows"));
 }
 void preferences(const Canvas& c) {
     if(picker) return selector(c);
@@ -712,13 +857,95 @@ void section(const Canvas& c,int y,int block) {
         }
     }
 }
+int miniWidth() {return briefMode(current)?264:miniW;}
+int miniHeight() {return briefMode(current)?(prefs.details[current].buttons[0]==Empty?82:120):miniH;}
+void compactPreview(const Canvas& c,const Detail& d) {
+    int block=d.blocks[0];
+    auto title=blockName(block);
+    if(block==NetworkGraph) title=metricName(current==5?5:4);
+    if(block==WindowsGraphs) title=current==3?L"RAM":L"CPU";
+    if(block==MemoryInfo) title=current==1?tr(L"Virtual machine",L"Виртуальная машина"):tr(L"Memory",L"Память");
+    c.text(13,5,205,23,title,13,white,true);
+    miniUI.button(c,221,5,32,23,Edit+current,L"⚙",false,14);
+    if(block==LinuxList) {
+        if(!inventory.known || inventory.entries.empty())
+            c.text(13,34,238,38,inventory.known?tr(L"No distributions",L"Нет дистрибутивов"):L"—",13,muted);
+        for(int i=0;i<2 && i<int(inventory.entries.size());i++) {
+            auto& item=inventory.entries[i];
+            int y=32+21*i;
+            c.box(14,y+7,6,6,item.running?mint:muted,3);
+            c.text(27,y,135,20,item.name,12,white);
+            c.text(161,y,89,20,item.running?tr(L"Running",L"Работает"):tr(L"Stopped",L"Остановлен"),
+                12,item.running?mint:muted,false,DT_RIGHT);
+        }
+    } else if(block==MemoryInfo) {
+        auto msg=sample.total?gb(sample.available)+tr(L" free of ",L" свободно из ")+gb(sample.total):L"—";
+        if(current==1) msg=sample.total && sample.vm?
+            percent(int(100.*double(*sample.vm)/double(sample.total)+0.5))+tr(L" of physical memory",L" физической памяти"):
+            tr(L"No active VM reading",L"Нет данных о ВМ");
+        c.text(13,31,238,22,msg,13,white);
+        c.box(14,62,236,5,faint,2);
+        if(sample.total) {
+            int amount=current==1?int(std::min(1.,double(sample.vm.value_or(0))/double(sample.total))*236):
+                236*std::clamp(sample.memory,0,100)/100;
+            if(amount>0) c.box(14,62,amount,5,current==1?blue:teal,2);
+        }
+    } else if(block==WindowsGraphs) {
+        bool cpu=current!=3;
+        c.graph(14,35,142,33,cpu,cpu?blue:teal);
+        int peak=-1;
+        for(auto& h:history) peak=std::max(peak,cpu?h.cpu:h.memory);
+        c.text(162,30,87,18,tr(L"Peak",L"Пик"),11,muted,false,DT_RIGHT);
+        c.text(162,48,87,22,percent(peak),14,white,true,DT_RIGHT);
+    } else if(block==NetworkGraph) {
+        bool down=current!=5;
+        Number peak=0;int index=60-int(history.size());
+        for(auto& h:history) if(h.network) peak=std::max(peak,down?h.network->down:h.network->up);
+        auto pen=CreatePen(PS_SOLID,c.p(2),down?mint:orange);
+        auto old=SelectObject(c.dc,pen);
+        bool connected=false;
+        for(auto& h:history) {
+            int x=c.p(14+125*index++/59);
+            if(!h.network) {connected=false;continue;}
+            int y=c.p(67-int(32*(down?h.network->down:h.network->up)/std::max(Number(1),peak)));
+            if(connected) LineTo(c.dc,x,y);else MoveToEx(c.dc,x,y,nullptr);
+            connected=true;
+        }
+        SelectObject(c.dc,old);DeleteObject(pen);
+        c.text(145,30,104,18,tr(L"Peak",L"Пик"),11,muted,false,DT_RIGHT);
+        c.text(142,48,107,22,sample.network?speed(peak):L"—",12,white,true,DT_RIGHT);
+    } else if(block==Favorites) {
+        if(watch.stars.empty()) c.text(13,35,236,24,tr(L"Pin services in WSL",L"Отметьте службы в WSL"),12,muted);
+        int i=0;
+        for(auto& id:watch.stars) {
+            if(i==2) break;
+            auto item=std::find_if(catalog.units.begin(),catalog.units.end(),[&](auto& u){return u.id()==id;});
+            bool available=isUp(watch.machine) && catalog.running && item!=catalog.units.end();
+            int y=32+21*i++;
+            c.text(13,y,144,20,id.substr(id.find(L'/')+1),12,white);
+            c.text(157,y,93,20,available?unitState(*item):L"—",12,available?unitColor(*item):muted,false,DT_RIGHT);
+        }
+    } else {
+        bool cpu=block==TopCpu;
+        auto list=processes.ranked(true,cpu);
+        if(list.empty() || (cpu && list.front().cpu<0))
+            c.text(13,35,236,24,tr(L"Sampling…",L"Идёт замер…"),13,muted);
+        else for(int i=0;i<2 && i<int(list.size());i++) {
+            int y=32+21*i;
+            c.text(13,y,154,20,appTitle(list[i],true),12,white);
+            c.text(166,y,84,20,cpu?appCpu(list[i]):appRam(list[i]),12,cpu?blue:teal,true,DT_RIGHT);
+        }
+    }
+    if(d.buttons[0]!=Empty) c.box(13,78,237,1,faint);
+    if(d.buttons[0]!=Empty) miniUI.button(c,12,85,240,26,d.buttons[0],label(d.buttons[0]),false,12);
+}
 void paintMini(const Canvas& c) {
     miniUI.regions.clear();
     auto& d=prefs.details[current];
-    c.box(0,0,miniW,miniH,RGB(74,74,74));
-    c.box(1,1,miniW-2,miniH-2,paper);
+    c.box(0,0,miniWidth(),miniHeight(),RGB(74,74,74));
+    c.box(1,1,miniWidth()-2,miniHeight()-2,paper);
+    if(briefMode(current)) return compactPreview(c,d);
     c.text(14,7,187,28,metricName(current),15,white,true);
-    c.text(202,7,114,28,metricValue(current),14,white,true,DT_RIGHT);
     miniUI.button(c,324,7,31,26,Edit+current,L"⚙",false,16);
     section(c,41,d.blocks[0]);
     section(c,141,d.blocks[1]);
@@ -733,16 +960,23 @@ void paintPanel(const Canvas& c) {
         c.box(19+5*i,26-h/2,3,h,white,1);
     }
     c.text(54,5,170,41,L"WSL Pulse",19,white,true);
-    c.text(222,6,162,40,state(),14,muted,true,DT_RIGHT);
+    c.text(207,6,132,40,state(),14,muted,true,DT_RIGHT);
+    mainUI.button(c,355,10,32,31,Settings,L"⚙",page==Settings || page==MonitorPage || page==WidgetPage,18);
     mainUI.button(c,396,10,32,31,Close,L"×",false,20);
-    int n=hasController()?5:4;
-    for(int i=0;i<n;++i) {
-        int id=i==0?Open:i==1?Resources:i==2?Machines:i==n-1?Settings:Controls;
-        mainUI.button(c,16+i*420/n,53,420/n-8,32,id,label(id),page==id,n==5?12:13);
+    c.box(16,87,412,1,faint);
+    for(int i=0;i<4;i++) {
+        int id=std::array{Open,Machines,Resources,Startup}[i],x=16+i*104;
+        bool active=page==id || (page==Controls && id==Startup);
+        mainUI.regions.push_back({{c.p(x),c.p(50),c.p(x+100),c.p(86)},id});
+        c.text(x,49,100,35,label(id),14,active||mainUI.hot==id?white:muted,active,DT_CENTER);
+        if(active) c.box(x+15,85,70,2,mint,1);
     }
+    if(page==Startup) return startupPage(c);
+    if(page==Settings) return settingsHome(c);
+    if(page==MonitorPage) return monitorSettings(c);
     if(page==Machines) return unitList(c);
     if(page==Resources) return resources(c);
-    if(page==Settings) return preferences(c);
+    if(page==WidgetPage) return preferences(c);
     if(page==Controls) return services(c);
     for (int i=0;i<2;++i) {
         int x=16+i*212;
@@ -786,10 +1020,12 @@ void paintPanel(const Canvas& c) {
         ?tr(L"Low memory   ·   Review idle WSL services",L"Мало ОЗУ. Проверьте фоновые службы WSL")
         :tr(L"Low memory   ·   Check large apps",L"Мало ОЗУ. Проверьте расход у приложений");
     if (a==Advice::Both) msg=tr(L"CPU and memory high   ·   Review tasks",L"CPU и ОЗУ перегружены. Проверьте задачи");
-    c.text(20,417,408,32,msg,14,a==Advice::Normal?muted:a==Advice::Unknown?muted:orange,true);
-    mainUI.actions(c,16,456,140,prefs.buttons);
-    c.text(19,500,405,27,tr(L"Vmmem is a shared estimate  ·  Right-click for menu",
-        L"Vmmem — общая оценка. Меню по правой кнопке"),12,muted);
+    if(display.advice) c.text(20,417,408,32,msg,14,a==Advice::Normal?muted:a==Advice::Unknown?muted:orange,true);
+    if(display.actions) mainUI.actions(c,16,456,140,prefs.buttons);
+    else if(hasController()) mainUI.button(c,16,456,412,36,Controls,tr(L"Service profile",L"Профиль служб"));
+    else c.text(20,453,408,32,tr(L"Select a distribution to inspect services",L"Выберите дистрибутив для просмотра служб"),13,muted);
+    c.text(19,500,405,27,tr(L"VM memory is already included in Windows RAM",
+        L"Память ВМ уже входит в расход ОЗУ Windows"),12,muted);
 }
 
 void paint(HWND hwnd) {
@@ -897,7 +1133,7 @@ void preview() {
     if(!prefs.preview || !prefs.details[current].enabled || !stripHot || !IsWindowVisible(strip) || !GetWindowRect(strip,&r)) return;
     MONITORINFO m{};m.cbSize=sizeof(m);
     if(!GetMonitorInfoW(MonitorFromWindow(strip,MONITOR_DEFAULTTOPRIMARY),&m)) return;
-    int w=MulDiv(miniW,dpi,96),h=MulDiv(miniH,dpi,96);
+    int w=MulDiv(miniWidth(),dpi,96),h=MulDiv(miniHeight(),dpi,96);
     auto area=m.rcWork;
     if(area.right-area.left<w || area.bottom-area.top<h+6) return;
     LONG center=(r.left+r.right)/2;
@@ -913,7 +1149,7 @@ void locateStrip() {
     auto hide=[] {dismiss();stripHot=false;if (IsWindowVisible(strip)) ShowWindow(strip,SW_HIDE);};
     if (!widget) {limited=false;return hide();}
     HWND bar=FindWindowW(L"Shell_TrayWnd",nullptr);
-    if (!bar || !IsWindowVisible(bar) || fullScreen(bar)) return hide();
+    if (!bar || !IsWindowVisible(bar) || (display.fullscreen && fullScreen(bar))) return hide();
     RECT bounds{}, edge{};
     if(!GetWindowRect(bar,&bounds)) return hide();
     HWND anchor=FindWindowExW(bar,nullptr,L"ArgusTaskbarMonitor",nullptr);
@@ -968,7 +1204,7 @@ void tooltip(DWORD op) {
 void refreshInventory() {
     if (!scanning.valid()) {
         scanning=std::async(std::launch::async,inspect);
-        nextScan=GetTickCount64()+30000;
+        nextScan=GetTickCount64()+scanTimes[display.scan]*1000;
     }
 }
 void tick() {
@@ -991,7 +1227,7 @@ void present() {
     MONITORINFO m{};m.cbSize=sizeof(m);
     GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTOPRIMARY),&m);
     int w=MulDiv(width,dpi,96),h=MulDiv(height,dpi,96);
-    SetWindowPos(panel,HWND_TOPMOST,m.rcWork.right-w-12,m.rcWork.bottom-h-12,w,h,SWP_SHOWWINDOW);
+    SetWindowPos(panel,display.top?HWND_TOPMOST:HWND_NOTOPMOST,m.rcWork.right-w-12,m.rcWork.bottom-h-12,w,h,SWP_SHOWWINDOW);
     SetForegroundWindow(panel);
     refreshInventory();
 }
@@ -1005,8 +1241,9 @@ void startOperation(int id) {
         MessageBoxW(panel,tr(L"Wait for the service scan to finish.",L"Дождитесь окончания проверки служб."),L"WSL Pulse",MB_OK);
         return;
     }
-    if(!profile || operation.valid() || id<StartProfile || id>Status) return;
+    if(!profile || operation.valid() || starter.valid() || id<StartProfile || id>Status) return;
     if(id!=Status) {
+        cancelLogin();
         auto warn=id==StartProfile?tr(L"Start the configured services?",L"Запустить настроенные службы?"):
             id==SaveMemory?tr(L"Stop optional services? Save your work first.",L"Остановить дополнительные службы? Сохраните работу."):
             tr(L"This will interrupt the configured WSL sessions. Save your work first. Continue?",
@@ -1019,12 +1256,109 @@ void startOperation(int id) {
     });
     InvalidateRect(panel,nullptr,FALSE);
 }
+void optionCommand(int id) {
+    auto warn=[](const wchar_t* en,const wchar_t* ru) {
+        MessageBoxW(panel,tr(en,ru),L"WSL Pulse",MB_OK|MB_ICONINFORMATION);
+    };
+    auto toggle=[](bool& value,const wchar_t* name) {value=!value;remember(name,value);};
+    if(id==WidgetPage || id==MonitorPage) {picker=0;editing=-1;page=id;clearDetails();}
+    if(id==LoginToggle) {
+        if(!loginLink || !loginLink->toggle()) warn(L"Could not update this account's Pulse shortcut. Check the Startup folder.",
+            L"Не удалось изменить ярлык Pulse. Проверьте папку автозагрузки.");
+        else if(loginLink->state==LinkState::Absent) {cancelLogin();job.enabled=false;job.save();}
+    }
+    if(id==SilentToggle) toggle(silent,L"SilentLogin");
+    if(id==LoginDelay) {
+        int i=chooseMenu({L"0 s",L"15 s",L"30 s",L"60 s"},int(delayIndex));
+        if(i>=0) {delayIndex=i;remember(L"LoginDelay",delayIndex);}
+    }
+    if(id==LoginTarget) {
+        std::vector<wstring> entries;
+        int selected=-1;
+        auto managed=stored(L"ManagedDistribution");
+        for(auto& d:inventory.entries) {
+            if(!validMachine(d.name) || !_wcsicmp(d.name.c_str(),managed.c_str()) ||
+                !_wcsicmp(d.name.c_str(),L"docker-desktop") || !_wcsicmp(d.name.c_str(),L"docker-desktop-data")) continue;
+            if(d.name==job.machine) selected=int(entries.size());
+            entries.push_back(d.name);
+        }
+        if(entries.empty()) warn(L"No other eligible distributions. A linked boot profile handles its own startup.",
+            L"Нет доступных дистрибутивов. Подключённый профиль сам управляет запуском.");
+        else {
+            int i=chooseMenu(entries,selected);
+            if(i>=0 && entries[i]!=job.machine) {
+                cancelLogin();job={};job.machine=entries[i];job.save();
+            }
+        }
+    }
+    if(id==LoginPlan) {
+        if(job.machine.empty()) return warn(L"Select a distribution first.",L"Сначала выберите дистрибутив.");
+        std::vector<wstring> entries{tr(L"None",L"Нет")};
+        for(int i=0;i<3;i++) {
+            auto steps=parsePlan(stored(planKey(job.machine,i)));
+            entries.push_back(tr(L"Scenario ",L"Сценарий ")+to_wstring(i+1)+
+                (safeForLogin(steps)?L"  ·  "+to_wstring(steps.size()):tr(L"  ·  unavailable",L"  ·  недоступен")));
+        }
+        int i=chooseMenu(entries,int(job.scenario));
+        if(i>=0) {
+            auto data=i?stored(planKey(job.machine,i-1)):L"";
+            if(i && !safeForLogin(parsePlan(data))) warn(L"Create a scenario with only Start steps for user services.",
+                L"Создайте сценарий только с запуском личных служб.");
+            else {cancelLogin();job.enabled=false;job.approved=data;job.scenario=i;job.save();}
+        }
+    }
+    if(id==AutoWSL) {
+        if(job.enabled) {cancelLogin();job.enabled=false;job.save();}
+        else if(!loginLink || loginLink->state!=LinkState::Owned) warn(L"Enable Pulse at sign-in first.",L"Сначала включите запуск Pulse при входе.");
+        else if(!job.valid()) warn(L"Choose an unmanaged distribution and review its scenario. Existing boot profiles run independently.",
+            L"Выберите дистрибутив без внешнего управления и проверьте сценарий. Существующий профиль работает отдельно.");
+        else {
+            wstring msg=tr(L"Launch at future sign-ins? ",L"Запускать при следующих входах? ")+job.machine;
+            for(auto& step:parsePlan(job.approved)) msg+=L"\n+ "+step.unit.name;
+            if(MessageBoxW(panel,msg.c_str(),L"WSL Pulse",MB_OKCANCEL|MB_DEFBUTTON2)==IDOK) {job.enabled=true;job.save();}
+        }
+    }
+    if(id==CancelJob) cancelLogin();
+    if(id==AccountInfo) {
+        auto msg=tr(L"Windows manages automatic sign-in. Anyone with physical access could enter your session. Pulse never reads your password. Open Microsoft Autologon documentation?",
+            L"Автовходом управляет Windows. Человек с физическим доступом может войти в ваш сеанс. Pulse не читает пароль. Открыть документацию Microsoft Autologon?");
+        if(MessageBoxW(panel,msg,L"WSL Pulse",MB_YESNO|MB_DEFBUTTON2|MB_ICONINFORMATION)==IDYES)
+            launch(L"https://learn.microsoft.com/en-us/sysinternals/downloads/autologon");
+    }
+    if(id==StartupMenu) launch(systemFile(L"taskschd.msc"));
+    if(id==SigninOptions) launch(L"ms-settings:signinoptions");
+    if(id==ExpandIndicator && editing>=0) {
+        auto& d=prefs.details[editing];
+        d.expanded=!d.expanded;prefs.save();dismiss();
+    }
+    if(id==ToggleCompact) {toggle(compact,L"Compact");dismiss();}
+    if(id==ShowActions) toggle(display.actions,L"DashboardButtons");
+    if(id==ShowAdvice) toggle(display.advice,L"Advice");
+    if(id==Topmost) {
+        toggle(display.top,L"OnTop");
+        SetWindowPos(panel,display.top?HWND_TOPMOST:HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+    }
+    if(id==FullHide) {toggle(display.fullscreen,L"HideFullscreen");locateStrip();}
+    if(id==HoverDelay || id==ScanRate) {
+        auto& value=id==HoverDelay?display.hover:display.scan;
+        std::vector<wstring> entries;
+        for(auto v:id==HoverDelay?hoverTimes:scanTimes) entries.push_back(to_wstring(v)+(id==HoverDelay?L" ms":L" s"));
+        int i=chooseMenu(entries,int(value));
+        if(i>=0) {value=i;remember(id==HoverDelay?L"HoverDelay":L"InventoryInterval",value);nextScan=0;}
+    }
+    if(id==ToolMenu) {
+        int i=chooseMenu({label(Tasks),label(SystemMonitor),label(NetworkSettings)},-1);
+        if(i>=0) launch(i==2?L"ms-settings:network-status":systemFile(i?L"resmon.exe":L"Taskmgr.exe"));
+    }
+    InvalidateRect(panel,nullptr,FALSE);
+}
 void command(int id) {
+    if(id>=General) {optionCommand(id);return;}
     if(!id) return;
     if(id==Support) {launch(L"https://web.tribute.tg/d/WsB");return;}
     if(id>=Inspect && id<Support) {serviceAction(id);return;}
     if(id==Close) {clearDetails();ShowWindow(panel,SW_HIDE);return;}
-    if(id==Exit && !operation.valid() && !unitBusy()) {DestroyWindow(panel);return;}
+    if(id==Exit && !operation.valid() && !unitBusy() && !starter.valid()) {DestroyWindow(panel);return;}
     if(id==SystemMonitor) launch(systemFile(L"resmon.exe"));
     if(id==NetworkSettings) launch(L"ms-settings:network-status");
     if(id==Cancel) {picker=0;InvalidateRect(panel,nullptr,FALSE);return;}
@@ -1079,25 +1413,26 @@ void command(int id) {
     if(id==Tasks) launch(systemFile(L"Taskmgr.exe"));
     if(id==Refresh) refreshInventory();
     if(id==Controls && !profile) {if(hasController()) launch(controllerPath);return;}
-    if(id==Settings) editing=-1;
-    if(id>=Edit && id<Edit+7) {editing=id-Edit;id=Settings;}
-    if(id==Open || id==Machines || id==Resources || id==Settings || id==Controls || (id>=StartProfile && id<=Status)) {
+    if(id==Settings || id==WidgetPage) editing=-1;
+    if(id>=Edit && id<Edit+7) {editing=id-Edit;id=WidgetPage;}
+    if(id==Open || id==Machines || id==Resources || id==Startup || id==WidgetPage || id==Settings || id==Controls || (id>=StartProfile && id<=Status)) {
         page=id>=StartProfile && id<=Status?Controls:id;
         picker=0;clearDetails();
         if(!IsWindowVisible(panel)) present();
         if(page==Machines) {refreshInventory();readServices();}
+        if(page==Startup) {loginLink.emplace();refreshInventory();}
         if(page==Resources) prime(); else paused=false;
         if(page==Controls) startOperation(id==Controls?Status:id);
         if(page==Open) refreshInventory();
     }
-    if(id==Language) {russian=!russian;remember(L"Russian",russian);}
+    if(id==Language) {russian=!russian;remember(L"Russian",russian);if(page==Controls) startOperation(Status);}
     if(id==Widget || id==Reset) {
         widget=id==Reset || !widget;
         if(widget) SetTimer(panel,3,200,nullptr); else KillTimer(panel,3);
         remember(L"Widget",widget);
     }
     if(id==Reset) {prefs={};prefs.defaults(hasController());}
-    if(editing>=0 && page==Settings) {
+    if(editing>=0 && page==WidgetPage) {
         auto& d=prefs.details[editing];
         if(id>=Group && id<Group+4) d.group=id-Group;
         if(id==Enabled) d.enabled=!d.enabled;
@@ -1119,16 +1454,12 @@ void menu() {
     dismiss();
     auto m=CreatePopupMenu();
     AppendMenuW(m,MF_STRING,4,tr(L"Open WSL Pulse",L"Открыть WSL Pulse"));
-    AppendMenuW(m,MF_STRING,Machines,tr(L"WSL services",L"Службы WSL"));
-    AppendMenuW(m,MF_STRING,5,tr(L"Refresh WSL",L"Обновить WSL"));
-    AppendMenuW(m,MF_STRING|(widget?MF_CHECKED:0),2,tr(L"Taskbar widget",L"Виджет на панели задач"));
-    AppendMenuW(m,MF_STRING,Settings,tr(L"Customize widget",L"Настроить виджет"));
-    AppendMenuW(m,MF_STRING,1,tr(L"Task Manager",L"Диспетчер задач"));
-    if (hasController()) AppendMenuW(m,MF_STRING,3,tr(L"Open controls",L"Управление WSL"));
-    AppendMenuW(m,MF_STRING,7,russian?L"English":L"Русский");
+    AppendMenuW(m,MF_STRING,Startup,tr(L"Startup and automation",L"Запуск и автоматизация"));
+    AppendMenuW(m,MF_STRING,Settings,label(Settings).c_str());
+    if(hasController()) AppendMenuW(m,MF_STRING,Controls,tr(L"Service profile",L"Профиль служб"));
     AppendMenuW(m,MF_SEPARATOR,0,nullptr);
     AppendMenuW(m,MF_STRING,Support,tr(L"♥ Support via Tribute",L"♥ Поддержать через Tribute"));
-    AppendMenuW(m,operation.valid()||unitBusy()?MF_GRAYED:MF_STRING,6,tr(L"Exit monitor",L"Закрыть монитор"));
+    AppendMenuW(m,operation.valid()||unitBusy()||starter.valid()?MF_GRAYED:MF_STRING,6,tr(L"Exit monitor",L"Закрыть монитор"));
     POINT p{};GetCursorPos(&p);SetForegroundWindow(panel);
     int selected=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,panel,nullptr);
     DestroyMenu(m);PostMessageW(panel,WM_NULL,0,0);command(selected);
@@ -1148,7 +1479,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
                 KillTimer(strip,5);
                 if(prefs.preview && prefs.details[i].enabled) {
                     if(IsWindowVisible(mini)) preview();
-                    else SetTimer(strip,4,270,nullptr);
+                    else SetTimer(strip,4,hoverTimes[display.hover],nullptr);
                 } else dismiss();
             }
             return 0;
@@ -1227,7 +1558,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
     switch (msg) {
     case showPanel: present();return 0;
     case WM_TIMER:
-        if(wp==2) {pollOperations();discoveryTick();}
+        if(wp==2) {updateLogin();pollOperations();discoveryTick();}
         if (wp==1) tick();
         if (wp==2 && scanning.valid() &&
             scanning.wait_for(std::chrono::milliseconds(0))==std::future_status::ready) {
@@ -1318,6 +1649,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR options,int) {
         if (auto existing=FindWindowW(panelClass,L"WSL Pulse")) PostMessageW(existing,showPanel,0,0);
         return 0;
     }
+    Apartment apartment;
     GraphicsSession graphics;
     dpi=int(GetDpiForSystem());
     PWSTR local{};
@@ -1346,17 +1678,26 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR options,int) {
         GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),0));
     if (!tray.hIcon) tray.hIcon=makeIcon();
     taskbarCreated=RegisterWindowMessageW(L"TaskbarCreated");
+    prefs.read(hasController(),profile);
+    selectMachine(stored(L"Distribution"));
+    russian=setting(L"Russian",0)!=0;
+    compact=setting(L"Compact",1)!=0;
+    silent=setting(L"SilentLogin",1)!=0;
+    job.load();delayIndex=option(L"LoginDelay",1);
+    jobStatus=JobResult(setting(L"LoginOutcome",0));
+    bool login=wstring(options)==L"--login --widget";
+    if(login && job.enabled) {
+        launchAt=GetTickCount64()+1000*delays[delayIndex];
+        jobStatus=JobResult::Waiting;
+    }
     tooltip(NIM_ADD);
     tick();
     SetTimer(panel,1,2000,nullptr);SetTimer(panel,2,500,nullptr);
-    prefs.read(hasController(),profile);
-    selectMachine(stored(L"Distribution"));
-    russian=setting(L"Russian",russian)!=0;
     bool host=wcsstr(options,L"--host")!=nullptr;
     if(host) prefs.mask|=15;
     widget=host || setting(L"Widget",wcsstr(options,L"--widget")!=nullptr)!=0;
     if(widget) {SetTimer(panel,3,200,nullptr);locateStrip();}
-    if (!wcsstr(options,L"--tray")) present();
+    if(!(login && silent) && !wcsstr(options,L"--tray")) present();
     MSG msg{};
     while (GetMessageW(&msg,nullptr,0,0)>0) {TranslateMessage(&msg);DispatchMessageW(&msg);}
     return 0;

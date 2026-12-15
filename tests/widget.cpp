@@ -18,6 +18,11 @@ int main() {
     assert(strip && mini);
     Unit demo;demo.user=true;demo.name=L"example.service";
     Plan routine{{demo,Change::Start}};
+    assert(safeForLogin(routine));
+    assert(!safeForLogin({{demo,Change::Stop}}));
+    Unit system=demo;system.user=false;
+    assert(!safeForLogin({{system,Change::Start}}));
+    assert(!safeForLogin({}));
     auto copy=parsePlan(serialize(routine));
     assert(copy.size()==1 && copy.front().unit.id()==demo.id() && copy.front().action==Change::Start);
     assert(parsePlan(L"1user/example.service\n0user/example.service").empty());
@@ -75,6 +80,7 @@ int main() {
     for (int density:{96,144,192}) {
         dpi=density;
         for (bool expanded:{false,true}) {
+            compact=!expanded;
             prefs.mask=expanded?15:3;
             chooseMetrics(1024);
             assert(!limited && bandWidth==(expanded?332:168));
@@ -89,12 +95,16 @@ int main() {
             assert(stripHot && IsWindowVisible(strip));
             preview();
             assert(IsWindowVisible(mini));
+            RECT cardBounds{};
+            GetWindowRect(mini,&cardBounds);
+            assert(cardBounds.right-cardBounds.left==MulDiv(compact?264:367,dpi,96));
+            assert(cardBounds.bottom-cardBounds.top==MulDiv(compact?120:289,dpi,96));
             assert(SendMessageW(mini,WM_MOUSEACTIVATE,0,0)==MA_NOACTIVATE);
             UpdateWindow(mini);
-            assert(miniUI.hit(MAKELPARAM(24*dpi/96,259*dpi/96))==Machines);
+            assert(miniUI.hit(MAKELPARAM(24*dpi/96,(compact?96:259)*dpi/96))==Machines);
             SendMessageW(strip,WM_MOUSEMOVE,0,MAKELPARAM(90*dpi/96,12));
             UpdateWindow(mini);
-            assert(current==1 && miniUI.hit(MAKELPARAM(24*dpi/96,259*dpi/96))==Resources);
+            assert(current==1 && miniUI.hit(MAKELPARAM(24*dpi/96,(compact?96:259)*dpi/96))==Resources);
             SendMessageW(strip,WM_MOUSELEAVE,0,0);
             assert(!stripHot && IsWindowVisible(strip));
             assert(IsWindowVisible(mini));

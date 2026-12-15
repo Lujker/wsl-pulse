@@ -18,6 +18,9 @@ OutputBaseFilename=WSL-Pulse-Setup-x64
 SetupIconFile=..\build\pulse.ico
 UninstallDisplayIcon={app}\WslPulse.exe
 WizardStyle=modern
+UsePreviousLanguage=no
+LanguageDetectionMethod=none
+ShowLanguageDialog=yes
 Compression=lzma2
 SolidCompression=yes
 AppMutex=Local\WslPulseDesktop
@@ -43,7 +46,7 @@ Source: "..\build\WslPulse.exe"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{userprograms}\WSL Pulse"; Filename: "{app}\WslPulse.exe"; Parameters: "--widget"
 Name: "{userdesktop}\WSL Pulse"; Filename: "{app}\WslPulse.exe"; Parameters: "--widget"; Tasks: desktopicon
-Name: "{userstartup}\WSL Pulse"; Filename: "{app}\WslPulse.exe"; Parameters: "--tray --widget"; Tasks: login
+Name: "{userstartup}\WSL Pulse"; Filename: "{app}\WslPulse.exe"; Parameters: "--login --widget"; Tasks: login
 
 [InstallDelete]
 Type: files; Name: "{userstartup}\WSL Pulse.lnk"; Tasks: not login
