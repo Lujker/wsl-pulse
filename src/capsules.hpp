@@ -23,7 +23,6 @@ inline bool lightShell() {
 // No screen capture, shell hooks or changes to the task button layout.
 struct Capsules {
     static constexpr int height = 26;
-    static constexpr int width(bool host) { return host ? 340 : 172; }
     int w,h;
     HDC dc;
     HBITMAP image{};
@@ -32,8 +31,8 @@ struct Capsules {
     bool light,hover;
     float scale;
 
-    Capsules(int dpi, bool host, bool hot)
-        : w(MulDiv(width(host),dpi,96)),h(MulDiv(height,dpi,96)),
+    Capsules(int dpi, int length, bool hot)
+        : w(MulDiv(length,dpi,96)),h(MulDiv(height,dpi,96)),
           dc(CreateCompatibleDC(nullptr)),light(lightShell()),hover(hot),
           scale(float(dpi)/96.f) {
         BITMAPINFO bmi{};

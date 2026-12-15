@@ -27,9 +27,8 @@ inline std::wstring systemFile(const wchar_t* name) {
     return std::wstring(path) + L"\\" + name;
 }
 
-// Two fixed list queries. Never invoke a shell or open a distribution.
-inline std::optional<std::vector<std::wstring>> query(bool running) {
-    auto exe = systemFile(L"wsl.exe");
+using Output = std::optional<std::vector<std::wstring>>;
+inline Output capture(const std::wstring& exe, std::wstring cmd, bool listOnly) {
     if (exe.empty()) return {};
     SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
     Handle reader, writer;
@@ -44,7 +43,6 @@ inline std::optional<std::vector<std::wstring>> query(bool running) {
     si.hStdOutput = writer.value;
     si.hStdError = si.hStdInput = nullDevice.value;
     PROCESS_INFORMATION process{};
-    std::wstring cmd = running ? L"wsl.exe --list --running --quiet" : L"wsl.exe --list --quiet";
     if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW,
                         nullptr, nullptr, &si, &process)) return {};
     Handle child(process.hProcess), thread(process.hThread);
@@ -61,7 +59,7 @@ inline std::optional<std::vector<std::wstring>> query(bool running) {
                 || n % 2 || output.size() > 65536) return {};
             output.append(buf.data(), n/2);
         } else if (done) break;
-        if (GetTickCount64() > stopAt) {
+        if (listOnly && GetTickCount64() > stopAt) {
             // Only our list client, never a VM or service.
             TerminateProcess(child.value, 1);
             return {};
@@ -70,6 +68,11 @@ inline std::optional<std::vector<std::wstring>> query(bool running) {
     DWORD code{};
     if (!GetExitCodeProcess(child.value, &code) || code) return {};
     return lines(output);
+}
+
+inline Output query(bool running) {
+    return capture(systemFile(L"wsl.exe"),
+        running ? L"wsl.exe --list --running --quiet" : L"wsl.exe --list --quiet", true);
 }
 
 struct Inventory {

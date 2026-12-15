@@ -27,28 +27,40 @@ The binaries are unsigned. Use the official releases linked above. Before updati
 <p align="center"><img src="docs/dashboard.png" width="414" alt="Example dashboard showing two running and two stopped distributions"></p>
 <p align="center"><sub>Rendered by the app with sample data.</sub></p>
 
-- **CPU and physical memory.** Follow the last two minutes at two-second intervals. After five consecutive high samples the monitor suggests what to check. It never stops a process or service.
+- **CPU and physical memory.** Follow the last two minutes at two-second intervals. After five consecutive high samples the monitor suggests what to check. Monitoring never stops a process or service automatically.
 - **Network.** Watch receive and transmit rates across active hardware interfaces. Virtual adapters are excluded.
 - **WSL.** Read the running count over the installed count. Running entries come first. Use the wheel to scroll and F5 to refresh.
 - **VM.** The resident working set of VmmemWSL, falling back to Vmmem, is already included in Windows RAM. It can include Docker or other virtual machines. Compressed and paged memory may be missing. It is a shared estimate and can stay visible briefly after shutdown.
 
 ## Taskbar and shortcuts
 
-Click a capsule to show or hide the dashboard. Right-click for the menu, widget settings and English or Russian. Escape or × hides the dashboard. Left-click the tray icon to bring it back. The default portable launch opens the panel. Setup shortcuts enable the widget.
+Hover over a capsule for a live summary. Move the pointer into the preview to use its quick actions. Click a capsule to open the full dashboard. Escape or × hides it. Right-click for the menu and language switch.
+
+**Customize** lets you toggle the widget and preview, choose from seven metrics and reorder them with the arrows. Keep at least one metric selected. Use ‹ and › to set each of the three buttons shared by the preview and overview. Defaults restores the standard layout.
+
+Setup shortcuts request the widget on first use. A portable launch without flags opens the dashboard.
 
 | Launch option | Effect |
 | --- | --- |
 | `--tray` | Start with the dashboard hidden |
-| `--widget` | Display the WSL and VM capsules |
-| `--host` | Display WSL, VM, CPU and RAM |
+| `--widget` | Show the widget unless disabled in preferences |
+| `--host` | Include WSL, VM, CPU and RAM for this launch |
 
-The optional overlay follows the primary horizontal taskbar, beside the notification area or Argus. It stays visible on hover, hides for full-screen windows and never resizes Explorer. It can cover buttons on crowded taskbars. Disable it in the tray menu if space is limited. Mixed DPI and alternative shells have limited testing. Menu settings apply to the current session.
+The optional overlay follows the primary horizontal taskbar, beside the notification area or Argus. It stays visible on hover, hides for full-screen windows and never resizes Explorer. It can cover buttons on crowded taskbars. Disable it in the tray menu if space is limited. Mixed DPI and alternative shells have limited testing. When space is limited, put the most important metrics first. Preferences persist under `HKCU\Software\WSL Pulse` across restarts and upgrades.
 
 ## Privacy and integration
 
-Samples stay in memory. The app has no telemetry, accounts or remote API. Every 30 seconds it queries `wsl.exe --list --quiet` and `wsl.exe --list --running --quiet`. These can contact the WSL service. No commands run inside distributions. A question mark means the query failed. A dash means a reading is unavailable.
+Samples stay in memory. The app has no telemetry, accounts or remote API. Every 30 seconds it queries `wsl.exe --list --quiet` and `wsl.exe --list --running --quiet`. These can contact the WSL service. These list queries run no commands inside distributions. A question mark means the query failed. A dash means a reading is unavailable.
 
-The optional **Controls** button opens a trusted shortcut you supply at `%LOCALAPPDATA%\WSL Pulse\Controller.lnk`. This is local to your account and runs only on a click. Otherwise the button refreshes the list. Keep local settings and private screenshots out of public reports.
+**Services** is optional. A trusted shortcut at `%LOCALAPPDATA%\WSL Pulse\Controller.lnk` opens on click. An explicitly enabled local profile can instead supply a separate controller. No controller or service configuration ships in the release. Keep private settings and screenshots out of public reports.
+
+<details><summary>Local controller interface</summary>
+
+Use a trusted `%LOCALAPPDATA%\WSL Pulse\PulseControl.exe` and set the DWORD `LocalProfile` to 1 in the preferences key. Restart Pulse as a standard user. Opening Services requests `status`. Profile actions request confirmation before passing exactly one argument, `on`, `eco`, `restart` or `off`. The controller defines their effects. It must handle its own permissions and timeouts and exit when complete.
+
+Return UTF-16LE text on stdout with a summary line and up to 12 status lines prefixed by `+`, `-` or `?`. Prefix the summary with `!` for a diagnostic. Nonzero exit codes indicate failure. The monitor never invokes the controller during automatic sampling.
+
+</details>
 
 ## Build and test
 
