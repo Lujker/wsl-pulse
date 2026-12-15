@@ -66,9 +66,19 @@ Open **WSL** or click a distribution on the overview. Choose a running distribut
 - The selected distribution, pinned names and live refresh preferences stay under the current Windows account. Pins are separate for each distribution and service scope. Removing the star never stops a service.
 - Auto-refresh is off by default. When enabled it polls every 20 seconds while this tab is visible. Before each call Pulse checks the running list. WSL offers no atomic check-and-execute here, so avoid stopping a distribution during a scan. Names with spaces or quotes are unsupported. Service discovery needs `/usr/bin/systemctl` and does not request elevation.
 
+## Inspect and control a service
+
+<p align="center"><img src="docs/unit-detail.png" width="365" alt="Example service with CPU and RAM readings"> <img src="docs/unit-plans.png" width="365" alt="Saved scenario with sample service names"></p>
+
+Click a service name to inspect its PID, task count, state and resource use. CPU is measured relative to one core and may exceed 100%. The visible detail view samples every four seconds. Missing accounting data appears as a dash. **Errors** requests the latest 20 accessible error entries from the journal on demand. They can contain sensitive text. Pulse does not save them to disk.
+
+**Start**, **Stop** and **Restart** require confirmation. System services use Linux root inside the selected distribution. User services use its default user. Templates and names that need escaping are unsupported. Service controls do not change the unit's startup policy.
+
+**Add to a scenario** saves a step locally. Each distribution has three slots with up to eight distinct services each. Choosing another action for the same service updates its step. Open **Scenarios → Review and run** to inspect and confirm the sequence. Execution stops at the first error. Completed steps stay in effect. After a timeout, check the service state before retrying.
+
 ## Privacy and integration
 
-Samples stay in memory. The app has no telemetry, accounts or remote API. Every 30 seconds it queries `wsl.exe --list --quiet` and `wsl.exe --list --running --quiet`. These can contact the WSL service. These list queries run no commands inside distributions. A question mark means the query failed. A dash means a reading is unavailable.
+Samples stay in memory. The app sends no telemetry. The optional Tribute link opens a donation page in the browser. Every 30 seconds it queries `wsl.exe --list --quiet` and `wsl.exe --list --running --quiet`. These can contact the WSL service. These list queries run no commands inside distributions. A question mark means the query failed. A dash means a reading is unavailable.
 
 **Profile** is optional. A trusted shortcut at `%LOCALAPPDATA%\WSL Pulse\Controller.lnk` opens on click. An explicitly enabled local profile can instead supply a separate controller. No controller or service configuration ships in the release. Keep private settings and screenshots out of public reports.
 

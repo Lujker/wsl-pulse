@@ -16,6 +16,19 @@ int main() {
     mini=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,
         cls.lpszClassName,L"",WS_POPUP,-20000,-20000,1,1,nullptr,nullptr,cls.hInstance,nullptr);
     assert(strip && mini);
+    Unit demo;demo.user=true;demo.name=L"example.service";
+    Plan routine{{demo,Change::Start}};
+    auto copy=parsePlan(serialize(routine));
+    assert(copy.size()==1 && copy.front().unit.id()==demo.id() && copy.front().action==Change::Start);
+    assert(parsePlan(L"1user/example.service\n0user/example.service").empty());
+    assert(parsePlan(L"1system/-other.service").empty() && parsePlan(L"0user/template@.service").empty());
+    assert(parsePlan(L"1user/one.service two.service").empty());
+    assert(counter(L"1024")==1024 && !counter(L"18446744073709551615") && !counter(L"[not set]"));
+    Reading first,second;
+    first.ok=second.ok=true;first.stamp=500;second.stamp=1500;
+    first.cpuNs=100;second.cpuNs=1250000100;
+    second.compare(first);assert(second.load==125);
+    second.load=-1;second.invocation=L"changed";second.compare(first);assert(second.load<0);
     Preferences p;
     p.toggle(1);p.toggle(0);
     assert(p.mask==1);

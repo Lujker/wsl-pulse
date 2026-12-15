@@ -1,6 +1,6 @@
 #include "metrics.hpp"
 #include "capsules.hpp"
-#include "discovery.hpp"
+#include "operations.hpp"
 #include <cwctype>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -241,13 +241,15 @@ bool isUp(const wstring& machine) {
     for(auto& d:inventory.entries) if(d.name==machine) return inventory.known && d.running;
     return false;
 }
+void clearDetails();
+bool unitBusy();
 void selectMachine(wstring name) {
     if(name!=watch.machine) {
-        watch.select(name);catalog={};unitScroll=0;search.clear();filter=0;lastRead=0;pendingRead=false;
+        clearDetails();watch.select(name);catalog={};unitScroll=0;search.clear();filter=0;lastRead=0;pendingRead=false;
     }
 }
 void readServices() {
-    if(discovery.valid() || !isUp(watch.machine) || operation.valid()) {
+    if(unitBusy() || discovery.valid() || !isUp(watch.machine) || operation.valid()) {
         pendingRead=true;
         return;
     }
@@ -279,7 +281,191 @@ wstring unitState(const Unit& u) {
 COLORREF unitColor(const Unit& u) {
     return u.active==L"active"?mint:u.active==L"failed"?orange:muted;
 }
+enum { Inspect=200, ReturnList=210, Logs, Stats, Scenarios, RunPlan, ReadDetail, StartOne=220,
+       ScenarioSlot=230, AddStep=240, RemoveStep=250, Support=270 };
+enum class View { List, Details, Journal, Plans };
+View view=View::List;
+int slot=0,logScroll=0;
+Plan plan;
+Unit chosen;
+Reading reading;
+std::vector<wstring> logLines;
+std::future<Reading> sampling;
+std::future<Outcome> executing;
+bool unitBusy() {return executing.valid();}
+bool readingLogs=false,reload=false;
+ULONGLONG nextSample=0;
+wstring submittedMachine;
+void clearDetails() {
+    view=View::List;reading={};chosen={};logLines.clear();logScroll=0;reload=false;plan.clear();
+}
+void loadPlan() {
+    plan=parsePlan(stored(planKey(watch.machine,slot)));
+}
+void serviceRead() {
+    if((view!=View::Details && view!=View::Journal) || !isUp(watch.machine) ||
+       executing.valid() || operation.valid() || !addressable(chosen)) return;
+    if(sampling.valid()) {reload=true;return;}
+    readingLogs=view==View::Journal;
+    reload=false;
+    sampling=std::async(std::launch::async,sampleUnit,watch.machine,chosen,readingLogs);
+}
+void pollOperations() {
+    if(sampling.valid() && sampling.wait_for(std::chrono::milliseconds(0))==std::future_status::ready) {
+        auto result=sampling.get();
+        if(result.machine==watch.machine && result.id==chosen.id() && !executing.valid() && !reload) {
+            if(view==View::Journal && readingLogs) {
+                logLines.clear();logScroll=0;
+                if(!result.journal) logLines.push_back(tr(L"Journal unavailable",L"Журнал недоступен"));
+                else if(result.journal->empty()) logLines.push_back(tr(L"No visible errors",L"Доступных ошибок нет"));
+                else for(auto& line:*result.journal) {
+                    for(size_t p=0;p<line.size() && logLines.size()<1000;p+=43)
+                        logLines.push_back(line.substr(p,43));
+                }
+            } else if(view==View::Details && !readingLogs) {
+                result.compare(reading);
+                reading=std::move(result);
+                nextSample=GetTickCount64()+4000;
+            }
+        }
+        InvalidateRect(panel,nullptr,FALSE);
+    }
+    if(executing.valid() && executing.wait_for(std::chrono::milliseconds(0))==std::future_status::ready) {
+        auto result=executing.get();
+        if(submittedMachine==watch.machine) {
+            reading={};nextSample=0;pendingRead=true;
+        }
+        auto msg=submittedMachine+tr(L"\nCompleted steps: ",L"\nВыполнено шагов: ")+to_wstring(result.done);
+        if(!result.failed.empty()) msg+=tr(L"\nCheck the state of ",L"\nПроверьте состояние ")+result.failed+
+            tr(L"\nRemaining steps skipped. A timed-out job may still finish.",
+               L"\nОстальные шаги пропущены. После тайм-аута служба ещё может завершить операцию.");
+        MessageBoxW(panel,msg.c_str(),L"WSL Pulse",MB_OK|(result.failed.empty()?MB_ICONINFORMATION:MB_ICONWARNING));
+        InvalidateRect(panel,nullptr,FALSE);
+    }
+    if(page==Machines && IsWindowVisible(panel) && !sampling.valid() &&
+        (reload || (view==View::Details && GetTickCount64()>=nextSample))) serviceRead();
+}
+wstring actionTitle(int i) {
+    return std::array{tr(L"Start",L"Запустить"),tr(L"Stop",L"Остановить"),tr(L"Restart",L"Перезапуск")}[i];
+}
+void confirmPlan(Plan steps) {
+    if(steps.empty() || operation.valid() || executing.valid()) return;
+    wstring machine=watch.machine;
+    wstring msg=machine+L"\n";
+    bool system=false;
+    for(auto& step:steps) {
+        if(!isUp(machine) || catalog.machine!=machine || !listed(catalog,step.unit)) {
+            MessageBoxW(panel,tr(L"Refresh the service list first.",L"Проверьте список служб и обновите его."),
+                L"WSL Pulse",MB_OK|MB_ICONWARNING);
+            return;
+        }
+        system|=!step.unit.user;
+        msg+=L"\n"+actionTitle(int(step.action))+L"    "+step.unit.id();
+    }
+    if(system) msg+=tr(L"\n\nSystem services will run commands as Linux root.",
+        L"\n\nКоманды системных служб будут выполнены от root в Linux.");
+    msg+=tr(L"\n\nWork may be interrupted. Completed steps are not rolled back. Continue?",
+        L"\n\nРабота приложений может прерваться. Выполненные шаги не откатываются. Продолжить?");
+    if(MessageBoxW(panel,msg.c_str(),L"WSL Pulse",MB_OKCANCEL|MB_DEFBUTTON2|MB_ICONWARNING)!=IDOK) return;
+    submittedMachine=machine;
+    executing=std::async(std::launch::async,executePlan,machine,std::move(steps));
+}
+void serviceAction(int id) {
+    if(id>=Inspect && id<Inspect+7 && unitScroll+id-Inspect<int(visibleUnits.size())) {
+        clearDetails();chosen=visibleUnits[unitScroll+id-Inspect];
+        view=View::Details;serviceRead();
+    }
+    if(id==ReturnList) {clearDetails();if(pendingRead) readServices();}
+    if(id==Logs || id==Stats) {
+        view=id==Logs?View::Journal:View::Details;
+        logScroll=0;logLines.clear();serviceRead();
+    }
+    if(id==ReadDetail) serviceRead();
+    if(id==Scenarios) {view=View::Plans;loadPlan();}
+    if(id>=ScenarioSlot && id<ScenarioSlot+3) {slot=id-ScenarioSlot;loadPlan();}
+    if(id>=RemoveStep && id<RemoveStep+int(plan.size())) {
+        plan.erase(plan.begin()+(id-RemoveStep));
+        storeText(planKey(watch.machine,slot),serialize(plan));
+    }
+    if(id>=AddStep && id<AddStep+3 && addressable(chosen)) {
+        auto it=std::find_if(plan.begin(),plan.end(),[](auto& step){return step.unit.id()==chosen.id();});
+        if(it!=plan.end()) it->action=Change(id-AddStep);
+        else if(plan.size()<8) plan.push_back({chosen,Change(id-AddStep)});
+        else MessageBoxW(panel,tr(L"Maximum eight steps",L"Максимум восемь шагов"),L"WSL Pulse",MB_OK);
+        storeText(planKey(watch.machine,slot),serialize(plan));
+    }
+    if(id==RunPlan) confirmPlan(plan);
+    if(id>=StartOne && id<StartOne+3) confirmPlan({{chosen,Change(id-StartOne)}});
+    InvalidateRect(panel,nullptr,FALSE);
+}
+void scenarioPage(const Canvas& c) {
+    mainUI.button(c,16,99,98,31,ReturnList,tr(L"Services",L"К списку"));
+    c.text(125,99,302,31,watch.machine,15,white,true,DT_RIGHT);
+    for(int i=0;i<3;i++) mainUI.button(c,16+i*140,139,132,31,ScenarioSlot+i,
+        tr(L"Scenario ",L"Сценарий ")+to_wstring(i+1),i==slot);
+    c.box(16,180,412,205,card,7);
+    for(int i=0;i<int(plan.size());i++) {
+        int y=184+25*i;
+        c.text(25,y,252,22,plan[i].unit.id(),12,white);
+        c.text(277,y,109,22,actionTitle(int(plan[i].action)),12,muted,true,DT_RIGHT);
+        mainUI.button(c,394,y,26,21,RemoveStep+i,L"×");
+    }
+    if(plan.empty()) c.text(22,231,400,80,tr(L"Open a service to add its action here",
+        L"Откройте службу, чтобы добавить действие"),14,muted,false,DT_CENTER);
+    if(!chosen.name.empty()) {
+        c.text(18,390,409,27,tr(L"Add or change   ",L"Добавить или изменить   ")+chosen.name,12,muted);
+        for(int i=0;i<3;i++) mainUI.button(c,16+140*i,419,132,32,AddStep+i,L"+ "+actionTitle(i),false,12);
+    } else c.text(18,395,410,50,tr(L"Runs in order • Stops on the first error",L"Шаги идут по порядку до первой ошибки"),13,muted);
+    if(!plan.empty() && !executing.valid())
+        mainUI.button(c,16,470,412,42,RunPlan,tr(L"Review and run",L"Проверить и выполнить"),true);
+    else if(executing.valid()) c.text(16,470,410,40,tr(L"Running…",L"Выполняется…"),14,mint,true,DT_CENTER);
+}
+void detailPage(const Canvas& c) {
+    mainUI.button(c,16,98,89,32,ReturnList,tr(L"Services",L"К списку"));
+    c.text(115,98,312,32,watch.machine+L"    ·    "+(chosen.user?tr(L"User",L"Личная"):tr(L"System",L"Системная")),13,muted,false,DT_RIGHT);
+    c.text(18,136,410,33,chosen.name,17,white,true);
+    bool logs=view==View::Journal;
+    mainUI.button(c,16,178,132,31,Stats,tr(L"Status",L"Состояние"),!logs);
+    mainUI.button(c,156,178,132,31,Logs,tr(L"Errors",L"Ошибки"),logs);
+    mainUI.button(c,296,178,132,31,ReadDetail,sampling.valid()?L"…":tr(L"Refresh",L"Обновить"));
+    if(!addressable(chosen) || !isUp(watch.machine)) {
+        c.text(17,290,410,55,isUp(watch.machine)?tr(L"Unsupported unit or template",L"Шаблон или неподдерживаемое имя"):
+            tr(L"Distribution is stopped",L"Дистрибутив остановлен"),14,muted,false,DT_CENTER);return;
+    }
+    if(logs) {
+        c.box(16,222,412,249,card,8);
+        logScroll=std::clamp(logScroll,0,std::max(0,int(logLines.size())-11));
+        for(int i=0;i<11 && i+logScroll<int(logLines.size());i++)
+            c.text(25,229+i*21,391,21,logLines[i+logScroll],12,white);
+        c.text(18,478,408,32,tr(L"Last 20 errors • Scroll to read • May contain private data",
+            L"До 20 ошибок • Прокрутка • Возможны личные данные"),12,muted);
+        return;
+    }
+    c.box(16,221,412,84,card,8);
+    auto& r=reading;
+    wstring stateText=r.ok?r.state+L"   ·   "+r.sub:sampling.valid()?tr(L"Checking…",L"Проверка…"):tr(L"No status",L"Нет данных");
+    c.text(28,228,237,33,stateText,15,r.state==L"active"?mint:r.state==L"failed"?orange:white,true);
+    c.text(270,228,145,33,r.startup,13,muted,false,DT_RIGHT);
+    c.text(28,264,387,29,L"PID  "+(r.pid.empty()||r.pid==L"0"?L"—":r.pid)+
+        tr(L"       Tasks  ",L"       Задач  ")+(counter(r.tasks)?r.tasks:L"—"),13,muted);
+    for(int i=0;i<2;i++) {
+        int x=16+i*210;
+        c.box(x,314,202,72,card,7);
+        c.text(x+12,321,182,21,i?L"RAM":tr(L"CPU   /   one core",L"CPU   /   одно ядро"),12,muted,true);
+        auto val=i?(r.ram?std::format(L"{:.1f}",double(*r.ram)/1048576.)+tr(L" MiB",L" МиБ"):L"—"):
+            r.load<0?L"—":std::format(L"{:.2f}%",r.load);
+        c.text(x+12,343,180,34,val,20,i?teal:blue,true);
+    }
+    if(executing.valid()) c.text(16,397,410,40,tr(L"Running…",L"Выполняется…"),14,mint,true,DT_CENTER);
+    else if(r.ok) for(int i=0;i<3;i++) mainUI.button(c,16+i*140,401,132,35,StartOne+i,actionTitle(i));
+    else c.text(16,397,410,40,tr(L"Waiting for service data",L"Ожидание данных службы"),13,muted,false,DT_CENTER);
+    mainUI.button(c,16,452,412,36,Scenarios,tr(L"Add to a scenario",L"Добавить в сценарий"));
+    c.text(18,494,410,25,tr(L"Updates every 4 seconds • CPU requires two samples",
+        L"Замер каждые 4 секунды • CPU появится со второго замера"),12,muted);
+}
 void unitList(const Canvas& c) {
+    if(view==View::Plans) return scenarioPage(c);
+    if(view!=View::List) return detailPage(c);
     bool up=isUp(watch.machine);
     bool ready=up && catalog.running && watch.machine==catalog.machine;
     if(picker==SelectMachine) {
@@ -325,6 +511,8 @@ void unitList(const Canvas& c) {
         bool pinned=watch.stars.contains(u.id());
         int y=226+33*i;
         mainUI.button(c,21,y,31,28,Pin+i,pinned?L"★":L"☆",pinned,16);
+        mainUI.regions.push_back({{c.p(55),c.p(y),c.p(417),c.p(y+28)},Inspect+i});
+        if(mainUI.hot==Inspect+i) c.box(55,y,362,28,faint,4);
         c.text(59,y,235,28,u.name.substr(0,u.name.size()-8),13,white);
         c.text(292,y,21,28,u.user?L"U":L"S",11,muted,true,DT_CENTER);
         c.text(314,y,100,28,unitState(u),12,unitColor(u),true,DT_RIGHT);
@@ -346,8 +534,8 @@ void unitList(const Canvas& c) {
         tr(L"Only running distributions",L"Только работающие дистрибутивы");
     if(ready && catalog.partial) status+=tr(L"  ·  Partial data",L"  ·  Данные неполные");
     c.text(18,465,410,26,status,12,ready && catalog.partial?orange:muted);
-    c.text(18,491,410,26,tr(L"U user   S system   ·   enabled / disabled refer to startup",
-        L"U личная   S системная   ·   enabled / disabled — автозапуск"),12,muted);
+    c.text(18,493,263,29,tr(L"Click a service for details",L"Нажмите имя для управления"),12,muted);
+    if(!watch.machine.empty()) mainUI.button(c,285,492,143,30,Scenarios,tr(L"Scenarios",L"Сценарии"));
 }
 wstring appTitle(const App& a,bool byName) {
     if(!byName) return a.name+L"   #"+to_wstring(a.pid);
@@ -813,7 +1001,7 @@ void launch(const wstring& path) {
                     L"WSL Pulse",MB_OK|MB_ICONWARNING);
 }
 void startOperation(int id) {
-    if(discovery.valid() && id!=Status) {
+    if((discovery.valid() || unitBusy() || sampling.valid()) && id!=Status) {
         MessageBoxW(panel,tr(L"Wait for the service scan to finish.",L"Дождитесь окончания проверки служб."),L"WSL Pulse",MB_OK);
         return;
     }
@@ -833,8 +1021,10 @@ void startOperation(int id) {
 }
 void command(int id) {
     if(!id) return;
-    if(id==Close) {ShowWindow(panel,SW_HIDE);return;}
-    if(id==Exit && !operation.valid()) {DestroyWindow(panel);return;}
+    if(id==Support) {launch(L"https://web.tribute.tg/d/WsB");return;}
+    if(id>=Inspect && id<Support) {serviceAction(id);return;}
+    if(id==Close) {clearDetails();ShowWindow(panel,SW_HIDE);return;}
+    if(id==Exit && !operation.valid() && !unitBusy()) {DestroyWindow(panel);return;}
     if(id==SystemMonitor) launch(systemFile(L"resmon.exe"));
     if(id==NetworkSettings) launch(L"ms-settings:network-status");
     if(id==Cancel) {picker=0;InvalidateRect(panel,nullptr,FALSE);return;}
@@ -848,9 +1038,9 @@ void command(int id) {
             }
         } else if(picker>=ForwardBlock && i<BlockCount && editing>=0) {
             auto& blocks=prefs.details[editing].blocks;
-            int slot=picker-ForwardBlock;
-            if(blocks[1-slot]==i) std::swap(blocks[0],blocks[1]);
-            else blocks[slot]=i;
+            int sectionIndex=picker-ForwardBlock;
+            if(blocks[1-sectionIndex]==i) std::swap(blocks[0],blocks[1]);
+            else blocks[sectionIndex]=i;
             prefs.save();
         } else if(picker>=Next && picker<Next+3 && i<int(choices.size()) && allowed(choices[i],hasController(),profile)) {
             (editing>=0?prefs.details[editing].buttons:prefs.buttons)[picker-Next]=choices[i];
@@ -893,7 +1083,7 @@ void command(int id) {
     if(id>=Edit && id<Edit+7) {editing=id-Edit;id=Settings;}
     if(id==Open || id==Machines || id==Resources || id==Settings || id==Controls || (id>=StartProfile && id<=Status)) {
         page=id>=StartProfile && id<=Status?Controls:id;
-        picker=0;
+        picker=0;clearDetails();
         if(!IsWindowVisible(panel)) present();
         if(page==Machines) {refreshInventory();readServices();}
         if(page==Resources) prime(); else paused=false;
@@ -937,7 +1127,8 @@ void menu() {
     if (hasController()) AppendMenuW(m,MF_STRING,3,tr(L"Open controls",L"Управление WSL"));
     AppendMenuW(m,MF_STRING,7,russian?L"English":L"Русский");
     AppendMenuW(m,MF_SEPARATOR,0,nullptr);
-    AppendMenuW(m,operation.valid()?MF_GRAYED:MF_STRING,6,tr(L"Exit monitor",L"Закрыть монитор"));
+    AppendMenuW(m,MF_STRING,Support,tr(L"♥ Support via Tribute",L"♥ Поддержать через Tribute"));
+    AppendMenuW(m,operation.valid()||unitBusy()?MF_GRAYED:MF_STRING,6,tr(L"Exit monitor",L"Закрыть монитор"));
     POINT p{};GetCursorPos(&p);SetForegroundWindow(panel);
     int selected=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,panel,nullptr);
     DestroyMenu(m);PostMessageW(panel,WM_NULL,0,0);command(selected);
@@ -974,7 +1165,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
             }
             return 0;
         case WM_LBUTTONUP:
-            picker=0;page=Open;present();
+            picker=0;clearDetails();page=Open;present();
             return 0;
         case WM_RBUTTONUP: menu();return 0;
         }
@@ -1036,7 +1227,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
     switch (msg) {
     case showPanel: present();return 0;
     case WM_TIMER:
-        if(wp==2) discoveryTick();
+        if(wp==2) {pollOperations();discoveryTick();}
         if (wp==1) tick();
         if (wp==2 && scanning.valid() &&
             scanning.wait_for(std::chrono::milliseconds(0))==std::future_status::ready) {
@@ -1071,6 +1262,11 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
     case WM_RBUTTONUP: menu();return 0;
     case WM_MOUSEWHEEL:
         if(page==Machines) {
+            if(view==View::Journal) {
+                logScroll=std::max(0,logScroll+(GET_WHEEL_DELTA_WPARAM(wp)>0?-3:3));
+                InvalidateRect(panel,nullptr,FALSE);return 0;
+            }
+            if(view!=View::List) return 0;
             int& pos=picker==SelectMachine?menuScroll:unitScroll;
             pos=std::max(0,pos+(GET_WHEEL_DELTA_WPARAM(wp)>0?-3:3));
             InvalidateRect(panel,nullptr,FALSE);return 0;
@@ -1088,13 +1284,17 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         }
         return 0;
     case WM_CHAR:
-        if(page==Machines && !picker) {
+        if(page==Machines && !picker && view==View::List) {
             if(wp==VK_BACK && !search.empty()) search.pop_back();
             if(wp>=32 && wp<127 && search.size()<128) search+=wchar_t(wp);
             unitScroll=0;InvalidateRect(panel,nullptr,FALSE);
         }
         return 0;
     case WM_KEYDOWN:
+        if(page==Machines && view!=View::List) {
+            if(wp==VK_ESCAPE) {command(ReturnList);return 0;}
+            if(wp==VK_F5) {command(ReadDetail);return 0;}
+        }
         if(wp==VK_ESCAPE && picker) {command(Cancel);return 0;}
         if(wp==VK_ESCAPE && page==Machines && !search.empty()) {command(ClearSearch);return 0;}
         if(wp==VK_F5 && page==Machines) {command(ReadNow);return 0;}
@@ -1102,7 +1302,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         if (wp==VK_F5) refreshInventory();
         if (wp==VK_APPS) menu();
         return 0;
-    case WM_CLOSE: ShowWindow(panel,SW_HIDE);return 0;
+    case WM_CLOSE: clearDetails();ShowWindow(panel,SW_HIDE);return 0;
     case WM_DESTROY:
         Shell_NotifyIconW(NIM_DELETE,&tray);DestroyIcon(tray.hIcon);
         DestroyWindow(mini);DestroyWindow(strip);PostQuitMessage(0);return 0;

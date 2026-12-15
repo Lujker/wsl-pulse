@@ -28,7 +28,7 @@ inline std::wstring systemFile(const wchar_t* name) {
 }
 
 using Output = std::optional<std::vector<std::wstring>>;
-inline Output capture(const std::wstring& exe, std::wstring cmd, bool listOnly, bool utf8=false) {
+inline Output capture(const std::wstring& exe, std::wstring cmd, bool bounded, bool utf8=false, DWORD timeout=6000) {
     if (exe.empty()) return {};
     SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
     Handle reader, writer;
@@ -49,7 +49,7 @@ inline Output capture(const std::wstring& exe, std::wstring cmd, bool listOnly, 
     writer.reset();
     std::wstring output;
     std::string raw;
-    auto stopAt = GetTickCount64() + 6000;
+    auto stopAt = GetTickCount64() + timeout;
     for (;;) {
         bool done = WaitForSingleObject(child.value, 25) == WAIT_OBJECT_0;
         DWORD bytes = 0;
@@ -61,8 +61,8 @@ inline Output capture(const std::wstring& exe, std::wstring cmd, bool listOnly, 
             if(utf8) raw.append(reinterpret_cast<const char*>(buf.data()),n);
             else output.append(buf.data(), n/2);
         } else if (done) break;
-        if (listOnly && GetTickCount64() > stopAt) {
-            // Only our list client, never a VM or service.
+        if (bounded && GetTickCount64() > stopAt) {
+            // Stop waiting for the client. A submitted systemd job can still complete.
             TerminateProcess(child.value, 1);
             return {};
         }
