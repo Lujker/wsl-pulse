@@ -60,9 +60,18 @@ The optional overlay follows the primary horizontal taskbar, beside the notifica
 
 ## Startup and automation
 
-**Startup** lets you add or remove the current user’s Pulse sign-in shortcut and choose whether the dashboard opens. A desktop launch never triggers the sign-in job. If another program manages a distribution at boot, keep using that program. A linked external profile remains responsible for its distribution.
+The first interactive launch offers **Monitor only**, **Personal**, **Server** and **Custom**. Reopen **Startup → Setup wizard** to configure another distribution. Settings are per Windows user. Review the selected distribution before applying.
 
-For an unmanaged distribution, enable Pulse at sign-in and select a distribution, a delay and an optional scenario. Launching WSL is opt-in. The job runs once at sign-in and skips a distribution that is already running. A distribution can exit again without a persistent workload. Pulse does not restart a manually stopped instance. A scheduled scenario must contain only Start actions for user services. Review it again after changing its steps. Automatic Windows sign-in stays under Windows control. Pulse does not read or store passwords.
+<p align="center"><img src="docs/setup1.png" width="42%" alt="Setup modes with Server selected"> <img src="docs/setup2.png" width="42%" alt="Separate sign-in, delay and recovery controls"></p>
+
+- **Personal** starts WSL once after sign-in. Pulse must launch at sign-in. Choose a delay from 0 to 300 seconds. A distribution can exit again without a workload.
+- **Server** also holds WSL open while Pulse runs and retries after a stop. A private input pipe keeps `/bin/cat` alive. Use **Pause** before maintenance. Pause persists for this Windows boot. Terminating the selected distribution closes its sessions and can lose unsaved work. **Start now** or **Resume** acts immediately.
+- **Discover services** reads systemd. Opening a stopped distribution for discovery requires confirmation. Select up to eight user services or copy a start-only scenario. With keep-alive, Pulse checks these services about every 45 seconds. With recovery enabled, it tries to start inactive ones again. Repeated failures back off. Use **WSL → service → enabled/disabled** to change systemd startup separately. System units require an explicitly confirmed Linux root action.
+- **Before Windows sign-in** creates an independent Task Scheduler boot task for this account, with administrator approval. It runs the system WSL client and `/bin/sleep infinity` at limited privilege using S4U. Windows account policy, WSL availability before sign-in and the Linux image can affect startup. Test on your machine. Recovery and Pulse service checks begin when Pulse runs. **Remove the boot task here before uninstalling.** It survives removing Pulse. Deleting the task does not terminate Linux.
+- **Link existing task** associates a distribution with a visible task, leaving its actions untouched. Task discovery is best effort. Review indirect scripts manually. Linked profiles do not start a second copy. Unlink to return to manual mode. For an existing controller with a prepared service list, **Prepare migration** previews a replacement. Disable the old task before applying, retain it for rollback and review system units and timers separately. To roll back, turn off Pulse startup for that distribution, remove its boot task, re-enable the original task and restore the link.
+- **Check** validates the configuration without a reboot or a test launch. **History** retains the last 40 Pulse startup events locally. Windows task events remain in Task Scheduler.
+
+**Automatic sign-in** is optional and separate. After confirmation Pulse downloads [Microsoft Sysinternals Autologon](https://learn.microsoft.com/en-us/sysinternals/downloads/autologon), verifies its signature, publisher and product, then opens it. Check the account, enter the Windows password in Microsoft's dialog and select **Enable**. Use **Disable** to revert. Pulse never receives the password. Anyone at the PC can access the session and administrators can recover the stored credential. Avoid this on shared devices.
 
 **Settings → Monitoring and display** controls compact previews, hover delay, full-screen visibility, WSL polling, overview shortcuts, load advice and always-on-top behavior.
 
@@ -80,7 +89,7 @@ Open **WSL** or click a distribution on the overview. Choose a running distribut
 
 Click a service name to inspect its PID, task count, state and resource use. CPU is measured relative to one core and may exceed 100%. The visible detail view samples every four seconds. Missing accounting data appears as a dash. **Errors** requests the latest 20 accessible error entries from the journal on demand. They can contain sensitive text. Pulse does not save them to disk.
 
-**Start**, **Stop** and **Restart** require confirmation. System services use Linux root inside the selected distribution. User services use its default user. Templates and names that need escaping are unsupported. Service controls do not change the unit's startup policy.
+**Start**, **Stop** and **Restart** require confirmation. System services use Linux root inside the selected distribution. User services use its default user. Templates and names that need escaping are unsupported. Start, stop and restart leave the startup policy unchanged.
 
 **Add to a scenario** saves a step locally. Each distribution has three slots with up to eight distinct services each. Choosing another action for the same service updates its step. Open **Scenarios → Review and run** to inspect and confirm the sequence. Execution stops at the first error. Completed steps stay in effect. After a timeout, check the service state before retrying.
 

@@ -1,6 +1,6 @@
 #include "metrics.hpp"
 #include "capsules.hpp"
-#include "startup.hpp"
+#include "runtime.hpp"
 #include <cwctype>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -189,10 +189,8 @@ void switches(const Canvas& c,int x,int y,int id,bool on) {
     c.box(x+(on?18:2),y+2,14,14,on?paper:white,7);
 }
 bool unitBusy();
-enum { Support=270, General=300, WidgetPage, MonitorPage, LoginToggle, SilentToggle, AutoWSL, LoginDelay, LoginTarget,
-       LoginPlan, CancelJob, ToggleCompact, HoverDelay, ScanRate, FullHide, ShowActions, Topmost,
+enum { Support=270, General=300, WidgetPage, MonitorPage, ToggleCompact, HoverDelay, ScanRate, FullHide, ShowActions, Topmost,
        ShowAdvice, ToolMenu, SigninOptions, ExpandIndicator, StartupMenu, AccountInfo };
-constexpr std::array<DWORD,4> delays{0,15,30,60};
 constexpr std::array<DWORD,4> hoverTimes{150,300,500,800};
 constexpr std::array<DWORD,4> scanTimes{15,30,60,120};
 DWORD option(const wchar_t* name,DWORD def) {
@@ -204,39 +202,148 @@ struct Display {
     bool top=setting(L"OnTop",1)!=0,fullscreen=setting(L"HideFullscreen",1)!=0,
         actions=setting(L"DashboardButtons",0)!=0,advice=setting(L"Advice",1)!=0;
 } display;
-LoginJob job;
-DWORD delayIndex=1;
+// Included inside the dashboard's private namespace.
+enum { Wizard=400, PickMachine, PickMode, NextSetup, BackSetup, SkipSetup, SaveSetup, Configure,
+       KeepOn, RepairOn, StartOn, DelayTime, RuntimeNow, RuntimePause, Schedule, ImportTask,
+       History, TestConfig, UnitScan, UnitPrev, UnitNext, ScenarioCopy, StageLink, StageTray, StageWidget,
+       ServiceBoot, ConvertProfile, LogPrev, LogNext, UnitCheck=460 };
+std::map<wstring,Runtime> runtimes;
+std::vector<Scheduled> schedules;
+std::future<std::optional<std::vector<Scheduled>>> searching;
+std::future<bool> microsoft;
+std::future<Catalog> probing;
+std::shared_ptr<Lease> previewLease;
+bool schedulesKnown=false,signInSession=false,initialized=false;
 bool silent=true;
 std::optional<LoginLink> loginLink;
-std::future<JobResult> starter;
-JobResult jobStatus=JobResult::None;
-ULONGLONG launchAt=0;
-void cancelLogin() {
-    if(launchAt) {jobStatus=JobResult::Cancelled;launchAt=0;}
+struct Setup {
+    int step=0,mode=3,first=0;
+    bool link=false,tray=true,band=true;
+    Policy draft;
+    Catalog scan;
+    std::vector<wstring> history;
+} setup;
+wstring selected;
+Runtime* activeRuntime() {
+    auto it=runtimes.find(selected);
+    return it==runtimes.end()?nullptr:&it->second;
+}
+bool busyRuntime() {
+    for(auto& [name,r]:runtimes) if(r.pending.valid()) return true;
+    return false;
+}
+bool hasBoot(const wstring& machine) {
+    for(auto& t:schedules) if(t.ours && t.target==machine) return true;
+    return false;
+}
+bool originalDisabled(const wstring& machine) {
+    if(machine!=stored(L"ManagedDistribution")) return true;
+    auto task=stored(L"ManagedTask");
+    for(auto& t:schedules) if(t.path==task || t.path==L"\\"+task) return !t.enabled;
+    return false;
+}
+bool conflicts(const wstring& machine) {
+    if(!originalDisabled(machine)) return true;
+    for(auto& t:schedules) if(!t.ours && t.enabled && !_wcsicmp(t.target.c_str(),machine.c_str())) return true;
+    return false;
+}
+void scanScheduler() {
+    if(!searching.valid()) searching=std::async(std::launch::async,findSchedules);
+}
+wstring runtimeText(Run state) {
+    switch(state) {
+    case Run::Running:return tr(L"Running",L"Работает");
+    case Run::Starting:return tr(L"Starting…",L"Запуск…");
+    case Run::Pending:return tr(L"Waiting",L"Ожидание");
+    case Run::Paused:return tr(L"Paused until reboot",L"Пауза до перезагрузки");
+    case Run::Stopped:return tr(L"Stopped",L"Остановлен");
+    case Run::Failed:return tr(L"Launch failed",L"Ошибка запуска");
+    case Run::Unhealthy:return tr(L"Check services",L"Проверьте службы");
+    case Run::Conflict:return tr(L"Check startup tasks",L"Проверьте задачи");
+    case Run::Stopping:return tr(L"Pausing…",L"Пауза…");
+    default:return tr(L"Idle",L"Ожидание");
+    }
+}
+void registerRuntimes() {
+    if(!inventory.known) return;
+    if(!selected.empty() && std::none_of(inventory.entries.begin(),inventory.entries.end(),
+        [&](auto& entry){return entry.name==selected;}) && !setup.step) selected.clear();
+    for(auto& d:inventory.entries) {
+        if(!eligible(d.name)) continue;
+        auto& r=runtimes[d.name];
+        if(!r.config.name.empty()) continue;
+        r.config=Policy::read(d.name);
+        r.arm(signInSession && !initialized,GetTickCount64());
+        if(selected.empty() || (d.name==stored(L"ManagedDistribution") && !initialized)) selected=d.name;
+    }
+    initialized=true;
+    if(setup.step && setup.draft.name.empty() && activeRuntime()) setup.draft=activeRuntime()->config;
+}
+void info(const wstring& text) {MessageBoxW(panel,text.c_str(),L"WSL Pulse",MB_OK|MB_ICONINFORMATION);}
+bool confirm(const wstring& text) {
+    return MessageBoxW(panel,text.c_str(),L"WSL Pulse",MB_OKCANCEL|MB_ICONWARNING|MB_DEFBUTTON2)==IDOK;
 }
 void updateLogin() {
-    if(starter.valid() && starter.wait_for(std::chrono::milliseconds(0))==std::future_status::ready) {
-        jobStatus=starter.get();nextScan=0;
-        remember(L"LoginOutcome",DWORD(jobStatus));
+    if(microsoft.valid() && microsoft.wait_for(std::chrono::milliseconds(0))==std::future_status::ready) {
+        auto ok=microsoft.get();
+        if(!ok) info(tr(L"Could not download, verify or open Microsoft Autologon. No sign-in change was requested by Pulse.",
+            L"Не удалось загрузить, проверить или открыть Microsoft Autologon. Pulse не изменял вход в Windows."));
         InvalidateRect(panel,nullptr,FALSE);
     }
-    if(!launchAt || GetTickCount64()<launchAt) return;
-    launchAt=0;
-    if(operation.valid() || unitBusy()) {jobStatus=JobResult::Skipped;return;}
-    jobStatus=JobResult::Starting;
-    starter=std::async(std::launch::async,runLoginJob,job);
-}
-wstring jobText() {
-    switch(jobStatus) {
-    case JobResult::Waiting: return tr(L"Pending • click to cancel",L"Ожидание • нажмите для отмены");
-    case JobResult::Starting: return tr(L"Starting…",L"Запуск…");
-    case JobResult::Complete: return tr(L"Started",L"Запущено");
-    case JobResult::Changed: return tr(L"Review settings",L"Проверьте параметры");
-    case JobResult::Skipped: return tr(L"Skipped",L"Пропущено");
-    case JobResult::Cancelled: return tr(L"Cancelled",L"Отменено");
-    case JobResult::Failed: return tr(L"Check WSL",L"Проверьте WSL");
-    default: return tr(L"No runs",L"Нет запусков");
+    if(probing.valid() && probing.wait_for(std::chrono::milliseconds(0))==std::future_status::ready) {
+        auto found=probing.get();
+        if(found.machine==selected && setup.step==3) {
+            setup.scan=std::move(found);setup.first=0;
+            if(!setup.scan.userOk) info(tr(L"User systemd is unavailable. Check systemd and the default Linux user.",
+                L"Нет доступа к systemd пользователя. Проверьте systemd и пользователя Linux."));
+        }
+        nextScan=0;InvalidateRect(panel,nullptr,FALSE);
     }
+    if(searching.valid() && searching.wait_for(std::chrono::milliseconds(0))==std::future_status::ready) {
+        auto found=searching.get();schedulesKnown=found.has_value();
+        if(found) schedules=std::move(*found);
+        InvalidateRect(panel,nullptr,FALSE);
+    }
+    auto now=GetTickCount64();
+    for(auto& [name,r]:runtimes) {
+        if(r.pending.valid()) {
+            if(r.pending.wait_for(std::chrono::milliseconds(0))!=std::future_status::ready) continue;
+            auto result=r.pending.get();
+            if(result.lease) r.lease=result.lease;
+            if(r.state!=result.state || !result.detail.empty())
+                recordEvent(name,runtimeText(result.state)+L" "+result.detail);
+            r.state=result.state;nextScan=0;
+            if(r.state==Run::Running) r.failures=0;
+            if(!r.config.keep || r.state==Run::Conflict ||
+               ((r.state==Run::Failed || r.state==Run::Stopped) && !r.config.recover)) r.armed=false;
+            r.due=now+1000*(r.state==Run::Running?45:Runtime::retrySeconds(r.failures++));
+            if(!r.armed) r.lease.reset();
+            InvalidateRect(panel,nullptr,FALSE);
+        }
+        if(!r.armed || now<r.due || operation.valid() || unitBusy() || searching.valid() || probing.valid()) continue;
+        if(!schedulesKnown || conflicts(name) || !r.config.link.empty()) {
+            r.state=Run::Conflict;r.armed=false;r.lease.reset();recordEvent(name,runtimeText(r.state));continue;
+        }
+        bool check=r.lease && r.lease->alive();
+        if(!check && r.lease) {
+            r.lease.reset();r.state=Run::Stopped;
+            recordEvent(name,runtimeText(r.state));
+            if(!r.config.recover) r.armed=false;
+            r.due=now+15000;continue;
+        }
+        if(!check) {
+            r.state=Run::Starting;
+            recordEvent(name,runtimeText(r.state));
+        }
+        r.pending=std::async(std::launch::async,startRuntime,r.config,check);
+    }
+}
+void beginSetup(int step) {
+    previewLease.reset();setup={};setup.step=step;
+    loginLink.emplace();setup.link=loginLink->state==LinkState::Owned;
+    setup.tray=silent;setup.band=widget;
+    if(auto r=activeRuntime()) setup.draft=r->config;
+
 }
 void rowOption(const Canvas& c,int y,int id,const wstring& text,const wstring& value=L"",int checkedState=-1) {
     bool hot=mainUI.hot==id && id;
@@ -281,47 +388,134 @@ wstring autoLoginSetting() {
     return !wcscmp(flag,L"1")?tr(L"On",L"Вкл."):tr(L"Off",L"Выкл.");
 }
 void startupPage(const Canvas& c) {
-    bool on=loginLink && loginLink->state==LinkState::Owned;
-    sectionTitle(c,91,tr(L"STARTUP AND AUTOMATION",L"ЗАПУСК И АВТОМАТИЗАЦИЯ"));
-    rowOption(c,117,LoginToggle,tr(L"Launch Pulse at sign-in",L"Запуск Pulse при входе"),L"",on);
-    rowOption(c,160,SilentToggle,tr(L"Start minimized to tray",L"Запускать в трее"),L"",silent);
-    auto external=stored(L"ManagedDistribution");
-    bool managed=hasController() && !external.empty();
-    if(managed && job.machine.empty() && std::none_of(inventory.entries.begin(),inventory.entries.end(),
-        [&](auto& item){return validMachine(item.name) && _wcsicmp(item.name.c_str(),external.c_str()) &&
-            _wcsicmp(item.name.c_str(),L"docker-desktop") && _wcsicmp(item.name.c_str(),L"docker-desktop-data");})) {
-        sectionTitle(c,211,tr(L"WSL   /   WINDOWS TASK SCHEDULER",L"WSL   /   ПЛАНИРОВЩИК WINDOWS"));
-        rowOption(c,239,Controls,tr(L"Service profile",L"Профиль служб"),external);
-        rowOption(c,282,StartupMenu,tr(L"Scheduled task",L"Задача Windows"),stored(L"ManagedTask"));
-        c.text(20,328,407,27,tr(L"Boot and sign-in are handled by your existing task.",
-            L"Запуск при загрузке и входе выполняет текущая задача."),13,muted);
-        c.text(20,355,407,27,tr(L"Pulse will not launch this distribution a second time.",
-            L"Pulse не будет запускать этот дистрибутив повторно."),13,muted);
-        sectionTitle(c,391,tr(L"WINDOWS ACCOUNT",L"УЧЁТНАЯ ЗАПИСЬ WINDOWS"));
-        rowOption(c,419,AccountInfo,tr(L"Automatic sign-in",L"Автоматический вход"),autoLoginSetting());
-        rowOption(c,462,SigninOptions,tr(L"Windows sign-in options",L"Параметры входа Windows"),L"↗");
-        return;
+    auto r=activeRuntime();
+    auto& p=setup.draft;
+    auto& ui=mainUI;
+    auto note=[&](int y,const wstring& text,COLORREF color=muted){c.text(19,y,406,26,text,13,color);};
+    auto title=[&](const wstring& name){
+        c.text(18,96,350,30,name,17,white,true);
+        c.text(366,96,60,30,to_wstring(setup.step)+L" / 4",13,mint,true,DT_RIGHT);
+        for(int i=0;i<4;i++) c.box(18+103*i,132,97,2,i<setup.step?mint:faint,1);
+    };
+    auto nav=[&]{
+        ui.button(c,16,480,116,38,setup.step==1?SkipSetup:BackSetup,setup.step==1?tr(L"Skip",L"Пропустить"):tr(L"Back",L"Назад"));
+        ui.button(c,140,480,142,38,TestConfig,tr(L"Check",L"Проверить"));
+        ui.button(c,290,480,138,38,setup.step==4?SaveSetup:NextSetup,setup.step==4?tr(L"Apply",L"Применить"):tr(L"Continue",L"Далее"),true);
+    };
+    if(setup.step==1) {
+        title(tr(L"Welcome to WSL Pulse",L"Добро пожаловать в WSL Pulse"));
+        note(147,tr(L"Choose a starting point for one distribution.",L"Выберите режим для одного дистрибутива."));
+        auto names=std::array{tr(L"Monitor only",L"Наблюдение"),tr(L"Personal",L"Личный"),tr(L"Server",L"Сервер"),tr(L"Custom",L"Свой режим")};
+        auto desc=std::array{tr(L"Leave Linux startup off",L"Без автозапуска Linux"),tr(L"Start once after sign-in",L"Запуск после входа"),
+            tr(L"Keep running and recover after a stop",L"Поддерживать работу и восстанавливать"),
+            tr(L"Edit the saved settings",L"Изменить текущие настройки")};
+        for(int i=0;i<4;++i) {
+            int y=184+64*i,id=PickMode+i+100;
+            c.box(16,y,412,57,mainUI.hot==id?faint:card,7);
+            ui.regions.push_back({{c.p(16),c.p(y),c.p(428),c.p(y+57)},id});
+            c.box(30,y+22,13,13,setup.mode==i?mint:muted,7);
+            if(setup.mode!=i)c.box(32,y+24,9,9,card,5);
+            c.text(56,y+3,354,24,names[i],14,white,true);
+            c.text(56,y+26,358,24,desc[i],13,muted);
+        }
+        note(442,tr(L"Existing boot tasks stay in place.",L"Существующие задачи сохранятся."));
+        nav();return;
     }
-    sectionTitle(c,205,tr(L"WSL AFTER SIGN-IN",L"WSL ПОСЛЕ ВХОДА"));
-    rowOption(c,231,LoginTarget,tr(L"Distribution",L"Дистрибутив"),
-        job.machine.empty()?tr(L"Choose…",L"Выбрать…"):job.machine);
-    rowOption(c,274,LoginDelay,tr(L"Delay",L"Задержка"),to_wstring(delays[delayIndex])+tr(L" s",L" с"));
-    rowOption(c,317,LoginPlan,tr(L"User services",L"Службы пользователя"),
-        job.scenario?tr(L"Scenario ",L"Сценарий ")+to_wstring(job.scenario):tr(L"None",L"Нет"));
-    rowOption(c,360,AutoWSL,tr(L"Launch WSL at sign-in",L"Запуск WSL при входе"),L"",job.enabled);
-    c.text(18,402,190,28,tr(L"Last sign-in job",L"Последний запуск"),12,muted);
-    c.text(194,402,231,28,jobText(),12,launchAt?mint:muted,true,DT_RIGHT);
-    if(launchAt) mainUI.regions.push_back({{c.p(16),c.p(402),c.p(428),c.p(430)},CancelJob});
-    if(hasController()) rowOption(c,435,Controls,tr(L"External boot profile",L"Внешний профиль"),external.empty()?label(Controls):external);
-    else rowOption(c,435,AccountInfo,tr(L"Automatic sign-in",L"Автоматический вход"),autoLoginSetting());
-    rowOption(c,480,SigninOptions,tr(L"Windows sign-in options",L"Параметры входа Windows"),L"↗");
+    if(setup.step==2) {
+        title(tr(L"Distribution",L"Дистрибутив"));
+        rowOption(c,151,PickMachine,tr(L"Distribution",L"Дистрибутив"),selected.empty()?tr(L"Choose…",L"Выбрать…"):selected);
+        if(!p.link.empty()) {
+            rowOption(c,202,ImportTask,tr(L"Linked task",L"Связанная задача"),p.link);
+            note(254,tr(L"The linked task manages this distribution.",L"Запуском управляет связанная задача."),mint);
+            note(282,tr(L"Pulse will not start a second copy.",L"Pulse не запустит второй экземпляр."));
+            if(hasController() && selected==stored(L"ManagedDistribution")) {
+                rowOption(c,325,Controls,tr(L"Service profile",L"Профиль служб"));
+                rowOption(c,372,ConvertProfile,tr(L"Prepare migration",L"Подготовить перенос"));
+            }
+        } else {
+            rowOption(c,196,StartOn,tr(L"Start at sign-in",L"Запуск при входе"),L"",p.login);
+            rowOption(c,241,DelayTime,tr(L"Delay",L"Задержка"),to_wstring(p.delay)+tr(L" s",L" с"));
+            rowOption(c,286,KeepOn,tr(L"Keep running while Pulse is open",L"Поддерживать при открытом Pulse"),L"",p.keep);
+            rowOption(c,331,RepairOn,tr(L"Recover WSL and selected services",L"Восстанавливать WSL и службы"),L"",p.recover);
+            rowOption(c,376,ImportTask,tr(L"Link existing task",L"Подключить задачу"),searching.valid()?L"…":to_wstring(schedules.size()));
+            note(427,p.keep?tr(L"Use Pause before manually stopping WSL.",L"Перед остановкой WSL нажмите «Пауза»."):
+                tr(L"Set up pre-sign-in boot separately in Startup.",L"Запуск до входа настраивается в разделе «Запуск»."));
+        }
+        nav();return;
+    }
+    if(setup.step==3) {
+        title(tr(L"User services",L"Службы пользователя"));
+        note(140,selected+L"   ·   "+to_wstring(p.services.size())+L" / 8");
+        ui.button(c,16,173,201,34,UnitScan,probing.valid()?tr(L"Reading…",L"Чтение…"):tr(L"Discover services",L"Найти службы"));
+        ui.button(c,225,173,203,34,ScenarioCopy,tr(L"Load scenario",L"Из сценария"));
+        auto& list=setup.scan.units;
+        if(list.empty()) {
+            note(231,tr(L"Select user services to start and monitor.",L"Выберите службы для запуска и наблюдения."));
+            note(258,tr(L"System services follow Linux boot settings.",L"Системные службы запускает Linux."));
+            for(int i=0;i<int(p.services.size());++i) c.text(20,290+i*21,402,21,p.services[i].unit.name,12,mint);
+        }
+        for(int i=0;i<5 && setup.first+i<int(list.size());++i) {
+            auto& u=list[setup.first+i];
+            bool marked=std::any_of(p.services.begin(),p.services.end(),[&](auto& step){return step.unit.name==u.name;});
+            rowOption(c,215+42*i,UnitCheck+i,u.name,L"",marked);
+        }
+        if(!list.empty()) {
+            ui.button(c,16,430,105,30,UnitPrev,tr(L"Previous",L"Назад"));
+            c.text(125,430,190,30,to_wstring(setup.first/5+1)+L" / "+to_wstring((list.size()+4)/5),13,muted,false,DT_CENTER);
+            ui.button(c,323,430,105,30,UnitNext,tr(L"Next",L"Далее"));
+        }
+        nav();return;
+    }
+    if(setup.step==4) {
+        title(tr(L"Windows and taskbar",L"Windows и панель задач"));
+        rowOption(c,148,StageLink,tr(L"Launch Pulse at sign-in",L"Запускать Pulse при входе"),L"",setup.link);
+        rowOption(c,192,StageTray,tr(L"Start minimized to tray",L"Запускать в трее"),L"",setup.tray);
+        rowOption(c,236,StageWidget,tr(L"Show taskbar widget",L"Виджет на панели задач"),L"",setup.band);
+        rowOption(c,280,AccountInfo,tr(L"Automatic sign-in",L"Автоматический вход"),microsoft.valid()?L"…":autoLoginSetting());
+        note(324,tr(L"Microsoft Autologon opens separately.",L"Microsoft Autologon откроется отдельно."));
+        sectionTitle(c,361,tr(L"REVIEW",L"ПРОВЕРКА"));
+        note(386,p.name+L"   ·   "+(!p.link.empty()?tr(L"External task",L"Внешняя задача"):p.keep?tr(L"Keep running",L"Поддержание"):p.login?tr(L"Sign-in",L"Вход"):tr(L"Monitor only",L"Наблюдение")),mint);
+        note(416,to_wstring(p.delay)+tr(L" s delay  ·  User services  ",L" с задержки  ·  Службы  ")+to_wstring(p.services.size()));
+        nav();return;
+    }
+    if(setup.step==5) {
+        sectionTitle(c,100,tr(L"STARTUP HISTORY  /  LOCAL ONLY",L"ЖУРНАЛ ЗАПУСКА  /  ЛОКАЛЬНО"));
+        if(setup.history.empty()) note(150,tr(L"No events yet.",L"Событий пока нет."));
+        for(int i=0;i<10 && setup.first+i<int(setup.history.size());++i) note(137+32*i,setup.history[setup.first+i]);
+        ui.button(c,16,480,126,37,BackSetup,tr(L"Close",L"Закрыть"));
+        ui.button(c,150,480,135,37,LogPrev,tr(L"Newer",L"Новее"));
+        ui.button(c,293,480,135,37,LogNext,tr(L"Older",L"Старее"));return;
+    }
+    bool linked=r && !r->config.link.empty();
+    sectionTitle(c,95,tr(L"STARTUP AND AUTOMATION",L"ЗАПУСК И АВТОМАТИЗАЦИЯ"));
+    rowOption(c,122,PickMachine,tr(L"Distribution",L"Дистрибутив"),selected.empty()?L"—":selected);
+    c.box(16,168,412,89,card,7);
+    note(172,linked?r->config.link:r?runtimeText(r->state):tr(L"No distribution selected",L"Нет дистрибутива"),mint);
+    if(linked) {
+        bool local=hasController() && selected==stored(L"ManagedDistribution");
+        ui.button(c,24,208,195,39,local?Controls:ImportTask,local?tr(L"Service profile",L"Профиль служб"):tr(L"Linked task",L"Связь"));
+        ui.button(c,227,208,193,39,StartupMenu,tr(L"Task Scheduler",L"Планировщик"));
+    } else {
+        ui.button(c,24,208,195,39,RuntimeNow,r && r->paused()?tr(L"Resume",L"Продолжить"):tr(L"Start now",L"Запустить"));
+        ui.button(c,227,208,193,39,RuntimePause,tr(L"Pause…",L"Пауза…"));
+    }
+    rowOption(c,265,Configure,tr(L"Distribution settings",L"Настройки запуска"),linked?tr(L"Linked",L"Подключено"):r && r->config.keep?tr(L"Keep running",L"Поддержание"):r && r->config.login?tr(L"At sign-in",L"При входе"):tr(L"Manual",L"Вручную"));
+    rowOption(c,308,Schedule,tr(L"Before Windows sign-in",L"До входа в Windows"),linked?tr(L"External task",L"Внешняя задача"):hasBoot(selected)?tr(L"Boot task",L"Загрузка"):tr(L"Off",L"Выкл."));
+    rowOption(c,351,StageLink,tr(L"Launch Pulse at sign-in",L"Запускать Pulse при входе"),L"",loginLink && loginLink->state==LinkState::Owned);
+    rowOption(c,394,AccountInfo,tr(L"Automatic sign-in",L"Автоматический вход"),microsoft.valid()?L"…":autoLoginSetting());
+    ui.button(c,16,450,132,38,Wizard,tr(L"Setup wizard",L"Мастер"));
+    ui.button(c,156,450,132,38,History,tr(L"History",L"Журнал"));
+    ui.button(c,296,450,132,38,TestConfig,tr(L"Check",L"Проверка"));
+    note(495,searching.valid()?tr(L"Looking for tasks…",L"Поиск задач…"):schedulesKnown?
+        tr(L"Each distribution has its own settings.",L"Настройки сохраняются отдельно для каждой ОС."):
+        tr(L"Task Scheduler unavailable",L"Планировщик недоступен"));
 }
-int chooseMenu(const std::vector<wstring>& options,int selected) {
+int chooseMenu(const std::vector<wstring>& options,int picked) {
     auto m=CreatePopupMenu();
     for(int i=0;i<int(options.size());i++) {
         wstring caption;
         for(auto ch:options[i]) {if(ch==L'&') caption+=L'&';caption+=ch;}
-        AppendMenuW(m,MF_STRING|(i==selected?MF_CHECKED:0),i+1,caption.c_str());
+        AppendMenuW(m,MF_STRING|(i==picked?MF_CHECKED:0),i+1,caption.c_str());
     }
     POINT pt{};GetCursorPos(&pt);
     int result=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,pt.x,pt.y,0,panel,nullptr);
@@ -496,7 +690,7 @@ wstring actionTitle(int i) {
     return std::array{tr(L"Start",L"Запустить"),tr(L"Stop",L"Остановить"),tr(L"Restart",L"Перезапуск")}[i];
 }
 void confirmPlan(Plan steps) {
-    if(steps.empty() || starter.valid() || operation.valid() || executing.valid()) return;
+    if(steps.empty() || busyRuntime() || operation.valid() || executing.valid()) return;
     wstring machine=watch.machine;
     wstring msg=machine+L"\n";
     bool system=false;
@@ -592,7 +786,9 @@ void detailPage(const Canvas& c) {
     auto& r=reading;
     wstring stateText=r.ok?r.state+L"   ·   "+r.sub:sampling.valid()?tr(L"Checking…",L"Проверка…"):tr(L"No status",L"Нет данных");
     c.text(28,228,237,33,stateText,15,r.state==L"active"?mint:r.state==L"failed"?orange:white,true);
-    c.text(270,228,145,33,r.startup,13,muted,false,DT_RIGHT);
+    if(r.ok && !executing.valid() && (r.startup==L"enabled" || r.startup==L"disabled"))
+        mainUI.button(c,285,229,130,30,ServiceBoot,r.startup+L"  ›");
+    else c.text(270,228,145,33,r.startup,13,muted,false,DT_RIGHT);
     c.text(28,264,387,29,L"PID  "+(r.pid.empty()||r.pid==L"0"?L"—":r.pid)+
         tr(L"       Tasks  ",L"       Задач  ")+(counter(r.tasks)?r.tasks:L"—"),13,muted);
     for(int i=0;i<2;i++) {
@@ -1241,9 +1437,13 @@ void startOperation(int id) {
         MessageBoxW(panel,tr(L"Wait for the service scan to finish.",L"Дождитесь окончания проверки служб."),L"WSL Pulse",MB_OK);
         return;
     }
-    if(!profile || operation.valid() || starter.valid() || id<StartProfile || id>Status) return;
+    if(id!=Status && !stored(L"ManagedDistribution").empty() &&
+       Policy::read(stored(L"ManagedDistribution")).link.empty()) {
+        info(tr(L"Pulse manages this distribution. Restore the task link before using legacy controls.",
+            L"Этой ОС управляет Pulse. Для старого профиля верните связь с задачей."));return;
+    }
+    if(!profile || operation.valid() || busyRuntime() || id<StartProfile || id>Status) return;
     if(id!=Status) {
-        cancelLogin();
         auto warn=id==StartProfile?tr(L"Start the configured services?",L"Запустить настроенные службы?"):
             id==SaveMemory?tr(L"Stop optional services? Save your work first.",L"Остановить дополнительные службы? Сохраните работу."):
             tr(L"This will interrupt the configured WSL sessions. Save your work first. Continue?",
@@ -1256,75 +1456,256 @@ void startOperation(int id) {
     });
     InvalidateRect(panel,nullptr,FALSE);
 }
+void command(int id);
+void applyMode() {
+    auto r=activeRuntime();if(!r) return;
+    auto& p=setup.draft;p=r->config;
+    setup.scan={};setup.first=0;previewLease.reset();
+    if(setup.mode==3 || !p.link.empty()) return;
+    p.login=setup.mode!=0;p.keep=p.recover=setup.mode==2;
+    if(p.login) setup.link=true;
+}
+wstring describe(const Policy& p) {
+    wstring text=p.name+L"\n";
+    if(!p.link.empty()) return text+tr(L"External task: ",L"Внешняя задача: ")+p.link;
+    if(p.login) text+=tr(L"Start at sign-in\n",L"Запуск при входе\n");
+    if(p.keep) text+=tr(L"Keep running while Pulse is open\n",L"Поддерживать при открытом Pulse\n");
+    if(p.recover) text+=tr(L"Restore stopped WSL and selected services\n",L"Восстанавливать WSL и выбранные службы\n");
+    if(!p.active()) text+=tr(L"Manual start only\n",L"Только ручной запуск\n");
+    for(auto& step:p.services) text+=L"\n+ "+step.unit.name;
+    return text;
+}
+bool configCheck(const Policy& p,bool link,bool dialog) {
+    wstring problem;
+    if(!loginLink || loginLink->state==LinkState::Conflict)
+        problem=tr(L"Another application owns the startup shortcut.",L"Ярлык автозапуска занят другим приложением.");
+    else if(p.name.empty() && setup.step!=0 && setup.mode!=0)
+        problem=tr(L"Select a distribution first.",L"Сначала выберите дистрибутив.");
+    else if(!p.name.empty() && !p.valid()) problem=tr(L"Invalid policy.",L"Ошибка параметров.");
+    else if(p.login && !link) problem=tr(L"Enable Pulse at sign-in.",L"Включите запуск Pulse при входе.");
+    else if((p.active() || !p.link.empty()) && (!schedulesKnown || searching.valid()))
+        problem=tr(L"Wait for Task Scheduler or reopen Startup.",L"Дождитесь поиска задач или откройте раздел заново.");
+    else if((p.active() || (p.name==stored(L"ManagedDistribution") && p.link.empty())) && conflicts(p.name))
+        problem=tr(L"An existing task already targets this distribution. Link it instead.",L"Для этой ОС уже есть задача. Подключите её.");
+    else if(!p.link.empty() && std::none_of(schedules.begin(),schedules.end(),[&](auto& t){
+        return t.enabled && (t.path==p.link || t.path==L"\\"+p.link);}))
+        problem=tr(L"Linked task is missing or disabled.",L"Связанная задача отсутствует или отключена.");
+    else if(!p.name.empty() && std::none_of(inventory.entries.begin(),inventory.entries.end(),[&](auto& d){return d.name==p.name;}))
+        problem=tr(L"Distribution is unavailable.",L"Дистрибутив недоступен.");
+    else if(!p.link.empty() && hasBoot(p.name)) problem=tr(L"Remove the Pulse boot task first.",L"Сначала удалите загрузочную задачу Pulse.");
+    if(!problem.empty()) {info(problem);return false;}
+    if(dialog) {
+        auto summary=describe(p)+tr(L"\n\nConfiguration checked without starting WSL.\n",L"\n\nНастройки проверены без запуска WSL.\n");
+        summary+=tr(L"Matching tasks: ",L"Найденные задачи: ")+to_wstring(schedules.size());
+        for(auto& task:schedules) summary+=L"\n"+task.path;
+        if(!p.services.empty()) summary+=tr(L"\nService health is checked at runtime.",L"\nСостояние служб проверяется при запуске.");
+        info(summary);
+    }
+    return true;
+}
+void setupAction(int id) {
+    auto r=activeRuntime();
+    auto& p=setup.draft;
+    if(id==ServiceBoot && reading.ok && reading.id==chosen.id() && reading.machine==watch.machine &&
+        !busyRuntime() && !unitBusy() && !operation.valid() && addressable(chosen)) {
+        bool enable=reading.startup==L"disabled";
+        if(!enable && reading.startup!=L"enabled") return;
+        auto prompt=watch.machine+L"\n"+chosen.id()+L"\n\n"+(enable?
+            tr(L"Enable this unit at Linux startup?",L"Включить автозапуск службы Linux?"):
+            tr(L"Disable this unit at Linux startup?",L"Отключить автозапуск службы Linux?"));
+        if(!chosen.user) prompt+=tr(L"\nUses Linux root.",L"\nДействие от root в Linux.");
+        if(!confirm(prompt)) return;
+        submittedMachine=watch.machine;
+        executing=std::async(std::launch::async,[name=watch.machine,u=chosen,enable]()->Outcome {
+            auto cmd=prefix(name,!u.user)+L"systemctl "+(u.user?L"--user ":L"--system ")+
+                L"--no-ask-password "+(enable?L"enable":L"disable")+L" -- "+u.name;
+            if(!runningNow(name) || !capture(systemFile(L"wsl.exe"),cmd,true,true,30000)) return {0,u.id()};
+            return {1,{}};
+        });
+        return;
+    }
+    if(id==Wizard || id==Configure) {beginSetup(id==Wizard?1:2);return;}
+    if(id==History) {beginSetup(5);setup.history=lines(stored(L"StartupHistory"));return;}
+    if(id==LogPrev || id==UnitPrev) setup.first=std::max(0,setup.first-(id==LogPrev?10:5));
+    if(id==LogNext && setup.first+10<int(setup.history.size())) setup.first+=10;
+    if(id==UnitNext && setup.first+5<int(setup.scan.units.size())) setup.first+=5;
+    if(id==SkipSetup) {remember(L"WelcomeSeen",1);beginSetup(0);return;}
+    if(id==BackSetup) {
+        if(setup.step==5) beginSetup(0);
+        else if(setup.step==4 && (!p.link.empty() || setup.mode==0)) setup.step=2;
+        else --setup.step;
+        return;
+    }
+    if(id>=PickMode+100 && id<PickMode+104) {
+        setup.mode=id-PickMode-100;
+        setup.link=loginLink && loginLink->state==LinkState::Owned;applyMode();return;
+    }
+    if(id==StageTray) setup.tray=!setup.tray;
+    if(id==StageWidget) setup.band=!setup.band;
+    if(id==StageLink) {
+        if(setup.step) setup.link=!setup.link;
+        else {
+            loginLink.emplace();
+            if(loginLink->state==LinkState::Owned &&
+               !confirm(tr(L"Turn off Pulse at sign-in for this account? Boot tasks stay enabled.",
+                    L"Отключить запуск Pulse при входе? Загрузочные задачи сохранятся."))) return;
+            if(!loginLink->toggle()) info(tr(L"Check the Startup shortcut.",L"Проверьте ярлык автозапуска."));
+        }
+        return;
+    }
+    if(id==AccountInfo && !microsoft.valid()) {
+        if(confirm(tr(L"Set up automatic Windows sign-in?\n\nPulse will download and verify Microsoft Sysinternals Autologon. Check the account, enter your Windows password (not a PIN) in Microsoft's window and choose Enable. Choose Disable to undo.\n\nAnyone at this PC can access your session. Administrators can recover the stored password. Pulse never receives it.",
+            L"Настроить автоматический вход в Windows?\n\nPulse загрузит и проверит Microsoft Sysinternals Autologon. Проверьте учётную запись, введите пароль Windows (не ПИН) в окне Microsoft и нажмите Enable. Для отмены нажмите Disable.\n\nЛюбой человек за ПК получит доступ к сеансу. Администраторы могут извлечь сохранённый пароль. Pulse его не получает.")))
+            microsoft=std::async(std::launch::async,autologon,panel,false);
+        return;
+    }
+    if(id==TestConfig) {configCheck(setup.step?p:r?r->config:Policy{},setup.step?setup.link:loginLink && loginLink->state==LinkState::Owned,true);return;}
+    if(id==PickMachine) {
+        std::vector<wstring> names;
+        for(auto& d:inventory.entries) if(eligible(d.name)) names.push_back(d.name);
+        if(names.empty()) {info(tr(L"No available distributions. Check WSL.",L"Нет доступных дистрибутивов. Проверьте WSL."));return;}
+        int i=chooseMenu(names,-1);
+        if(i>=0) {selected=names[i];applyMode();}
+        return;
+    }
+    if(id==NextSetup) {
+        if(setup.step==3 && probing.valid()) {info(tr(L"Wait for discovery to finish.",L"Дождитесь поиска служб."));return;}
+        if(setup.step==1) {applyMode();setup.step=2;}
+        else if(setup.step==2) {
+            if(!r && setup.mode!=0) {info(tr(L"Select a distribution.",L"Выберите дистрибутив."));return;}
+            setup.step=(!p.link.empty() || setup.mode==0)?4:3;
+        } else if(setup.step==3) setup.step=4;
+        return;
+    }
+    if(id==StartOn) {p.login=!p.login;if(p.login) setup.link=true;}
+    if(id==KeepOn) {p.keep=!p.keep;if(!p.keep) p.recover=false;}
+    if(id==RepairOn) {p.recover=!p.recover;if(p.recover) p.keep=true;}
+    if(id==DelayTime) {
+        int i=chooseMenu({L"0 s",L"5 s",L"15 s",L"30 s",L"60 s",L"120 s",L"300 s"},-1);
+        if(i>=0) p.delay=std::array{0,5,15,30,60,120,300}[i];
+    }
+    if(id==SaveSetup) {
+        if(!configCheck(p,setup.link,false)) return;
+        if((r && r->pending.valid()) || probing.valid()) {info(tr(L"Wait for the current operation.",L"Дождитесь завершения операции."));return;}
+        if(!confirm(describe(p)+tr(L"\n\nSave these settings? Other distributions keep their policies.",
+            L"\n\nСохранить настройки? Профили других дистрибутивов сохранятся."))) return;
+        bool change=setup.link!=(loginLink->state==LinkState::Owned);
+        if(change && !setup.link && !confirm(tr(L"This also turns off sign-in launch for other distributions. Continue?",
+            L"Запуск при входе отключится и для других дистрибутивов. Продолжить?"))) return;
+        if(change && !loginLink->toggle()) {info(tr(L"Shortcut update failed.",L"Ошибка записи ярлыка."));return;}
+        if(r && (p.name!=selected || !p.save())) {
+            if(change) loginLink->toggle();
+            info(tr(L"Profile save failed.",L"Не удалось сохранить профиль."));return;
+        }
+        silent=setup.tray;remember(L"SilentLogin",silent);
+        if(widget!=setup.band) command(Widget);
+        if(r) {
+            if(selected==stored(L"ManagedDistribution"))
+                storeText(L"Takeover/"+selected,p.link.empty()?stored(L"ManagedTask"):L"");
+            bool changed=r->config.encode()!=p.encode();
+            if(changed) {
+                *r=Runtime{};r->config=p;r->arm(false,GetTickCount64());
+            }
+            recordEvent(selected,tr(L"Profile saved",L"Профиль сохранён"));
+        }
+        remember(L"WelcomeSeen",1);beginSetup(0);return;
+    }
+    if(!r) return;
+    if(id==ConvertProfile && selected==stored(L"ManagedDistribution")) {
+        auto saved=parsePlan(stored(L"Import/"+selected));
+        if(!safeForLogin(saved)) {info(tr(L"No compatible local service list.",L"Нет совместимого списка служб."));return;}
+        Policy draft;draft.name=selected;draft.login=draft.keep=draft.recover=true;draft.services=saved;
+        if(!confirm(describe(draft)+tr(L"\n\nPreview this profile? Keep the original task until you are ready. Before applying, disable it in Task Scheduler and reopen Startup. Timers and system services keep their Linux settings.",
+            L"\n\nПодготовить профиль? Сохраните исходную задачу до перехода. Перед применением отключите её в планировщике и заново откройте «Запуск». Таймеры и системные службы сохранят настройки Linux."))) return;
+        p=draft;setup.mode=3;setup.link=true;setup.step=3;return;
+    }
+    if(id==ImportTask) {
+        if(!setup.step) {beginSetup(2);return;}
+        if(selected==stored(L"ManagedDistribution")) {
+            if(p.link.empty()) {
+                p.link=stored(L"ManagedTask");p.login=p.keep=p.recover=false;
+                info(tr(L"Re-enable the original task and refresh Startup before applying the link.",L"Перед возвратом включите прежнюю задачу и обновите раздел запуска."));
+            } else command(StartupMenu);
+            return;
+        }
+        std::vector<wstring> choicesList{tr(L"Unlink • manual start",L"Отвязать • ручной запуск")};
+        for(auto& t:schedules) if(!t.ours && t.enabled && (t.target.empty() || t.target==selected)) choicesList.push_back(t.path);
+        int i=chooseMenu(choicesList,-1);
+        if(i>=0) {
+            p.link=i?choicesList[i]:L"";p.login=p.keep=p.recover=false;
+            if(i) setup.mode=3;
+        }
+    }
+    if(id==Schedule) {
+        if(!r->config.link.empty() && !hasBoot(selected)) {command(StartupMenu);return;}
+        if(searching.valid() || !schedulesKnown || !bootName(selected) || (!hasBoot(selected) && conflicts(selected))) {
+            info(tr(L"Check for task conflicts, scheduler access and distribution name.",L"Проверьте доступ к планировщику, имя ОС и конфликты."));return;
+        }
+        std::vector<wstring> options{tr(L"At boot",L"При загрузке"),L"+ 15 s",L"+ 30 s",L"+ 60 s",L"+ 120 s"};
+        if(hasBoot(selected)) options.push_back(tr(L"Remove boot task",L"Удалить задачу"));
+        int i=chooseMenu(options,-1);if(i<0) return;
+        int delay=std::array{0,15,30,60,120,-1}[i];
+        if(delay>=0 && (conflicts(selected) || !r->config.link.empty())) {
+            info(tr(L"Conflicting task. Only removal is available.",L"Есть конфликт задач. Доступно только удаление."));return;
+        }
+        if(!confirm(selected+wstring(delay<0?tr(L"\nRemove only the Pulse boot task? A running session may continue.",L"\nУдалить задачу Pulse? Активный сеанс может продолжить работу."):
+            tr(L"\nCreate or update a Windows boot task? It runs WSL as this account before sign-in and keeps it open. It persists after uninstall. Remove it here before uninstalling. Administrator approval required.",
+               L"\nСоздать или обновить задачу Windows? Она запустит WSL от этой учётной записи до входа и продолжит работу после удаления Pulse. Перед удалением отключите задачу здесь. Требуются права администратора.")))) return;
+        bool ok=changeBoot(panel,selected,delay);
+        recordEvent(selected,ok?tr(L"Boot settings changed",L"Задача изменена"):tr(L"Boot change failed",L"Ошибка настройки загрузки"));
+        if(!ok) info(tr(L"Windows did not apply the task. Check administrator consent and account policy.",L"Windows не применила задачу. Проверьте права и политику учётной записи."));
+        scanScheduler();return;
+    }
+    if(id==RuntimeNow || id==RuntimePause) {
+        if(r->pending.valid() || operation.valid() || unitBusy() || probing.valid()) {info(tr(L"Operation in progress.",L"Операция выполняется."));return;}
+        if(!r->config.link.empty()) return;
+        if(id==RuntimeNow) {
+            if(r->lease && r->lease->alive()) {info(tr(L"Already running.",L"Уже работает."));return;}
+            if(!configCheck(r->config,true,false) || !confirm(describe(r->config)+tr(L"\n\nStart now?",L"\n\nЗапустить сейчас?"))) return;
+            r->resume();recordEvent(selected,tr(L"Start requested",L"Запрос запуска"));
+        } else {
+            int i=chooseMenu({tr(L"Pause recovery until reboot",L"Пауза до перезагрузки"),
+                tr(L"Pause and terminate distribution…",L"Пауза и завершение ОС…")},-1);
+            if(i<0 || (i && !confirm(selected+wstring(tr(L"\nAll work in this distribution will stop. Save files first. Continue?",
+                L"\nВсе процессы в этой ОС завершатся. Сохраните файлы. Продолжить?"))))) return;
+            r->suspend(i!=0);recordEvent(selected,runtimeText(r->state));
+        }
+    }
+    if(id==UnitScan && !probing.valid()) {
+        if(!isUp(selected)) {
+            if(!confirm(selected+wstring(tr(L"\nStart temporarily to scan user services? Linux boot services may start.",
+                L"\nЗапустить для поиска служб? При этом могут запуститься службы Linux.")))) return;
+            previewLease=std::make_shared<Lease>();
+        }
+        probing=std::async(std::launch::async,[name=selected,hold=previewLease]{
+            if(hold && !hold->alive()) hold->hold(name);
+            auto result=discover(name);
+            std::erase_if(result.units,[](auto& u){return !u.user || !addressable(u);});
+            return result;
+        });
+    }
+    if(id==ScenarioCopy) {
+        int i=chooseMenu({tr(L"Clear selection",L"Очистить"),L"1",L"2",L"3"},-1);
+        if(!i) p.services.clear();
+        if(i>0) {
+            auto planSteps=parsePlan(stored(planKey(selected,i-1)));
+            if(safeForLogin(planSteps)) p.services=planSteps;
+            else info(tr(L"Choose a scenario with only user service starts.",L"Выберите сценарий только с запуском служб пользователя."));
+        }
+    }
+    if(id>=UnitCheck && id<UnitCheck+5 && setup.first+id-UnitCheck<int(setup.scan.units.size())) {
+        auto u=setup.scan.units[setup.first+id-UnitCheck];
+        if(!std::erase_if(p.services,[&](auto& step){return step.unit.name==u.name;})) {
+            if(p.services.size()<8) p.services.push_back({u,Change::Start});
+            else info(tr(L"Select up to eight services.",L"Можно выбрать до восьми служб."));
+        }
+    }
+}
+
 void optionCommand(int id) {
-    auto warn=[](const wchar_t* en,const wchar_t* ru) {
-        MessageBoxW(panel,tr(en,ru),L"WSL Pulse",MB_OK|MB_ICONINFORMATION);
-    };
     auto toggle=[](bool& value,const wchar_t* name) {value=!value;remember(name,value);};
     if(id==WidgetPage || id==MonitorPage) {picker=0;editing=-1;page=id;clearDetails();}
-    if(id==LoginToggle) {
-        if(!loginLink || !loginLink->toggle()) warn(L"Could not update this account's Pulse shortcut. Check the Startup folder.",
-            L"Не удалось изменить ярлык Pulse. Проверьте папку автозагрузки.");
-        else if(loginLink->state==LinkState::Absent) {cancelLogin();job.enabled=false;job.save();}
-    }
-    if(id==SilentToggle) toggle(silent,L"SilentLogin");
-    if(id==LoginDelay) {
-        int i=chooseMenu({L"0 s",L"15 s",L"30 s",L"60 s"},int(delayIndex));
-        if(i>=0) {delayIndex=i;remember(L"LoginDelay",delayIndex);}
-    }
-    if(id==LoginTarget) {
-        std::vector<wstring> entries;
-        int selected=-1;
-        auto managed=stored(L"ManagedDistribution");
-        for(auto& d:inventory.entries) {
-            if(!validMachine(d.name) || !_wcsicmp(d.name.c_str(),managed.c_str()) ||
-                !_wcsicmp(d.name.c_str(),L"docker-desktop") || !_wcsicmp(d.name.c_str(),L"docker-desktop-data")) continue;
-            if(d.name==job.machine) selected=int(entries.size());
-            entries.push_back(d.name);
-        }
-        if(entries.empty()) warn(L"No other eligible distributions. A linked boot profile handles its own startup.",
-            L"Нет доступных дистрибутивов. Подключённый профиль сам управляет запуском.");
-        else {
-            int i=chooseMenu(entries,selected);
-            if(i>=0 && entries[i]!=job.machine) {
-                cancelLogin();job={};job.machine=entries[i];job.save();
-            }
-        }
-    }
-    if(id==LoginPlan) {
-        if(job.machine.empty()) return warn(L"Select a distribution first.",L"Сначала выберите дистрибутив.");
-        std::vector<wstring> entries{tr(L"None",L"Нет")};
-        for(int i=0;i<3;i++) {
-            auto steps=parsePlan(stored(planKey(job.machine,i)));
-            entries.push_back(tr(L"Scenario ",L"Сценарий ")+to_wstring(i+1)+
-                (safeForLogin(steps)?L"  ·  "+to_wstring(steps.size()):tr(L"  ·  unavailable",L"  ·  недоступен")));
-        }
-        int i=chooseMenu(entries,int(job.scenario));
-        if(i>=0) {
-            auto data=i?stored(planKey(job.machine,i-1)):L"";
-            if(i && !safeForLogin(parsePlan(data))) warn(L"Create a scenario with only Start steps for user services.",
-                L"Создайте сценарий только с запуском личных служб.");
-            else {cancelLogin();job.enabled=false;job.approved=data;job.scenario=i;job.save();}
-        }
-    }
-    if(id==AutoWSL) {
-        if(job.enabled) {cancelLogin();job.enabled=false;job.save();}
-        else if(!loginLink || loginLink->state!=LinkState::Owned) warn(L"Enable Pulse at sign-in first.",L"Сначала включите запуск Pulse при входе.");
-        else if(!job.valid()) warn(L"Choose an unmanaged distribution and review its scenario. Existing boot profiles run independently.",
-            L"Выберите дистрибутив без внешнего управления и проверьте сценарий. Существующий профиль работает отдельно.");
-        else {
-            wstring msg=tr(L"Launch at future sign-ins? ",L"Запускать при следующих входах? ")+job.machine;
-            for(auto& step:parsePlan(job.approved)) msg+=L"\n+ "+step.unit.name;
-            if(MessageBoxW(panel,msg.c_str(),L"WSL Pulse",MB_OKCANCEL|MB_DEFBUTTON2)==IDOK) {job.enabled=true;job.save();}
-        }
-    }
-    if(id==CancelJob) cancelLogin();
-    if(id==AccountInfo) {
-        auto msg=tr(L"Windows manages automatic sign-in. Anyone with physical access could enter your session. Pulse never reads your password. Open Microsoft Autologon documentation?",
-            L"Автовходом управляет Windows. Человек с физическим доступом может войти в ваш сеанс. Pulse не читает пароль. Открыть документацию Microsoft Autologon?");
-        if(MessageBoxW(panel,msg,L"WSL Pulse",MB_YESNO|MB_DEFBUTTON2|MB_ICONINFORMATION)==IDYES)
-            launch(L"https://learn.microsoft.com/en-us/sysinternals/downloads/autologon");
-    }
+    if(id>=Wizard || id==AccountInfo) setupAction(id);
     if(id==StartupMenu) launch(systemFile(L"taskschd.msc"));
     if(id==SigninOptions) launch(L"ms-settings:signinoptions");
     if(id==ExpandIndicator && editing>=0) {
@@ -1357,8 +1738,9 @@ void command(int id) {
     if(!id) return;
     if(id==Support) {launch(L"https://web.tribute.tg/d/WsB");return;}
     if(id>=Inspect && id<Support) {serviceAction(id);return;}
-    if(id==Close) {clearDetails();ShowWindow(panel,SW_HIDE);return;}
-    if(id==Exit && !operation.valid() && !unitBusy() && !starter.valid()) {DestroyWindow(panel);return;}
+    if(id==Close) {previewLease.reset();clearDetails();ShowWindow(panel,SW_HIDE);return;}
+    if(id==Exit && microsoft.valid()) {info(tr(L"Finish Microsoft Autologon first.",L"Сначала завершите Microsoft Autologon."));return;}
+    if(id==Exit && !microsoft.valid() && !operation.valid() && !unitBusy() && !busyRuntime()) {DestroyWindow(panel);return;}
     if(id==SystemMonitor) launch(systemFile(L"resmon.exe"));
     if(id==NetworkSettings) launch(L"ms-settings:network-status");
     if(id==Cancel) {picker=0;InvalidateRect(panel,nullptr,FALSE);return;}
@@ -1420,7 +1802,7 @@ void command(int id) {
         picker=0;clearDetails();
         if(!IsWindowVisible(panel)) present();
         if(page==Machines) {refreshInventory();readServices();}
-        if(page==Startup) {loginLink.emplace();refreshInventory();}
+        if(page==Startup) {beginSetup(0);scanScheduler();refreshInventory();} else previewLease.reset();
         if(page==Resources) prime(); else paused=false;
         if(page==Controls) startOperation(id==Controls?Status:id);
         if(page==Open) refreshInventory();
@@ -1459,10 +1841,10 @@ void menu() {
     if(hasController()) AppendMenuW(m,MF_STRING,Controls,tr(L"Service profile",L"Профиль служб"));
     AppendMenuW(m,MF_SEPARATOR,0,nullptr);
     AppendMenuW(m,MF_STRING,Support,tr(L"♥ Support via Tribute",L"♥ Поддержать через Tribute"));
-    AppendMenuW(m,operation.valid()||unitBusy()||starter.valid()?MF_GRAYED:MF_STRING,6,tr(L"Exit monitor",L"Закрыть монитор"));
+    AppendMenuW(m,operation.valid()||unitBusy()||busyRuntime()?MF_GRAYED:MF_STRING,6,tr(L"Exit monitor",L"Закрыть монитор"));
     POINT p{};GetCursorPos(&p);SetForegroundWindow(panel);
-    int selected=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,panel,nullptr);
-    DestroyMenu(m);PostMessageW(panel,WM_NULL,0,0);command(selected);
+    int picked=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,panel,nullptr);
+    DestroyMenu(m);PostMessageW(panel,WM_NULL,0,0);command(picked);
 }
 LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
     if (hwnd==strip) {
@@ -1562,7 +1944,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         if (wp==1) tick();
         if (wp==2 && scanning.valid() &&
             scanning.wait_for(std::chrono::milliseconds(0))==std::future_status::ready) {
-            inventory=scanning.get();checked=true;
+            inventory=scanning.get();checked=true;registerRuntimes();
             if(inventory.known && !inventory.entries.empty() &&
                std::none_of(inventory.entries.begin(),inventory.entries.end(),[](auto& d){return d.name==watch.machine;})) {
                 selectMachine(inventory.entries.front().name);
@@ -1629,11 +2011,11 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         if(wp==VK_ESCAPE && picker) {command(Cancel);return 0;}
         if(wp==VK_ESCAPE && page==Machines && !search.empty()) {command(ClearSearch);return 0;}
         if(wp==VK_F5 && page==Machines) {command(ReadNow);return 0;}
-        if (wp==VK_ESCAPE) ShowWindow(panel,SW_HIDE);
+        if (wp==VK_ESCAPE) command(Close);
         if (wp==VK_F5) refreshInventory();
         if (wp==VK_APPS) menu();
         return 0;
-    case WM_CLOSE: clearDetails();ShowWindow(panel,SW_HIDE);return 0;
+    case WM_CLOSE: previewLease.reset();clearDetails();ShowWindow(panel,SW_HIDE);return 0;
     case WM_DESTROY:
         Shell_NotifyIconW(NIM_DELETE,&tray);DestroyIcon(tray.hIcon);
         DestroyWindow(mini);DestroyWindow(strip);PostQuitMessage(0);return 0;
@@ -1643,6 +2025,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR options,int) {
+    if(wstring(options).starts_with(L"--pulse-boot ")) return bootHelper(options);
     SetProcessDPIAware();
     Handle lock(CreateMutexW(nullptr,FALSE,L"Local\\WslPulseDesktop"));
     if (GetLastError()==ERROR_ALREADY_EXISTS) {
@@ -1683,13 +2066,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR options,int) {
     russian=setting(L"Russian",0)!=0;
     compact=setting(L"Compact",1)!=0;
     silent=setting(L"SilentLogin",1)!=0;
-    job.load();delayIndex=option(L"LoginDelay",1);
-    jobStatus=JobResult(setting(L"LoginOutcome",0));
     bool login=wstring(options)==L"--login --widget";
-    if(login && job.enabled) {
-        launchAt=GetTickCount64()+1000*delays[delayIndex];
-        jobStatus=JobResult::Waiting;
-    }
+    signInSession=login;
+    scanScheduler();
     tooltip(NIM_ADD);
     tick();
     SetTimer(panel,1,2000,nullptr);SetTimer(panel,2,500,nullptr);
@@ -1697,7 +2076,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR options,int) {
     if(host) prefs.mask|=15;
     widget=host || setting(L"Widget",wcsstr(options,L"--widget")!=nullptr)!=0;
     if(widget) {SetTimer(panel,3,200,nullptr);locateStrip();}
-    if(!(login && silent) && !wcsstr(options,L"--tray")) present();
+    if(!(login && silent) && !wcsstr(options,L"--tray")) {
+        bool welcome=!setting(L"WelcomeSeen",0) && !profile && !setting(L"LoginWSL",0) && !setting(L"Metrics",0);
+        if(welcome) {page=Startup;beginSetup(1);}
+        present();
+    }
     MSG msg{};
     while (GetMessageW(&msg,nullptr,0,0)>0) {TranslateMessage(&msg);DispatchMessageW(&msg);}
     return 0;

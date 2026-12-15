@@ -94,27 +94,4 @@ struct LoginJob {
         if(enabled && valid()) remember(L"LoginWSL",1);
     }
 };
-enum class JobResult { None, Waiting, Starting, Complete, Skipped, Changed, Failed, Cancelled };
-inline JobResult runLoginJob(LoginJob job) {
-    if(!job.enabled || !job.valid() || IsUserAnAdmin()) return JobResult::Changed;
-    auto inv=inspect();
-    if(!inv.known) return JobResult::Failed;
-    auto it=std::find_if(inv.entries.begin(),inv.entries.end(),[&](auto& d){return d.name==job.machine;});
-    if(it==inv.entries.end()) return JobResult::Changed;
-    if(it->running) return JobResult::Skipped;
-    if(!capture(systemFile(L"wsl.exe"),prefix(job.machine)+L"true",true,true,30000)) return JobResult::Failed;
-    if(!job.scenario) return JobResult::Complete;
-    auto plan=parsePlan(job.approved);
-    for(int retry=0;retry<10;++retry) {
-        if(!runningNow(job.machine)) return JobResult::Failed;
-        auto ready=capture(systemFile(L"wsl.exe"),prefix(job.machine)+
-            L"systemctl --user is-active default.target",true,true);
-        if(ready && !ready->empty() && ready->front()==L"active") {
-            if(!job.valid()) return JobResult::Changed;
-            return executePlan(job.machine,plan).done==plan.size()?JobResult::Complete:JobResult::Failed;
-        }
-        Sleep(1000);
-    }
-    return JobResult::Failed;
-}
 }
