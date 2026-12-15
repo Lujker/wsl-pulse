@@ -10,7 +10,7 @@
 
 **WSL Pulse** shows running Linux distributions, VM memory, Windows CPU, RAM and network traffic. Check the taskbar without opening a terminal or waking a stopped distribution.
 
-<p align="center"><img src="docs/taskbar.png" alt="Example of the expanded taskbar widget" width="340"></p>
+<p align="center"><img src="docs/taskbar.png" alt="Example of the expanded taskbar widget" width="472"></p>
 
 ## Get WSL Pulse
 
@@ -36,7 +36,15 @@ The binaries are unsigned. Use the official releases linked above. Before updati
 
 Hover over a capsule for a live summary. Move the pointer into the preview to use its quick actions. Click a capsule to open the full dashboard. Escape or × hides it. Right-click for the menu and language switch.
 
-**Customize** lets you toggle the widget and preview, choose from seven metrics and reorder them with the arrows. Keep at least one metric selected. Use ‹ and › to set each of the three buttons shared by the preview and overview. Defaults restores the standard layout.
+**Customize** lets you toggle the widget and preview, choose from seven metrics and reorder them with the arrows. Keep at least one metric selected. Click a metric name or the gear in its preview to edit it.
+
+- **Groups.** Choose Separate or one of three groups. Members share a capsule at the first member’s position. Each number keeps its own hover target.
+- **Previews.** Choose any two different sections from distributions, memory and VM, CPU and RAM graphs, network peaks, top CPU apps or top memory apps. Disable previews individually or for the whole bar.
+- **Shortcuts.** Use ‹ and › for three independent slots per metric. Choose No button to hide one. Overview shortcuts have their own settings.
+- **Network.** ↓ shows receive speed and ↑ shows transmit speed. K, M and G are binary units per second. Hover for full units and peaks over the last two minutes.
+- **Resources.** Switch between executable names and individual processes. Sort by CPU or resident memory, scroll and pause the list. Pause freezes the view only. Open Resource Monitor, Task Manager or Windows network settings for more controls.
+
+The monitor samples individual processes when the resource list or a top-app section is visible. CPU needs two samples. Protected processes may lack readings. Sums by executable name can count shared memory more than once. These are Windows processes. The WSL VM is listed as a whole.
 
 Setup shortcuts request the widget on first use. A portable launch without flags opens the dashboard.
 

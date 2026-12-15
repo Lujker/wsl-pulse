@@ -2,12 +2,36 @@
 #include <windows.h>
 #include <array>
 #include <algorithm>
+#include <string>
 
 namespace pulse {
 enum Action { Tasks=1, Widget, Controls, Open, Refresh, Exit, Language, Settings,
-              StartProfile, SaveMemory, RestartProfile, StopProfile, Status };
-constexpr std::array choices{Tasks,Refresh,Settings,Widget,Controls,StartProfile,SaveMemory,RestartProfile,StopProfile};
-constexpr std::array lengths{72,96,76,84,110,110,102};
+              StartProfile, SaveMemory, RestartProfile, StopProfile, Status, Resources, SystemMonitor, NetworkSettings, Empty };
+constexpr std::array choices{Tasks,Resources,SystemMonitor,NetworkSettings,Refresh,Settings,Open,Widget,
+    Controls,StartProfile,SaveMemory,RestartProfile,StopProfile,Empty};
+using Buttons=std::array<Action,3>;
+enum Block { LinuxList, MemoryInfo, WindowsGraphs, NetworkGraph, TopCpu, TopRam, BlockCount };
+struct Detail {
+    int group=0;
+    bool enabled=true;
+    std::array<int,2> blocks{};
+    Buttons buttons{};
+};
+inline bool allowed(Action a,bool controls,bool profile) {
+    return std::find(choices.begin(),choices.end(),a)!=choices.end() &&
+        (a!=Controls||controls) && (a<StartProfile||a>StopProfile||profile);
+}
+inline DWORD encode(Buttons b) {
+    return b[0]|(b[1]<<5)|(b[2]<<10);
+}
+inline void decode(Buttons& b,DWORD bits,bool controls,bool profile,int shift=5) {
+    for(auto& a:b) {
+        auto id=Action(bits&((1u<<shift)-1));
+        if(allowed(id,controls,profile)) a=id;
+        bits>>=shift;
+    }
+}
+constexpr std::array lengths{72,96,76,84,68,68,102};
 constexpr wchar_t key[]=L"Software\\WSL Pulse";
 inline DWORD setting(const wchar_t* name,DWORD fallback) {
     DWORD v{},n=sizeof(v);
@@ -21,6 +45,22 @@ struct Preferences {
     bool preview=true;
     std::array<int,7> order{0,1,2,3,4,5,6};
     std::array<Action,3> buttons{Tasks,Refresh,Settings};
+    std::array<Detail,7> details{{
+        {1,true,{LinuxList,MemoryInfo},{Refresh,Resources,Settings}},
+        {1,true,{MemoryInfo,LinuxList},{Resources,Tasks,Settings}},
+        {2,true,{WindowsGraphs,TopCpu},{Resources,Tasks,SystemMonitor}},
+        {2,true,{MemoryInfo,TopRam},{Resources,Tasks,SystemMonitor}},
+        {3,true,{NetworkGraph,WindowsGraphs},{NetworkSettings,SystemMonitor,Settings}},
+        {3,true,{NetworkGraph,MemoryInfo},{NetworkSettings,SystemMonitor,Settings}},
+        {0,true,{MemoryInfo,TopRam},{Resources,Tasks,Settings}}
+    }};
+    void defaults(bool controls) {
+        if(controls) {
+            buttons[1]=Controls;
+            details[0].buttons={Controls,Refresh,Settings};
+            details[1].buttons[0]=Controls;
+        }
+    }
     void restore(DWORD visible,DWORD arrangement) {
         mask=visible&127;
         if(!mask) mask=3;
@@ -39,10 +79,23 @@ struct Preferences {
         for(int i=int(order.size())-1;i>=0;--i) n=(n<<4)|order[i];
         return n;
     }
-    int length() const {
-        int n=-4;
-        for(auto i:order) if(mask&(1u<<i)) n+=lengths[i]+4;
-        return n;
+    // Group members follow the first visible member, in the chosen row order.
+    std::array<int,7> layout() const {
+        std::array<int,7> result{};
+        result.fill(-1);
+        int n=0;
+        DWORD remaining=mask;
+        for(int i:order) if(remaining&(1u<<i)) {
+            int g=details[i].group;
+            for(int j:order) if((remaining&(1u<<j)) && (i==j || (g && g==details[j].group))) {
+                result[n++]=j;
+                remaining&=~(1u<<j);
+            }
+        }
+        return result;
+    }
+    bool together(int i,int j) const {
+        return i>=0 && j>=0 && details[i].group && details[i].group==details[j].group;
     }
     void toggle(int i) {
         if(mask!=(1u<<i)) mask^=1u<<i;
@@ -50,20 +103,31 @@ struct Preferences {
     void read(bool controls,bool profile) {
         restore(setting(L"Metrics",3),setting(L"Order",packed()));
         preview=setting(L"Preview",1)!=0;
-        if(controls) buttons[1]=Controls;
-        DWORD saved=setting(L"Buttons",0);
-        for(auto& a:buttons) {
-            auto id=Action(saved&15);
-            if(std::find(choices.begin(),choices.end(),id)!=choices.end() &&
-               (id!=Controls||controls) && (id<StartProfile||profile)) a=id;
-            saved>>=4;
+        defaults(controls);
+        decode(buttons,setting(L"Buttons",0),controls,profile,4);
+        decode(buttons,setting(L"Overview",0),controls,profile);
+        for(int i=0;i<7;i++) {
+            auto& d=details[i];
+            DWORD cfg=setting((L"Hover"+std::to_wstring(i)).c_str(),0);
+            if(!(cfg&(1u<<30))) continue;
+            d.group=(cfg>>16)&3;
+            d.enabled=(cfg&(1u<<18))!=0;
+            int a=(cfg>>19)&7,b=(cfg>>22)&7;
+            if(a<BlockCount && b<BlockCount && a!=b) d.blocks={a,b};
+            decode(d.buttons,cfg,controls,profile);
         }
     }
     void save() const {
         remember(L"Metrics",mask);
         remember(L"Order",packed());
         remember(L"Preview",preview);
-        remember(L"Buttons",buttons[0]|(buttons[1]<<4)|(buttons[2]<<8));
+        remember(L"Overview",encode(buttons));
+        for(int i=0;i<7;i++) {
+            const auto& d=details[i];
+            DWORD cfg=(1u<<30)|encode(d.buttons)|(d.group<<16)|(int(d.enabled)<<18)|
+                (d.blocks[0]<<19)|(d.blocks[1]<<22);
+            remember((L"Hover"+std::to_wstring(i)).c_str(),cfg);
+        }
     }
 };
 }

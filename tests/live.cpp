@@ -4,9 +4,12 @@
 int main() {
     using namespace pulse;
     Monitor m;
-    m.read();
+    Processes detail;
+    m.read(&detail);
     Sleep(2000);
-    auto s=m.read();
+    auto s=m.read(&detail);
+    auto apps=detail.ranked(true,true);
+    if(apps.empty() || apps.front().cpu<0 || apps.front().cpu>101) return 1;
     auto i=inspect();
     // No distribution names or machine identifiers in console output.
     std::cout << "CPU " << s.cpu << "% RAM " << s.memory << "% Available MiB "

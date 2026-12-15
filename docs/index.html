@@ -20,7 +20,7 @@
 <main>
 <section class="hero wrap">
  <div class="copy">
-  <div class="eyebrow"><span class="dot"></span><a href="https://github.com/Lujker/wsl-pulse/releases/tag/v0.3.0">v0.3.0</a><span> / </span> WINDOWS 10 &amp; 11 · X64</div>
+  <div class="eyebrow"><span class="dot"></span><a href="https://github.com/Lujker/wsl-pulse/releases/tag/v0.4.0">v0.4.0</a><span> / </span> WINDOWS 10 &amp; 11 · X64</div>
   <h1>Windows <span data-ru="и">and</span> WSL.<br><em data-ru="В одном месте.">At a glance.</em></h1>
   <p data-ru="Какие дистрибутивы работают? Сколько памяти занимает виртуальная машина? Узнайте это прямо на панели задач, не запуская Linux.">See which distributions are running and how much memory the virtual machine uses, right on your taskbar. Stopped distributions stay asleep.</p>
   <div class="buttons">
@@ -39,10 +39,10 @@
 <section class="preview wrap" aria-labelledby="preview-title">
  <div><h2 id="preview-title" data-ru="Панель задач">On your taskbar</h2>
  <p data-ru="Выберите вид индикатора">Try both layouts</p></div>
- <div class="bar"><img src="taskbar.png" alt="Taskbar capsules with sample values" width="680" height="52"></div>
+ <div class="bar"><img src="taskbar.png" alt="Taskbar capsules with sample values" width="944" height="52"></div>
  <div class="modes" role="group" aria-label="Widget preview">
   <button type="button" aria-pressed="false" data-view="compact" data-ru="WSL">WSL</button>
-  <button type="button" aria-pressed="true" data-view="host">WSL + CPU + RAM</button>
+  <button type="button" aria-pressed="true" data-view="host">WSL + CPU + RAM + NET</button>
  </div>
 </section>
 <div class="light" id="install">
@@ -53,14 +53,14 @@
  <a href="https://github.com/Lujker/wsl-pulse/releases" data-ru="Все версии ↗">All releases ↗</a></div>
  <ol>
   <li><h3 data-ru="Установите или распакуйте">Install or unzip</h3><p data-ru="Выберите установщик для текущего пользователя или распакуйте ZIP и запустите WslPulse.exe. При обновлении сначала закройте монитор из трея.">Use Setup for a per-user install, or extract the ZIP and open WslPulse.exe. Before upgrading, exit the monitor from the tray.</p></li>
-  <li><h3 data-ru="Включите виджет">Show the widget</h3><p data-ru="На вкладке «Настроить» выберите показатели и расставьте их по порядку. Стрелками под кнопками назначьте три быстрых действия.">Open Customize to select and reorder metrics. Use the arrows beneath the buttons to assign three quick actions.</p></li>
-  <li><h3 data-ru="Откройте монитор">Inspect a spike</h3><p data-ru="Наведите указатель на капсулу, чтобы открыть сводку с быстрыми кнопками. Щёлкните, чтобы увидеть графики и список дистрибутивов.">Hover over a capsule to see a live summary and quick actions. Click to open the full dashboard and distribution list.</p></li>
+  <li><h3 data-ru="Включите виджет">Show the widget</h3><p data-ru="На вкладке «Настроить» нажмите название показателя. Выберите группу, два блока сводки и три быстрые кнопки для этого индикатора.">In Customize, click a metric name to choose its group, two preview sections and three quick actions.</p></li>
+  <li><h3 data-ru="Откройте монитор">Inspect a spike</h3><p data-ru="Наведите курсор на скорость передачи, чтобы увидеть пики сети. Во вкладке «Ресурсы» сравните приложения по нагрузке на CPU и память.">Hover over transfer speeds to see traffic peaks. Open Resources to compare apps by CPU and memory usage.</p></li>
  </ol>
  </section>
  <div class="wrap note"><strong data-ru="О проверке файлов">Verify your download</strong>
  <p data-ru="Файлы не подписаны цифровой подписью. Скачивайте их из GitHub Releases. Сравните результат команды с SHA256SUMS.txt для той же версии.">These downloads are unsigned. Get them from GitHub Releases and compare this command’s output with SHA256SUMS.txt from the same release.</p>
  <pre><code>Get-FileHash .\WSL-Pulse-Setup-x64.exe -Algorithm SHA256</code></pre></div>
- <footer class="wrap"><span>WSL Pulse · 0.3.0</span><a href="https://github.com/Lujker/wsl-pulse/issues" data-ru="Сообщить о проблеме ↗">Report an issue ↗</a></footer>
+ <footer class="wrap"><span>WSL Pulse · 0.4.0</span><a href="https://github.com/Lujker/wsl-pulse/issues" data-ru="Сообщить о проблеме ↗">Report an issue ↗</a></footer>
 </div>
 </main>
 </body></html>

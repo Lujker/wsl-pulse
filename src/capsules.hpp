@@ -50,7 +50,7 @@ struct Capsules {
         if (dc) DeleteDC(dc);
     }
     void pill(float x,float length,Gdiplus::Color dot,const std::wstring& name,
-              const std::wstring& value,bool warning=false) {
+              const std::wstring& value,bool warning=false,bool left=true,bool right=true,bool net=false) {
         using namespace Gdiplus;
         if (!bits) return;
         Bitmap surface(w,h,w*4,PixelFormat32bppPARGB,static_cast<BYTE*>(bits));
@@ -63,19 +63,23 @@ struct Capsules {
         SolidBrush accent(dot), label(Color(223,ink.GetR(),ink.GetG(),ink.GetB()));
         SolidBrush number(warning?(light?Color(160,70,0):Color(255,190,35)):ink);
         GraphicsPath outline;
-        outline.AddArc(x,0.f,26.f,26.f,90.f,180.f);
-        outline.AddArc(x+length-26.f,0.f,26.f,26.f,270.f,180.f);
+        if(left) outline.AddArc(x,0.f,26.f,26.f,90.f,180.f);
+        else outline.AddLine(x,26.f,x,0.f);
+        if(right) outline.AddArc(x+length-26.f,0.f,26.f,26.f,270.f,180.f);
+        else outline.AddLine(x+length,0.f,x+length,26.f);
         outline.CloseFigure();
         g.FillPath(&bg,&outline);
-        g.FillEllipse(&accent,x+8.f,10.f,6.f,6.f);
+        if(!left) g.FillRectangle(&label,x,9.f,0.65f,8.f);
+        if(!net) g.FillEllipse(&accent,x+8.f,10.f,6.f,6.f);
         FontFamily face(L"Segoe UI");
         Font captionFont(&face,11.5f,FontStyleRegular,UnitPixel);
         Font normal(&face,12.f,FontStyleRegular,UnitPixel);
         StringFormat fmt(StringFormat::GenericTypographic());
         fmt.SetLineAlignment(StringAlignmentCenter);
         fmt.SetFormatFlags(StringFormatFlagsNoWrap);
-        RectF area(x+18.f,0.f,length-26.f,26.f);
-        g.DrawString(name.c_str(),-1,&captionFont,area,&fmt,&label);
+        float start=net?5.f:18.f;
+        RectF area(x+start,0.f,length-start-6.f,26.f);
+        g.DrawString(name.c_str(),-1,net?&normal:&captionFont,area,&fmt,net?&accent:&label);
         fmt.SetAlignment(StringAlignmentFar);
         g.DrawString(value.c_str(),-1,&normal,area,&fmt,&number);
     }

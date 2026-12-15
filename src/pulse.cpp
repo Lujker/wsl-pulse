@@ -18,14 +18,24 @@ constexpr UINT callback=WM_APP+10, showPanel=WM_APP+11;
 constexpr COLORREF navy=RGB(32,32,32), paper=RGB(29,29,29), white=RGB(247,247,247),
     muted=RGB(178,178,178), blue=RGB(96,201,235), mint=RGB(79,211,162), teal=RGB(179,154,245),
     orange=RGB(249,183,102), faint=RGB(49,49,49), card=RGB(39,39,39);
-constexpr int miniW=367,miniH=197;
+constexpr int miniW=367,miniH=289;
 constexpr int width=444, height=534;
 constexpr int rows=4;
 HWND panel{}, strip{},mini{};
 Preferences prefs;
 bool limited=false, profile=false;
 wstring adapter;
-int page=Open;
+int page=Open,editing=-1,current=0,offset=0;
+bool grouped=true,sortCpu=false,paused=false;
+Processes processes;
+bool wantsProcesses() {
+    if(page==Resources && IsWindowVisible(panel)) return !paused;
+    auto b=prefs.details[current].blocks;
+    return IsWindowVisible(mini) && (b[0]>=TopCpu || b[1]>=TopCpu);
+}
+void prime() {
+    if(wantsProcesses() && processes.items.empty()) resident(&processes);
+}
 std::future<Output> operation;
 std::vector<wstring> report;
 UINT taskbarCreated{};
@@ -46,6 +56,7 @@ const wchar_t* tr(const wchar_t* en, const wchar_t* ru) { return russian ? ru : 
 wstring percent(int n) { return n<0? L"—" : to_wstring(n)+L"%"; }
 wstring gb(Number n) { return std::format(L"{:.1f}",double(n)/1073741824.)+tr(L" GiB",L" ГиБ"); }
 wstring speed(Number n) {
+    if (n<1024) return to_wstring(n)+tr(L" B/s",L" Б/с");
     if (n<1048576) return to_wstring(n/1024)+tr(L" KiB/s",L" КиБ/с");
     return std::format(L"{:.1f}",double(n)/1048576.)+tr(L" MiB/s",L" МиБ/с");
 }
@@ -102,6 +113,10 @@ bool hasController() {
 }
 wstring label(int id) {
     switch (id) {
+    case Resources: return tr(L"Resources",L"Ресурсы");
+    case SystemMonitor: return tr(L"Resmon",L"Монитор ОС");
+    case NetworkSettings: return tr(L"Network",L"Сеть Windows");
+    case Empty: return tr(L"No button",L"Без кнопки");
     case Tasks: return tr(L"Task Manager",L"Диспетчер");
     case Refresh: return tr(L"Refresh WSL",L"Обновить WSL");
     case Settings: return tr(L"Customize",L"Настроить");
@@ -115,7 +130,9 @@ wstring label(int id) {
     default: return tr(L"Overview",L"Обзор");
     }
 }
-enum { Close=20, Preview, Reset, Toggle=30, Up=40, Down=50, Previous=60, Next=70 };
+enum { Close=20, Preview, Reset, Toggle=30, Up=40, Down=50, Previous=60, Next=70,
+       Edit=80, Group=90, BackBlock=100, ForwardBlock=102, Enabled=104, ResetOne,
+       Grouped, SortCpu, SortRam, Pause };
 struct Region { RECT area; int id; };
 struct Surface {
     int hot=-1;
@@ -131,9 +148,9 @@ struct Surface {
         c.box(x,y,w,h,hot==id?RGB(76,76,76):active?RGB(62,62,62):faint,6);
         c.text(x+3,y,w-6,h,text,size,active||hot==id?white:RGB(218,218,218),true,DT_CENTER);
     }
-    void actions(const Canvas& c,int x,int y,int step) {
-        for(int i=0;i<3;i++)
-            button(c,x+step*i,y,step-6,34,prefs.buttons[i],label(prefs.buttons[i]),false,step<130?12:13);
+    void actions(const Canvas& c,int x,int y,int step,const Buttons& buttons) {
+        for(int i=0;i<3;i++) if(buttons[i]!=Empty)
+            button(c,x+step*i,y,step-6,34,buttons[i],label(buttons[i]),false,step<130?12:13);
     }
 } mainUI,miniUI;
 
@@ -154,23 +171,90 @@ wstring metricValue(int i) {
     default: return sample.total?gb(sample.available):L"—";
     }
 }
+wstring blockName(int i) {
+    return std::array{tr(L"Distributions",L"Дистрибутивы"),tr(L"Memory and VM",L"Память и ВМ"),
+        tr(L"CPU and RAM graphs",L"Графики CPU и ОЗУ"),tr(L"Network and peaks",L"Сеть и пики"),
+        tr(L"Top CPU apps",L"Лидеры по CPU"),tr(L"Top memory apps",L"Лидеры по ОЗУ")}[i];
+}
+void editDetail(const Canvas& c) {
+    auto& d=prefs.details[editing];
+    mainUI.button(c,16,101,83,30,Settings,tr(L"‹  Back",L"‹  Назад"));
+    c.text(111,101,208,30,metricName(editing),16,white,true);
+    mainUI.button(c,323,101,105,30,Enabled,d.enabled?tr(L"Preview on",L"Сводка вкл."):tr(L"Preview off",L"Сводка выкл."),d.enabled);
+    c.text(17,145,410,21,tr(L"GROUP   /   share one capsule",L"ГРУППА   /   объединить в одну капсулу"),12,muted,true);
+    for(int i=0;i<4;i++) mainUI.button(c,16+i*105,172,97,30,Group+i,
+        i?tr(L"Group ",L"Группа ")+to_wstring(i):tr(L"Separate",L"Отдельно"),i==d.group);
+    c.text(17,219,410,22,tr(L"HOVER PREVIEW   /   select two sections",L"ПРИ НАВЕДЕНИИ   /   выберите два блока"),12,muted,true);
+    for(int row=0;row<2;row++) {
+        int y=249+row*44;
+        mainUI.button(c,16,y,40,36,BackBlock+row,L"‹",false,20);
+        mainUI.button(c,62,y,320,36,ForwardBlock+row,to_wstring(row+1)+L"    "+blockName(d.blocks[row]));
+        mainUI.button(c,388,y,40,36,ForwardBlock+row,L"›",false,20);
+    }
+    c.text(18,346,410,25,tr(L"SHORTCUTS   /   only for this indicator",L"КНОПКИ   /   только для этого показателя"),12,muted,true);
+    for(int i=0;i<3;i++) {
+        int x=16+i*140;
+        mainUI.button(c,x,379,132,34,Next+i,label(d.buttons[i]));
+        mainUI.button(c,x,420,63,26,Previous+i,L"‹",false,18);
+        mainUI.button(c,x+69,420,63,26,Next+i,L"›",false,18);
+    }
+    mainUI.button(c,16,478,170,36,ResetOne,tr(L"Reset indicator",L"Сбросить индикатор"));
+    mainUI.button(c,196,478,232,36,Settings,tr(L"Done",L"Готово"),true);
+}
+wstring appTitle(const App& a,bool byName) {
+    if(!byName) return a.name+L"   #"+to_wstring(a.pid);
+    return a.name+(a.count>1?L"  ×"+to_wstring(a.count):L"");
+}
+wstring appCpu(const App& a) {return a.cpu<0?L"—":std::format(L"{:.1f}%",a.cpu);}
+wstring appRam(const App& a) {
+    return a.ram>=(1ull<<30)?gb(a.ram):to_wstring(a.ram>>20)+tr(L" MiB",L" МиБ");
+}
+void resources(const Canvas& c) {
+    mainUI.button(c,16,100,148,32,Grouped,grouped?tr(L"By app",L"По приложениям"):tr(L"By PID",L"По процессам"),grouped);
+    mainUI.button(c,171,100,78,32,SortCpu,L"CPU ↓",sortCpu);
+    mainUI.button(c,256,100,78,32,SortRam,L"RAM ↓",!sortCpu);
+    mainUI.button(c,341,100,87,32,Pause,paused?tr(L"Resume",L"Далее"):tr(L"Pause",L"Пауза"),paused);
+    auto list=processes.ranked(grouped,sortCpu);
+    int end=std::max(0,int(list.size())-10);
+    offset=std::clamp(offset,0,end);
+    c.box(16,144,412,313,card,9);
+    c.text(28,148,210,26,L"Windows    ·    "+to_wstring(list.size()),13,muted);
+    c.text(229,148,79,26,L"CPU",12,muted,true,DT_RIGHT);
+    c.text(317,148,92,26,L"RAM",12,muted,true,DT_RIGHT);
+    for(int i=0;i<10 && i+offset<int(list.size());i++) {
+        const auto& a=list[i+offset];
+        int y=174+i*28;
+        c.text(28,y,202,26,appTitle(a,grouped),13,white);
+        c.text(231,y,77,26,appCpu(a),13,blue,true,DT_RIGHT);
+        c.text(315,y,94,26,appRam(a),13,teal,true,DT_RIGHT);
+    }
+    if(end) c.box(420,175+244*offset/end,3,28,muted,2);
+    c.text(17,458,410,28,tr(L"Working sets can include shared pages. Scroll for more.",
+        L"Общие страницы могут учитываться несколько раз."),12,muted);
+    mainUI.button(c,16,489,132,31,Tasks,label(Tasks));
+    mainUI.button(c,156,489,132,31,SystemMonitor,label(SystemMonitor));
+    mainUI.button(c,296,489,132,31,NetworkSettings,label(NetworkSettings));
+}
 void preferences(const Canvas& c) {
+    if(editing>=0) return editDetail(c);
     auto toggle=[&](int x,int y,int w,int id,const wstring& title,bool on) {
         mainUI.button(c,x,y,w,30,id,(on?L"✓   ":L"○   ")+title,on);
     };
     toggle(16,100,202,Widget,tr(L"Taskbar widget",L"На панели задач"),widget);
     toggle(226,100,202,Preview,tr(L"Hover preview",L"При наведении"),prefs.preview);
-    c.text(18,134,410,24,tr(L"METRICS    /    left to right",L"ПОКАЗАТЕЛИ    /    слева направо"),12,muted,true);
+    c.text(18,134,410,24,tr(L"INDICATORS    /    click a name to customize",L"ИНДИКАТОРЫ    /    нажмите название для настройки"),12,muted,true);
     for(int row=0;row<7;row++) {
         int i=prefs.order[row],y=160+row*31;
         bool on=(prefs.mask&(1u<<i))!=0;
         mainUI.button(c,16,y,26,26,Toggle+i,on?L"✓":L"○",on);
-        c.text(52,y,167,26,metricName(i),13,on?white:muted);
-        c.text(217,y,130,26,metricValue(i),13,muted,false,DT_RIGHT);
+        int g=prefs.details[i].group;
+        mainUI.button(c,48,y,178,26,Edit+i,metricName(i)+L"   ›",false,12);
+        c.text(231,y,92,26,metricValue(i),12,on?white:muted,false,DT_RIGHT);
+        c.text(324,y,30,26,g?tr(L"G",L"Г")+to_wstring(g):L"·",12,muted,true,DT_CENTER);
         if(row) mainUI.button(c,358,y,32,26,Up+row,L"↑");
         if(row<6) mainUI.button(c,396,y,32,26,Down+row,L"↓");
     }
-    c.text(18,377,410,26,tr(L"QUICK ACTIONS    /    overview & preview",L"БЫСТРЫЕ КНОПКИ    /    обзор и сводка"),12,muted,true);
+    c.text(18,377,410,26,tr(L"QUICK ACTIONS    /    overview",L"БЫСТРЫЕ КНОПКИ    /    обзор"),12,muted,true);
     for(int i=0;i<3;i++) {
         int x=16+i*140;
         mainUI.button(c,x,408,132,34,Next+i,label(prefs.buttons[i]));
@@ -201,21 +285,80 @@ void services(const Canvas& c) {
         mainUI.button(c,16+i%2*210,439+i/2*42,202,35,id,label(id));
     }
 }
+void networkLine(const Canvas& c,int x,int y,bool down) {
+    auto color=down?mint:orange;
+    Number peak=0;
+    for(auto& h:history) if(h.network) peak=std::max(peak,down?h.network->down:h.network->up);
+    c.text(x,y,151,23,(down?L"↓  ":L"↑  ")+metricValue(down?4:5),13,color,true);
+    c.text(x,y+47,151,20,tr(L"Peak  ",L"Пик  ")+(sample.network?speed(peak):L"—"),12,muted);
+    auto pen=CreatePen(PS_SOLID,c.p(2),color);
+    auto old=SelectObject(c.dc,pen);
+    int index=60-int(history.size());
+    bool connected=false;
+    for(auto& h:history) {
+        int a=c.p(x+149*index++/59);
+        if(!h.network) {connected=false;continue;}
+        auto n=down?h.network->down:h.network->up;
+        int b=c.p(y+44-int(19*n/std::max(Number(1),peak)));
+        if(connected) LineTo(c.dc,a,b); else MoveToEx(c.dc,a,b,nullptr);
+        connected=true;
+    }
+    SelectObject(c.dc,old);DeleteObject(pen);
+}
+void section(const Canvas& c,int y,int block) {
+    c.box(12,y,343,92,card,7);
+    if(block==WindowsGraphs || block==NetworkGraph) {
+        for(int i=0;i<2;++i) {
+            int x=23+i*171;
+            if(block==NetworkGraph) {networkLine(c,x,y+11,!i);continue;}
+            c.text(x,y+6,76,28,i?L"RAM":L"CPU",13,muted,true);
+            c.text(x+76,y+6,74,28,metricValue(i+2),16,white,true,DT_RIGHT);
+            c.graph(x,y+40,148,37,!i,i?teal:blue);
+        }
+        return;
+    }
+    c.text(23,y+4,200,23,blockName(block),13,muted,true);
+    if(block==MemoryInfo) {
+        c.text(191,y+4,152,23,L"VM   "+vmText(),13,white,true,DT_RIGHT);
+        c.text(23,y+28,319,25,metricValue(6)+tr(L" free of ",L" свободно из ")+(sample.total?gb(sample.total):L"—"),15,white,true);
+        c.box(23,y+65,319,6,faint,3);
+        if(sample.memory>0) c.box(23,y+65,319*sample.memory/100,6,teal,3);
+    } else if(block==LinuxList) {
+        c.text(192,y+4,151,23,state(),13,white,true,DT_RIGHT);
+        if(inventory.entries.empty()) c.text(23,y+33,312,29,inventory.known?
+            tr(L"No distributions",L"Нет дистрибутивов"):tr(L"Waiting for WSL",L"Нет данных WSL"),13,muted);
+        for(int i=0;i<std::min(4,int(inventory.entries.size()));i++) {
+            auto& d=inventory.entries[i];
+            int x=23+i%2*164,b=y+30+i/2*26;
+            c.box(x,b+9,6,6,d.running?mint:muted,3);
+            c.text(x+13,b,143,24,d.name,13,d.running?white:muted);
+        }
+    } else {
+        bool cpu=block==TopCpu;
+        auto list=processes.ranked(true,cpu);
+        if(list.empty() || (cpu && list.front().cpu<0)) {
+            c.text(23,y+32,312,29,tr(L"Sampling…",L"Идёт замер…"),13,muted);
+            return;
+        }
+        for(int i=0;i<std::min(3,int(list.size()));i++) {
+            int b=y+26+i*20;
+            auto& a=list[i];
+            c.text(23,b,220,20,appTitle(a,true),13,white);
+            c.text(246,b,97,20,cpu?appCpu(a):appRam(a),13,cpu?blue:teal,true,DT_RIGHT);
+        }
+    }
+}
 void paintMini(const Canvas& c) {
     miniUI.regions.clear();
+    auto& d=prefs.details[current];
     c.box(0,0,miniW,miniH,RGB(74,74,74));
     c.box(1,1,miniW-2,miniH-2,paper);
-    c.text(14,7,130,28,L"WSL Pulse",15,white,true);
-    c.text(143,7,miniW-157,28,state()+L"    ·    VM "+vmText(),13,muted,true,DT_RIGHT);
-    for(int i=0;i<2;++i) {
-        int x=12+i*175;
-        c.box(x,40,168,75,card,7);
-        c.text(x+11,44,74,28,i?L"RAM":L"CPU",13,muted,true);
-        c.text(x+76,44,80,28,metricValue(i+2),16,white,true,DT_RIGHT);
-        c.graph(x+11,77,145,27,!i,i?teal:blue);
-        c.text(x+5,118,162,28,(i?L"↑  ":L"↓  ")+metricValue(i+4),13,white);
-    }
-    miniUI.actions(c,12,151,117);
+    c.text(14,7,187,28,metricName(current),15,white,true);
+    c.text(202,7,114,28,metricValue(current),14,white,true,DT_RIGHT);
+    miniUI.button(c,324,7,31,26,Edit+current,L"⚙",false,16);
+    section(c,41,d.blocks[0]);
+    section(c,141,d.blocks[1]);
+    miniUI.actions(c,12,243,117,d.buttons);
 }
 void paintPanel(const Canvas& c) {
     mainUI.regions.clear();
@@ -228,11 +371,12 @@ void paintPanel(const Canvas& c) {
     c.text(54,5,170,41,L"WSL Pulse",19,white,true);
     c.text(222,6,162,40,state(),14,muted,true,DT_RIGHT);
     mainUI.button(c,396,10,32,31,Close,L"×",false,20);
-    int n=hasController()?3:2;
+    int n=hasController()?4:3;
     for(int i=0;i<n;++i) {
-        int id=i==0?Open:i==n-1?Settings:Controls;
+        int id=i==0?Open:i==1?Resources:i==n-1?Settings:Controls;
         mainUI.button(c,16+i*420/n,53,420/n-8,32,id,label(id),page==id);
     }
+    if(page==Resources) return resources(c);
     if(page==Settings) return preferences(c);
     if(page==Controls) return services(c);
     for (int i=0;i<2;++i) {
@@ -276,7 +420,7 @@ void paintPanel(const Canvas& c) {
         :tr(L"Low memory   ·   Check large apps",L"Мало ОЗУ. Проверьте расход у приложений");
     if (a==Advice::Both) msg=tr(L"CPU and memory high   ·   Review tasks",L"CPU и ОЗУ перегружены. Проверьте задачи");
     c.text(20,417,408,32,msg,14,a==Advice::Normal?muted:a==Advice::Unknown?muted:orange,true);
-    mainUI.actions(c,16,456,140);
+    mainUI.actions(c,16,456,140,prefs.buttons);
     c.text(19,500,405,27,tr(L"Vmmem is a shared estimate  ·  Right-click for menu",
         L"Vmmem — общая оценка. Меню по правой кнопке"),12,muted);
 }
@@ -308,21 +452,50 @@ bool fullScreen(HWND bar) {
 
 bool stripHot=false;
 DWORD shown=3;
-int bandWidth=172;
+int bandWidth=168;
+struct Segment { int id,x; bool left,right; };
+std::vector<Segment> band;
+void chooseMetrics(int room) {
+    band.clear();shown=0;bandWidth=0;
+    for(auto i:prefs.layout()) {
+        if(i<0) break;
+        bool join=!band.empty() && prefs.together(band.back().id,i);
+        int x=bandWidth+(join||band.empty()?0:4);
+        if(x+lengths[i]>room) break;
+        if(join) band.back().right=false;
+        band.push_back({i,x,!join,true});
+        bandWidth=x+lengths[i];
+        shown|=1u<<i;
+    }
+    limited=shown!=prefs.mask;
+}
+int metricAt(int pixel) {
+    for(auto s:band) if(pixel>=MulDiv(s.x,dpi,96) && pixel<MulDiv(s.x+lengths[s.id],dpi,96)) return s.id;
+    return -1;
+}
+wstring compactSpeed(Number bytes) {
+    double v=double(bytes);
+    int unit=0;
+    while(v>=1024 && unit<3) {v/=1024;++unit;}
+    auto suffix=std::array{L"B",L"K",L"M",L"G"}[unit];
+    return (unit && v<10?std::format(L"{:.1f}",v):std::format(L"{:.0f}",v))+suffix+L"/s";
+}
 void drawStrip() {
-    if (!widget) return;
+    if (!widget || band.empty()) return;
     using Gdiplus::Color;
-    Capsules art(dpi,bandWidth,stripHot);
     auto status=!inventory.known?Color(255,176,50):
         inventory.count()?Color(41,219,177):Color(151,168,190);
     std::array dots{status,Color(98,181,255),Color(45,205,238),Color(156,130,247),
         Color(62,202,166),Color(244,178,91),Color(156,130,247)};
     std::array names{L"WSL",L"VM",L"CPU",L"RAM",L"↓",L"↑",tr(L"Free",L"Своб.")};
-    int x=0;
-    for(int i:prefs.order) if(shown&(1u<<i)) {
-        art.pill(float(x),float(lengths[i]),dots[i],names[i],metricValue(i),
-            (i==2 && sample.cpu>=90)||(i==3 && sample.memory>=88));
-        x+=lengths[i]+4;
+    Capsules art(dpi,bandWidth,false);
+    for(auto s:band) {
+        int i=s.id;
+        bool net=i==4 || i==5;
+        auto val=net && sample.network?compactSpeed(i==4?sample.network->down:sample.network->up):metricValue(i);
+        art.hover=stripHot && i==current;
+        art.pill(float(s.x),float(lengths[i]),dots[i],names[i],val,
+            (i==2 && sample.cpu>=90)||(i==3 && sample.memory>=88),s.left,s.right,net);
     }
     art.display(strip);
 }
@@ -338,27 +511,20 @@ bool inside(HWND window,POINT p) {
 void preview() {
     KillTimer(strip,4);
     RECT r{};
-    if(!prefs.preview || !stripHot || !IsWindowVisible(strip) || !GetWindowRect(strip,&r)) return;
+    if(!prefs.preview || !prefs.details[current].enabled || !stripHot || !IsWindowVisible(strip) || !GetWindowRect(strip,&r)) return;
     MONITORINFO m{};m.cbSize=sizeof(m);
     if(!GetMonitorInfoW(MonitorFromWindow(strip,MONITOR_DEFAULTTOPRIMARY),&m)) return;
     int w=MulDiv(miniW,dpi,96),h=MulDiv(miniH,dpi,96);
     auto area=m.rcWork;
     if(area.right-area.left<w || area.bottom-area.top<h+6) return;
-    auto x=std::clamp((r.left+r.right-w)/2,area.left,area.right-w);
+    LONG center=(r.left+r.right)/2;
+    for(auto s:band) if(s.id==current) center=r.left+MulDiv(s.x+lengths[current]/2,dpi,96);
+    auto x=std::clamp(center-w/2,area.left,area.right-w);
     int y=r.top>=(area.top+area.bottom)/2?area.bottom-h-5:area.top+5;
     SetWindowPos(mini,HWND_TOPMOST,x,y,w,h,SWP_SHOWWINDOW|SWP_NOACTIVATE);
+    prime();
     InvalidateRect(mini,nullptr,FALSE);
 }
-void chooseMetrics(int room) {
-    shown=0;bandWidth=-4;
-    for(auto i:prefs.order) if(prefs.mask&(1u<<i)) {
-        if(bandWidth+4+lengths[i]>room) break;
-        bandWidth+=4+lengths[i];
-        shown|=1u<<i;
-    }
-    limited=shown!=prefs.mask;
-}
-
 // Read geometry only. The optional strip never resizes or subclasses Explorer.
 void locateStrip() {
     auto hide=[] {dismiss();stripHot=false;if (IsWindowVisible(strip)) ShowWindow(strip,SW_HIDE);};
@@ -416,7 +582,11 @@ void refreshInventory() {
     }
 }
 void tick() {
-    sample=monitor.read();
+    bool details=wantsProcesses();
+    if(!details && !(paused && page==Resources && IsWindowVisible(panel))) {
+        processes={};paused=false;
+    }
+    sample=monitor.read(details?&processes:nullptr);
     history.push_back(sample);
     if (history.size()>60) history.pop_front();
     if (GetTickCount64()>=nextScan) refreshInventory();
@@ -459,12 +629,20 @@ void command(int id) {
     if(!id) return;
     if(id==Close) {ShowWindow(panel,SW_HIDE);return;}
     if(id==Exit && !operation.valid()) {DestroyWindow(panel);return;}
+    if(id==SystemMonitor) launch(systemFile(L"resmon.exe"));
+    if(id==NetworkSettings) launch(L"ms-settings:network-status");
+    if(id==Grouped) {grouped=!grouped;offset=0;}
+    if(id==SortCpu || id==SortRam) {sortCpu=id==SortCpu;offset=0;}
+    if(id==Pause) {paused=!paused;if(!paused) processes={};}
     if(id==Tasks) launch(systemFile(L"Taskmgr.exe"));
     if(id==Refresh) refreshInventory();
     if(id==Controls && !profile) {if(hasController()) launch(controllerPath);return;}
-    if(id==Open || id==Settings || id==Controls || (id>=StartProfile && id<=Status)) {
-        page=id>=StartProfile?Controls:id;
+    if(id==Settings) editing=-1;
+    if(id>=Edit && id<Edit+7) {editing=id-Edit;id=Settings;}
+    if(id==Open || id==Resources || id==Settings || id==Controls || (id>=StartProfile && id<=Status)) {
+        page=id>=StartProfile && id<=Status?Controls:id;
         if(!IsWindowVisible(panel)) present();
+        if(page==Resources) prime(); else paused=false;
         if(page==Controls) startOperation(id==Controls?Status:id);
         if(page==Open) refreshInventory();
     }
@@ -474,22 +652,37 @@ void command(int id) {
         if(widget) SetTimer(panel,3,200,nullptr); else KillTimer(panel,3);
         remember(L"Widget",widget);
     }
-    if(id==Reset) {prefs={};if(hasController()) prefs.buttons[1]=Controls;}
+    if(id==Reset) {prefs={};prefs.defaults(hasController());}
+    if(editing>=0 && page==Settings) {
+        auto& d=prefs.details[editing];
+        if(id>=Group && id<Group+4) d.group=id-Group;
+        if(id==Enabled) d.enabled=!d.enabled;
+        if(id==ResetOne) {
+            Preferences factory;factory.defaults(hasController());
+            d=factory.details[editing];
+        }
+        if(id>=BackBlock && id<ForwardBlock+2) {
+            int row=(id-BackBlock)%2;
+            auto& block=d.blocks[row];
+            do {block=(block+(id>=ForwardBlock?1:BlockCount-1))%BlockCount;}
+            while(block==d.blocks[1-row]);
+        }
+    }
     if(id==Preview) prefs.preview=!prefs.preview;
     if(id>=Toggle && id<Toggle+7) prefs.toggle(id-Toggle);
     if(id>Up && id<Up+7) std::swap(prefs.order[id-Up],prefs.order[id-Up-1]);
     if(id>=Down && id<Down+6) std::swap(prefs.order[id-Down],prefs.order[id-Down+1]);
     if((id>=Previous && id<Previous+3)||(id>=Next && id<Next+3)) {
-        auto& a=prefs.buttons[id%10];
+        auto& a=(editing>=0?prefs.details[editing].buttons:prefs.buttons)[id%10];
         int i=int(std::find(choices.begin(),choices.end(),a)-choices.begin());
         int n=int(choices.size());
         do {
             i=(i+(id>=Next?1:n-1))%n;
             a=choices[i];
-        } while((a==Controls&&!hasController()) || (a>=StartProfile&&!profile));
+        } while(!allowed(a,hasController(),profile));
     }
-    if(id>=Preview) prefs.save();
-    if(id==Widget || id==Language || id>=Preview) {
+    if(id>=Preview && id<=ResetOne) prefs.save();
+    if(id==Widget || id==Language || (id>=Preview && id<=ResetOne)) {
         dismiss();locateStrip();drawStrip();
     }
     mainUI.hot=-1;
@@ -516,15 +709,21 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         switch (msg) {
         case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
         case WM_SETCURSOR: SetCursor(LoadCursorW(nullptr,IDC_HAND));return TRUE;
-        case WM_MOUSEMOVE:
-            if (!stripHot) {
+        case WM_MOUSEMOVE: {
+            int i=metricAt(short(LOWORD(lp)));
+            if(i<0) return 0;
+            if(!stripHot || i!=current) {
                 TRACKMOUSEEVENT tracking{sizeof(tracking),TME_LEAVE,strip,0};
                 TrackMouseEvent(&tracking);
-                stripHot=true;drawStrip();
+                current=i;stripHot=true;drawStrip();
                 KillTimer(strip,5);
-                if(prefs.preview) SetTimer(strip,4,270,nullptr);
+                if(prefs.preview && prefs.details[i].enabled) {
+                    if(IsWindowVisible(mini)) preview();
+                    else SetTimer(strip,4,270,nullptr);
+                } else dismiss();
             }
             return 0;
+        }
         case WM_MOUSELEAVE:
             stripHot=false;drawStrip();KillTimer(strip,4);
             if(IsWindowVisible(mini)) SetTimer(strip,5,350,nullptr);
@@ -601,6 +800,10 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         return 0;
     case WM_RBUTTONUP: menu();return 0;
     case WM_MOUSEWHEEL:
+        if(page==Resources) {
+            offset=std::max(0,offset+(GET_WHEEL_DELTA_WPARAM(wp)>0?-3:3));
+            InvalidateRect(hwnd,nullptr,FALSE);return 0;
+        }
         scroll=std::clamp(scroll-(GET_WHEEL_DELTA_WPARAM(wp)>0?1:-1),0,
                           std::max(0,int(inventory.entries.size())-rows));
         InvalidateRect(hwnd,nullptr,FALSE);return 0;

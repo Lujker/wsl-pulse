@@ -102,8 +102,56 @@ inline std::optional<Ticks> readCpu() {
 }
 
 // Use the process snapshot because protected VMs may deny OpenProcess.
-// Keep only aggregate resident bytes. The generic name can include other VMs.
-inline std::optional<Number> resident() {
+// Collect per-process details only for a visible resource view.
+struct App {
+    std::wstring name;
+    DWORD pid=0;
+    int count=1;
+    Number ram=0;
+    double cpu=-1;
+};
+struct Processes {
+    std::map<DWORD,std::pair<Number,Number>> times;
+    std::vector<App> items;
+    Number last=0;
+    void add(const SYSTEM_PROCESS_INFORMATION& p,const Processes& before,Number elapsed) {
+        DWORD pid=DWORD(ULONG_PTR(p.UniqueProcessId));
+        App row{std::wstring(p.ImageName.Buffer,p.ImageName.Length/sizeof(wchar_t)),pid,1,p.WorkingSetSize};
+        Handle h(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid));
+        FILETIME birth{},end{},kernel{},user{};
+        if(h.value && GetProcessTimes(h.value,&birth,&end,&kernel,&user)) {
+            auto sum=value(kernel)+value(user);
+            auto it=before.times.find(pid);
+            if(elapsed && it!=before.times.end() && it->second.first==value(birth) && sum>=it->second.second)
+                row.cpu=std::min(100.,100.*double(sum-it->second.second)/double(elapsed));
+            times[pid]={value(birth),sum};
+        }
+        items.push_back(std::move(row));
+    }
+    std::vector<App> ranked(bool grouped,bool cpu) const {
+        std::vector<App> result;
+        std::map<std::wstring,size_t> index;
+        for(auto& row:items) {
+            if(grouped) {
+                auto [it,first]=index.emplace(row.name,result.size());
+                if(!first) {
+                    auto& app=result[it->second];
+                    ++app.count;
+                    app.ram+=row.ram;
+                    if(row.cpu>=0) app.cpu=std::max(0.,app.cpu)+row.cpu;
+                    continue;
+                }
+            }
+            result.push_back(row);
+        }
+        std::stable_sort(result.begin(),result.end(),[cpu](const App& a,const App& b){
+            if(cpu && a.cpu!=b.cpu) return a.cpu>b.cpu;
+            return a.ram>b.ram;
+        });
+        return result;
+    }
+};
+inline std::optional<Number> resident(Processes* detail=nullptr) {
     std::vector<unsigned char> data(512 * 1024);
     for (;;) {
         ULONG required{};
@@ -113,10 +161,16 @@ inline std::optional<Number> resident() {
         if (required <= data.size() || required > 64 * 1024 * 1024) return {};
         data.resize(required + 65536);
     }
+    Processes current;
+    if(detail) {
+        if(auto t=readCpu()) current.last=t->kernel+t->user;
+    }
+    Number elapsed=detail && current.last>detail->last?current.last-detail->last:0;
     Number specific{}, legacy{};
     for (size_t pos=0; pos+sizeof(SYSTEM_PROCESS_INFORMATION)<=data.size();) {
         auto p = reinterpret_cast<const SYSTEM_PROCESS_INFORMATION*>(data.data()+pos);
         auto& n = p->ImageName;
+        if(detail && n.Buffer && n.Length && p->UniqueProcessId) current.add(*p,*detail,elapsed);
         if (n.Buffer && p->SessionId == 0) {
             if (n.Length == 16 && !_wcsnicmp(n.Buffer,L"vmmemWSL",8)) specific += p->WorkingSetSize;
             if (n.Length == 10 && !_wcsnicmp(n.Buffer,L"vmmem",5)) legacy += p->WorkingSetSize;
@@ -124,6 +178,7 @@ inline std::optional<Number> resident() {
         if (!p->NextEntryOffset) break;
         pos += p->NextEntryOffset;
     }
+    if(detail) *detail=std::move(current);
     return specific ? specific : legacy;
 }
 
@@ -172,7 +227,7 @@ class Monitor {
     Pressure pressure;
     std::optional<Ticks> previous;
 public:
-    Sample read() {
+    Sample read(Processes* detail=nullptr) {
         Sample s;
         auto t = readCpu();
         if (previous && t) s.cpu = utilization(*previous,*t).value_or(-1);
@@ -184,7 +239,7 @@ public:
             s.available = m.ullAvailPhys;
             s.total = m.ullTotalPhys;
         }
-        s.vm = resident();
+        s.vm = resident(detail);
         s.network = network.sample();
         s.advice = pressure.update(s.cpu, s.memory);
         return s;
