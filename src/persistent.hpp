@@ -100,7 +100,8 @@ DWORD setup(const wstring& options){
     ServiceHandle scm{OpenSCManagerW(nullptr,nullptr,SC_MANAGER_CONNECT|(fresh?SC_MANAGER_CREATE_SERVICE:0))};
     if(!scm.h)return GetLastError();
     constexpr DWORD access=SERVICE_START|SERVICE_STOP|SERVICE_QUERY_STATUS|SERVICE_CHANGE_CONFIG|DELETE;
-    ServiceHandle svc{fresh?nullptr:OpenServiceW(scm.h,serviceId,access)};
+    // The update path reads the previous command and boot mode for rollback.
+    ServiceHandle svc{fresh?nullptr:OpenServiceW(scm.h,serviceId,op==L"update"?access|SERVICE_QUERY_CONFIG:access)};
     if(!fresh&&!svc.h)return GetLastError();
     if(fresh){
         PSECURITY_DESCRIPTOR sd{};
