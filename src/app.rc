@@ -1,0 +1,27 @@
+#include <windows.h>
+1 ICON "build\\pulse.ico"
+
+1 VERSIONINFO
+FILEVERSION 0,2,0,0
+PRODUCTVERSION 0,2,0,0
+FILEFLAGSMASK 0x3fL
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "WSL Pulse contributors"
+            VALUE "FileDescription", "Windows and WSL resource monitor"
+            VALUE "FileVersion", "0.2.0"
+            VALUE "OriginalFilename", "WslPulse.exe"
+            VALUE "ProductName", "WSL Pulse"
+            VALUE "ProductVersion", "0.2.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

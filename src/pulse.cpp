@@ -1,5 +1,5 @@
 #include "metrics.hpp"
-#include <objbase.h>
+#include "capsules.hpp"
 #include <shellapi.h>
 #include <shlobj.h>
 #include <cmath>
@@ -164,19 +164,7 @@ void paint(HWND hwnd) {
     auto bmp=CreateCompatibleBitmap(target,client.right,client.bottom);
     auto old=SelectObject(mem,bmp);
     Canvas c{mem,dpi};
-    if (hwnd==panel) paintPanel(c);
-    else {
-        c.box(0,0,showHost?300:158,30,navy);
-        if (showHost) {
-            c.box(158,6,1,18,muted);
-            c.text(167,0,60,30,L"CPU "+percent(sample.cpu),12,white,true);
-            c.text(229,0,67,30,L"RAM "+percent(sample.memory),12,
-                   sample.memory>=88?RGB(255,185,90):white,true);
-        }
-        c.box(10,11,8,8,!inventory.known?RGB(255,183,91):inventory.count()?mint:RGB(161,178,203),4);
-        c.text(25,0,68,30,state(),13,white,true);
-        c.text(91,0,58,30,vmText(),12,mint,true,DT_RIGHT);
-    }
+    paintPanel(c);
     BitBlt(target,0,0,client.right,client.bottom,mem,0,0,SRCCOPY);
     SelectObject(mem,old);DeleteObject(bmp);DeleteDC(mem);
     EndPaint(hwnd,&ps);
@@ -193,6 +181,24 @@ bool fullScreen(HWND bar) {
     return frame.left<=r.left && frame.top<=r.top && frame.right>=r.right && frame.bottom>=r.bottom;
 }
 
+bool stripHot=false;
+void drawStrip() {
+    if (!widget) return;
+    using Gdiplus::Color;
+    Capsules art(dpi,showHost,stripHot);
+    auto count=!checked?L"…":!inventory.known?L"?":
+        to_wstring(inventory.count())+L"/"+to_wstring(inventory.entries.size());
+    auto status=!inventory.known?Color(255,176,50):
+        inventory.count()?Color(41,219,177):Color(151,168,190);
+    art.pill(0,72,status,L"WSL",count);
+    art.pill(76,96,Color(98,181,255),L"VM",vmText());
+    if (showHost) {
+        art.pill(176,76,Color(45,205,238),L"CPU",percent(sample.cpu),sample.cpu>=90);
+        art.pill(256,84,Color(156,130,247),L"RAM",percent(sample.memory),sample.memory>=88);
+    }
+    art.display(strip);
+}
+
 // Read geometry only. The optional strip never resizes or subclasses Explorer.
 void locateStrip() {
     auto hide=[] {if (IsWindowVisible(strip)) ShowWindow(strip,SW_HIDE);};
@@ -203,17 +209,16 @@ void locateStrip() {
     if (!anchor || !IsWindowVisible(anchor)) anchor=FindWindowExW(bar,nullptr,L"TrayNotifyWnd",nullptr);
     RECT bounds{}, edge{};
     if (!anchor || !GetWindowRect(bar,&bounds) || !GetWindowRect(anchor,&edge)) return hide();
-    int w=MulDiv(showHost?300:158,dpi,96),h=MulDiv(30,dpi,96);
-    int x=edge.left-w-MulDiv(8,dpi,96),y=(bounds.top+bounds.bottom-h)/2;
+    int w=MulDiv(Capsules::width(showHost),dpi,96),h=MulDiv(Capsules::height,dpi,96);
+    int x=edge.left-w-MulDiv(4,dpi,96),y=(bounds.top+bounds.bottom-h)/2;
     if (bounds.bottom-bounds.top<h || bounds.right-bounds.left<900 ||
         x<bounds.left+(bounds.right-bounds.left)/2 || y<bounds.top) return hide();
-    POINT pt{};GetCursorPos(&pt);
-    RECT avoid{x-5,y-5,x+w+5,y+h+5};
-    if (PtInRect(&avoid,pt)) return hide();
     RECT r{};
     if (!IsWindowVisible(strip) || !GetWindowRect(strip,&r) || r.left!=x || r.top!=y ||
-        r.right-r.left!=w || r.bottom-r.top!=h)
+        r.right-r.left!=w || r.bottom-r.top!=h) {
+        drawStrip();
         SetWindowPos(strip,HWND_TOPMOST,x,y,w,h,SWP_NOACTIVATE|SWP_SHOWWINDOW);
+    }
 }
 
 HICON makeIcon() {
@@ -252,7 +257,7 @@ void tick() {
     if (GetTickCount64()>=nextScan) refreshInventory();
     tooltip(NIM_MODIFY);
     if (IsWindowVisible(panel)) InvalidateRect(panel,nullptr,FALSE);
-    if (widget) InvalidateRect(strip,nullptr,FALSE);
+    drawStrip();
 }
 void present() {
     POINT pt{};GetCursorPos(&pt);
@@ -279,11 +284,11 @@ void command(int id) {
     else if (id==3 || id==5) refreshInventory();
     if (id==4) present();
     if (id==6) DestroyWindow(panel);
-    if (id==7) {russian=!russian;InvalidateRect(panel,nullptr,FALSE);InvalidateRect(strip,nullptr,FALSE);}
+    if (id==7) {russian=!russian;InvalidateRect(panel,nullptr,FALSE);drawStrip();}
     if (id==8) {
         showHost=!showHost;
         if (!widget) command(2);
-        locateStrip();InvalidateRect(strip,nullptr,FALSE);
+        locateStrip();drawStrip();
     }
 }
 void menu() {
@@ -309,6 +314,26 @@ int hit(LPARAM pos) {
 }
 
 LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
+    if (hwnd==strip) {
+        switch (msg) {
+        case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+        case WM_SETCURSOR: SetCursor(LoadCursorW(nullptr,IDC_HAND));return TRUE;
+        case WM_MOUSEMOVE:
+            if (!stripHot) {
+                TRACKMOUSEEVENT tracking{sizeof(tracking),TME_LEAVE,strip,0};
+                TrackMouseEvent(&tracking);
+                stripHot=true;drawStrip();
+            }
+            return 0;
+        case WM_MOUSELEAVE: stripHot=false;drawStrip();return 0;
+        case WM_LBUTTONUP:
+            if (IsWindowVisible(panel)) ShowWindow(panel,SW_HIDE);
+            else present();
+            return 0;
+        case WM_RBUTTONUP: menu();return 0;
+        }
+        return DefWindowProcW(hwnd,msg,wp,lp);
+    }
     if (msg==WM_PAINT) { paint(hwnd);return 0; }
     if (msg==WM_ERASEBKGND) return 1;
     if (hwnd!=panel) return DefWindowProcW(hwnd,msg,wp,lp);
@@ -322,7 +347,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
             inventory=scanning.get();checked=true;
             scroll=std::min(scroll,std::max(0,int(inventory.entries.size())-rows));
             tooltip(NIM_MODIFY);
-            InvalidateRect(panel,nullptr,FALSE);InvalidateRect(strip,nullptr,FALSE);
+            InvalidateRect(panel,nullptr,FALSE);drawStrip();
         }
         if (wp==3) locateStrip();
         return 0;
@@ -372,6 +397,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR options,int) {
         if (auto existing=FindWindowW(panelClass,nullptr)) PostMessageW(existing,showPanel,0,0);
         return 0;
     }
+    GraphicsSession graphics;
     dpi=int(GetDpiForSystem());
     PWSTR local{};
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&local))) {
@@ -384,12 +410,15 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR options,int) {
     cls.lpszClassName=bandClass;RegisterClassW(&cls);
     panel=CreateWindowExW(WS_EX_TOOLWINDOW,panelClass,L"WSL Pulse",WS_POPUP,
         0,0,1,1,nullptr,nullptr,instance,nullptr);
-    strip=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE,
+    strip=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_LAYERED|WS_EX_NOACTIVATE,
         bandClass,L"WSL Pulse widget",WS_POPUP,0,0,1,1,nullptr,nullptr,instance,nullptr);
     if (!panel || !strip) return 1;
-    SetLayeredWindowAttributes(strip,0,250,LWA_ALPHA);
+    // Per-pixel alpha is supplied by UpdateLayeredWindow.
     tray.cbSize=sizeof(tray);tray.hWnd=panel;tray.uID=1;tray.uFlags=NIF_TIP|NIF_ICON|NIF_MESSAGE;
-    tray.uCallbackMessage=callback;tray.hIcon=makeIcon();
+    tray.uCallbackMessage=callback;
+    tray.hIcon=static_cast<HICON>(LoadImageW(instance,MAKEINTRESOURCEW(1),IMAGE_ICON,
+        GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),0));
+    if (!tray.hIcon) tray.hIcon=makeIcon();
     taskbarCreated=RegisterWindowMessageW(L"TaskbarCreated");
     tooltip(NIM_ADD);
     tick();
