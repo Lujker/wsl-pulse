@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="310" viewBox="0 0 1120 310" role="img" aria-labelledby="name">
+<title id="name">WSL Pulse — Windows and Linux, one taskbar.</title>
+<defs>
+ <linearGradient id="sky" x2="1" y2=".3"><stop stop-color="#0b1626"/><stop offset="1" stop-color="#112c3b"/></linearGradient>
+ <linearGradient id="fill" x2="0" y2="1"><stop stop-color="#49f6c0" stop-opacity=".32"/><stop offset="1" stop-color="#49f6c0" stop-opacity="0"/></linearGradient>
+ <pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M34 0H0V34" fill="none" stroke="#7ab6c7" stroke-opacity=".15"/></pattern>
+ <linearGradient id="fade"><stop stop-color="#0b1626"/><stop offset="1" stop-color="#0b1626" stop-opacity="0"/></linearGradient>
+ <path id="line" d="M460 200l40 -3 25 -17 22 4 25 -31 25 15 32 -14 15 14 11 -9 14 1 11 -26 18 2 14 -33 17 10 14 -15 12 23 10 2 12 29 24 -5 16 15 13 -10 14 4 16 -33 20 8 12 -46 14 6 18 -34 9 23 12 5 19 43 20 -4 15 19 19 -12 12 14 17 -17 24 11 15 -17 33 4 15 -30 20 -6 21 3"/>
+</defs>
+<rect width="1120" height="310" fill="url(#sky)"/>
+<rect x="450" width="670" height="310" fill="url(#grid)"/>
+<use href="#line" fill="none" stroke="#51e9b9" stroke-width="3" stroke-linejoin="round"/>
+<use href="#line" fill="none" stroke="#629bf5" stroke-width="2.5" transform="translate(-30 70)" opacity=".8"/>
+<path d="M660 208L700 181 735 195 760 145 790 165 820 187 860 153 880 115 914 63 947 123 982 147 1011 130 1060 146 1120 109V310H660Z" fill="url(#fill)" opacity=".32"/>
+<rect x="435" width="215" height="310" fill="url(#fade)"/>
+<g font-family="Segoe UI,Arial,sans-serif">
+ <g transform="translate(55 47)" stroke="#47edba" stroke-width="6" stroke-linecap="round"><path d="M0 17v8M11 10v22M22 0v42M33 8v26M44 16v10"/></g>
+ <text x="50" y="171" font-size="75" letter-spacing="-3" fill="#f3f8ff" font-weight="700">WSL Pulse</text>
+ <text x="54" y="218" font-size="26" fill="#afd0e3">Windows and Linux, one taskbar.</text>
+ <text x="55" y="266" font-size="13" letter-spacing="3" font-weight="bold" fill="#53e3bb">NATIVE WIN32   /   X64</text>
+ <g transform="translate(681 208)" font-size="18" fill="#e1edff">
+  <rect width="378" height="64" rx="18" fill="#0c1a2a" stroke="#355463"/>
+  <circle cx="27" cy="32" r="5" fill="#40dcb4"/><text x="40" y="38">WSL  2/4</text>
+  <circle cx="145" cy="32" r="5" fill="#61b5ff"/><text x="158" y="38">3.4 GiB</text>
+  <circle cx="256" cy="32" r="5" fill="#ac93ff"/><text x="269" y="38">CPU 24%</text>
+ </g>
+</g></svg>

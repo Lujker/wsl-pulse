@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WSL Pulse · Windows &amp; WSL resource monitor</title>
+  <meta name="description" content="See your WSL distributions, VM memory and Windows load in the taskbar. A native, local-only monitor for Windows 10 and 11.">
+  <meta name="theme-color" content="#0b1626">
+  <link rel="icon" href="pulse.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+<header class="wrap">
+  <a class="brand" href="./"><img src="pulse.svg" alt="" width="43" height="43">WSL Pulse</a>
+  <nav aria-label="Main"><a href="#install" data-ru="Установка">Install</a>
+  <a href="https://github.com/Lujker/wsl-pulse">GitHub ↗</a>
+  <button id="lang" aria-label="Switch language">RU</button></nav>
+</header>
+<main>
+<section class="hero wrap">
+ <div class="copy">
+  <div class="eyebrow"><span class="dot"></span><a href="https://github.com/Lujker/wsl-pulse/releases/tag/v0.2.0">v0.2.0</a><span> / </span> WINDOWS 10 &amp; 11 · X64</div>
+  <h1>Windows <span data-ru="и">and</span> WSL.<br><em data-ru="В одном месте.">At a glance.</em></h1>
+  <p data-ru="Какие дистрибутивы работают? Сколько памяти занимает виртуальная машина? Узнайте это прямо на панели задач, не запуская Linux.">See which distributions are running and how much memory the virtual machine uses, right on your taskbar. Stopped distributions stay asleep.</p>
+  <div class="buttons">
+   <a class="primary" href="https://github.com/Lujker/wsl-pulse/releases/latest/download/WSL-Pulse-Setup-x64.exe">
+   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+   <span data-ru="Скачать установщик">Download installer</span></a>
+   <a class="secondary" href="https://github.com/Lujker/wsl-pulse/releases/latest/download/WSL-Pulse-Portable-x64.zip" data-ru="Версия в ZIP">Portable ZIP</a>
+  </div>
+  <div class="meta"><span data-ru="Без прав администратора">No admin required</span><b>·</b><a href="https://github.com/Lujker/wsl-pulse/releases/latest/download/SHA256SUMS.txt" data-ru="Проверить SHA-256">SHA-256 checksums</a></div>
+ </div>
+ <figure>
+  <div class="screen"><img src="dashboard.png" width="888" height="1068" alt="Example WSL Pulse dashboard with CPU and RAM charts, network speeds and four Linux distributions"></div>
+  <figcaption data-ru="Пример интерфейса · демонстрационные данные">App preview · sample data</figcaption>
+ </figure>
+</section>
+<section class="preview wrap" aria-labelledby="preview-title">
+ <div><h2 id="preview-title" data-ru="Панель задач">On your taskbar</h2>
+ <p data-ru="Выберите вид индикатора">Try both layouts</p></div>
+ <div class="bar"><img src="taskbar.png" alt="Taskbar capsules with sample values" width="680" height="52"></div>
+ <div class="modes" role="group" aria-label="Widget preview">
+  <button type="button" aria-pressed="false" data-view="compact" data-ru="WSL">WSL</button>
+  <button type="button" aria-pressed="true" data-view="host">WSL + CPU + RAM</button>
+ </div>
+</section>
+<div class="light" id="install">
+ <section class="wrap details">
+ <div><small data-ru="НАЧАЛО РАБОТЫ">GET STARTED</small>
+ <h2 data-ru="От загрузки до панели задач">From download to taskbar</h2>
+ <p data-ru="Интерфейс на русском и английском. Программа работает локально, без регистрации и телеметрии.">Available in English and Russian. The monitor runs locally, without an account or telemetry.</p>
+ <a href="https://github.com/Lujker/wsl-pulse/releases" data-ru="Все версии ↗">All releases ↗</a></div>
+ <ol>
+  <li><h3 data-ru="Установите или распакуйте">Install or unzip</h3><p data-ru="Выберите установщик для текущего пользователя или распакуйте ZIP и запустите WslPulse.exe. При обновлении сначала закройте монитор из трея.">Use Setup for a per-user install, or extract the ZIP and open WslPulse.exe. Before upgrading, exit the monitor from the tray.</p></li>
+  <li><h3 data-ru="Включите виджет">Show the widget</h3><p data-ru="Откройте меню правой кнопкой на значке в трее. Включите виджет и при желании добавьте CPU и ОЗУ Windows.">Right-click the tray icon. Enable the taskbar widget, then choose whether to include host CPU and RAM.</p></li>
+  <li><h3 data-ru="Откройте монитор">Inspect a spike</h3><p data-ru="Щёлкните по капсуле, чтобы увидеть последние две минуты нагрузки. Память Vmmem уже учтена в общем расходе ОЗУ Windows.">Click a capsule for the last two minutes of activity. The Vmmem estimate is already included in Windows memory usage.</p></li>
+ </ol>
+ </section>
+ <div class="wrap note"><strong data-ru="О проверке файлов">Verify your download</strong>
+ <p data-ru="Файлы не подписаны цифровой подписью. Скачивайте их из GitHub Releases. Сравните результат команды с SHA256SUMS.txt для той же версии.">These downloads are unsigned. Get them from GitHub Releases and compare this command’s output with SHA256SUMS.txt from the same release.</p>
+ <pre><code>Get-FileHash .\WSL-Pulse-Setup-x64.exe -Algorithm SHA256</code></pre></div>
+ <footer class="wrap"><span>WSL Pulse · 0.2.0</span><a href="https://github.com/Lujker/wsl-pulse/issues" data-ru="Сообщить о проблеме ↗">Report an issue ↗</a></footer>
+</div>
+</main>
+</body></html>
