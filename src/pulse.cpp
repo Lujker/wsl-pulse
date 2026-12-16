@@ -6,6 +6,8 @@
 #include <shlobj.h>
 #include <cmath>
 #include <deque>
+#include <thread>
+#include <condition_variable>
 #include <future>
 #include <format>
 #include "rules.hpp"
@@ -1103,16 +1105,16 @@ void section(const Canvas& c,int y,int block) {
         }
     }
 }
-int miniWidth() {return briefMode(current)?264:miniW;}
-int miniHeight() {return briefMode(current)?(prefs.details[current].buttons[0]==Empty?82:120):miniH;}
-void compactPreview(const Canvas& c,const Detail& d) {
+int miniWidth(int which=current) {return briefMode(which)?264:miniW;}
+int miniHeight(int which=current) {return briefMode(which)?(prefs.details[which].buttons[0]==Empty?82:120):miniH;}
+void compactPreview(const Canvas& c,const Detail& d,int tileIndex,Surface& target) {
     int block=d.blocks[0];
     auto title=blockName(block);
-    if(block==NetworkGraph) title=metricName(current==5?5:4);
-    if(block==WindowsGraphs) title=current==3?L"RAM":L"CPU";
-    if(block==MemoryInfo) title=current==1?tr(L"Virtual machine",L"Виртуальная машина"):tr(L"Memory",L"Память");
+    if(block==NetworkGraph) title=metricName(tileIndex==5?5:4);
+    if(block==WindowsGraphs) title=tileIndex==3?L"RAM":L"CPU";
+    if(block==MemoryInfo) title=tileIndex==1?tr(L"Virtual machine",L"Виртуальная машина"):tr(L"Memory",L"Память");
     c.text(13,5,205,23,title,13,white,true);
-    miniUI.button(c,221,5,32,23,Edit+current,L"⚙",false,14);
+    target.button(c,221,5,32,23,Edit+tileIndex,L"⚙",false,14);
     if(block==LinuxList) {
         if(!inventory.known || inventory.entries.empty())
             c.text(13,34,238,38,inventory.known?tr(L"No distributions",L"Нет дистрибутивов"):L"—",13,muted);
@@ -1126,25 +1128,25 @@ void compactPreview(const Canvas& c,const Detail& d) {
         }
     } else if(block==MemoryInfo) {
         auto msg=sample.total?gb(sample.available)+tr(L" free of ",L" свободно из ")+gb(sample.total):L"—";
-        if(current==1) msg=sample.total && sample.vm?
+        if(tileIndex==1) msg=sample.total && sample.vm?
             percent(int(100.*double(*sample.vm)/double(sample.total)+0.5))+tr(L" of physical memory",L" физической памяти"):
             tr(L"No active VM reading",L"Нет данных о ВМ");
         c.text(13,31,238,22,msg,13,white);
         c.box(14,62,236,5,faint,2);
         if(sample.total) {
-            int amount=current==1?int(std::min(1.,double(sample.vm.value_or(0))/double(sample.total))*236):
+            int amount=tileIndex==1?int(std::min(1.,double(sample.vm.value_or(0))/double(sample.total))*236):
                 236*std::clamp(sample.memory,0,100)/100;
-            if(amount>0) c.box(14,62,amount,5,current==1?blue:teal,2);
+            if(amount>0) c.box(14,62,amount,5,tileIndex==1?blue:teal,2);
         }
     } else if(block==WindowsGraphs) {
-        bool cpu=current!=3;
+        bool cpu=tileIndex!=3;
         c.graph(14,35,142,33,cpu,cpu?blue:teal);
         int peak=-1;
         for(auto& h:history) peak=std::max(peak,cpu?h.cpu:h.memory);
         c.text(162,30,87,18,tr(L"Peak",L"Пик"),11,muted,false,DT_RIGHT);
         c.text(162,48,87,22,percent(peak),14,white,true,DT_RIGHT);
     } else if(block==NetworkGraph) {
-        bool down=current!=5;
+        bool down=tileIndex!=5;
         Number peak=0;int index=60-int(history.size());
         for(auto& h:history) if(h.network) peak=std::max(peak,down?h.network->down:h.network->up);
         auto pen=CreatePen(PS_SOLID,c.p(2),down?mint:orange);
@@ -1183,19 +1185,19 @@ void compactPreview(const Canvas& c,const Detail& d) {
         }
     }
     if(d.buttons[0]!=Empty) c.box(13,78,237,1,faint);
-    if(d.buttons[0]!=Empty) miniUI.button(c,12,85,240,26,d.buttons[0],label(d.buttons[0]),false,12);
+    if(d.buttons[0]!=Empty) target.button(c,12,85,240,26,d.buttons[0],label(d.buttons[0]),false,12);
 }
-void paintMini(const Canvas& c) {
-    miniUI.regions.clear();
-    auto& d=prefs.details[current];
-    c.box(0,0,miniWidth(),miniHeight(),RGB(74,74,74));
-    c.box(1,1,miniWidth()-2,miniHeight()-2,paper);
-    if(briefMode(current)) return compactPreview(c,d);
-    c.text(14,7,187,28,metricName(current),15,white,true);
-    miniUI.button(c,324,7,31,26,Edit+current,L"⚙",false,16);
+void paintMini(const Canvas& c,int tileIndex=current,Surface& target=miniUI) {
+    target.regions.clear();
+    auto& d=prefs.details[tileIndex];
+    c.box(0,0,miniWidth(tileIndex),miniHeight(tileIndex),RGB(74,74,74));
+    c.box(1,1,miniWidth(tileIndex)-2,miniHeight(tileIndex)-2,paper);
+    if(briefMode(tileIndex)) return compactPreview(c,d,tileIndex,target);
+    c.text(14,7,187,28,metricName(tileIndex),15,white,true);
+    target.button(c,324,7,31,26,Edit+tileIndex,L"⚙",false,16);
     section(c,41,d.blocks[0]);
     section(c,141,d.blocks[1]);
-    miniUI.actions(c,12,243,117,d.buttons);
+    target.actions(c,12,243,117,d.buttons);
 }
 void paintPanel(const Canvas& c) {
     mainUI.regions.clear();
@@ -1307,28 +1309,31 @@ DWORD shown=3;
 int bandWidth=168;
 struct Segment { int id,x; bool left,right; int lane=0; };
 std::vector<Segment> band;
-void chooseMetrics(int room) {
-    band.clear();shown=0;bandWidth=0;
+void arrangeMetrics(int room,std::vector<Segment>& segments,int& widthUsed,DWORD& visibleMask) {
+    segments.clear();visibleMask=0;widthUsed=0;
     for(auto i:prefs.layout()) {
         if(i<0) break;
         if(i==6) continue;
-        bool join=!band.empty() && prefs.together(band.back().id,i);
-        bool paired=join && i>=4 && band.back().id>=4;
+        bool join=!segments.empty() && prefs.together(segments.back().id,i);
+        bool paired=join && i>=4 && segments.back().id>=4;
         if(paired) {
-            band.back().lane=1;
-            band.push_back({i,band.back().x,band.back().left,true,2});
+            segments.back().lane=1;
+            segments.push_back({i,segments.back().x,segments.back().left,true,2});
         } else {
-            int x=bandWidth+(join||band.empty()?0:4);
+            int x=widthUsed+(join||segments.empty()?0:4);
             if(x+lengths[i]>room) break;
             if(join) {
-                if(band.back().lane==2) band[band.size()-2].right=false;
-                band.back().right=false;
+                if(segments.back().lane==2) segments[segments.size()-2].right=false;
+                segments.back().right=false;
             }
-            band.push_back({i,x,!join,true});
-            bandWidth=x+lengths[i];
+            segments.push_back({i,x,!join,true});
+            widthUsed=x+lengths[i];
         }
-        shown|=1u<<i;
+        visibleMask|=1u<<i;
     }
+}
+void chooseMetrics(int room) {
+    arrangeMetrics(room,band,bandWidth,shown);
     limited=shown!=(prefs.mask&63);
 }
 int metricAt(int pixel,int y=0) {
@@ -1345,23 +1350,26 @@ wstring compactSpeed(Number bytes) {
     auto suffix=std::array{L"B",L"K",L"M",L"G"}[unit];
     return (unit && v<10?std::format(L"{:.1f}",v):std::format(L"{:.0f}",v))+suffix+L"/s";
 }
-void drawStrip() {
-    if (!widget || band.empty()) return;
+void paintStrip(Capsules& art,const std::vector<Segment>& segments,int highlight) {
     using Gdiplus::Color;
     auto status=!inventory.known?Color(255,176,50):
         inventory.count()?Color(41,219,177):Color(151,168,190);
     std::array dots{status,Color(98,181,255),Color(45,205,238),Color(156,130,247),
         Color(62,202,166),Color(244,178,91),Color(156,130,247)};
     std::array names{L"WSL",L"VM",L"CPU",L"RAM",L"↓",L"↑",tr(L"Free",L"Своб.")};
-    Capsules art(dpi,bandWidth,false);
-    for(auto s:band) {
+    for(auto s:segments) {
         int i=s.id;
         bool net=i==4 || i==5;
         auto val=net && sample.network?compactSpeed(i==4?sample.network->down:sample.network->up):metricValue(i);
-        art.hover=stripHot && i==current;
+        art.hover=i==highlight;
         art.pill(float(s.x),float(lengths[i]),dots[i],names[i],val,
             (i==2 && sample.cpu>=90)||(i==3 && sample.memory>=88),s.left,s.right,net,s.lane);
     }
+}
+void drawStrip() {
+    if (!widget || band.empty()) return;
+    Capsules art(dpi,bandWidth,false);
+    paintStrip(art,band,stripHot?current:-1);
     art.display(strip);
 }
 void dismiss() {

@@ -44,6 +44,14 @@ int liveDashboard(){
     if(!desk::show(1))return 2;
     ShowWindow(desk::window,SW_HIDE);
     auto original=desk::window;
+    RECT outer{},client{};
+    GetWindowRect(original,&outer);GetClientRect(original,&client);
+    assert(outer.right-outer.left==client.right&&outer.bottom-outer.top==client.bottom);
+    assert(SendMessageW(original,WM_NCHITTEST,0,MAKELPARAM(outer.left+1,outer.top+1))==HTTOPLEFT);
+    assert(SendMessageW(original,WM_NCHITTEST,0,MAKELPARAM(outer.right-2,outer.bottom-2))==HTBOTTOMRIGHT);
+    COLORREF border{};
+    if(SUCCEEDED(DwmGetWindowAttribute(original,34,&border,sizeof(border))))assert(border==0xfffffffe);
+    std::cout<<"Frameless client bounds and resize corners passed"<<std::endl;
     auto start=GetTickCount64();bool got=false,ok=false,asked=false;
     while(!got&&GetTickCount64()-start<30000){
         MSG msg{};
@@ -81,8 +89,8 @@ int liveDashboard(){
     std::cout<<"Startup icons "<<iconCount<<std::endl;
     auto installed=dashboard::appCatalog();
     std::cout<<"Applications "<<installed["apps"].size()<<" external entries "<<installed["external"].size()<<std::endl;
-    RECT outer{},client{};GetWindowRect(desk::window,&outer);GetClientRect(desk::window,&client);
-    assert(outer.bottom-outer.top-client.bottom==8);
+    GetWindowRect(desk::window,&outer);GetClientRect(desk::window,&client);
+    assert(outer.bottom-outer.top==client.bottom);
     ok=ok&&desk::ready&&desk::view==5&&desk::window==original&&!desk::nativeServices.empty();
     dashboard::Counters counters;dashboard::J warm;counters.read(warm);Sleep(1050);
     dashboard::J data;counters.read(data);
@@ -156,6 +164,45 @@ void libraryTests(){
 void centerTests(){
     using namespace desk;
     using dashboard::J;
+    {
+        firstRun::Tools t{L"wsl.exe",L"winget.exe",L""};
+        J list=J::array({J{{"id","Ubuntu"},{"source","WSL"}},J{{"id","Test"},{"source","custom"}}});
+        auto step=[&](const char* op,bool installed,const wstring& id=L""){
+            return firstRun::command(t,op,installed,id,list);
+        };
+        auto platform=step("platform",false);
+        assert(platform.elevate&&platform.args==L"--install --no-distribution");
+        assert(step("platform",true).file.empty()&&step("distribution",false,L"Ubuntu").file.empty());
+        auto install=step("distribution",true,L"Ubuntu");
+        assert(!install.elevate&&install.args==L"--install -d Ubuntu");
+        for(auto id:{L"--help",L"Other",L"Test",L"Ubuntu --root",L"docker-desktop",L""})
+            assert(step("distribution",true,id).file.empty());
+        assert(step("docker",false).file.empty()&&step("openDocker",true).file.empty());
+        assert(step("docker",true).args==L"install --exact --id Docker.DockerDesktop --source winget --interactive");
+        assert(step("updateDocker",true).file.empty());
+        t.docker=L"Docker Desktop.exe";
+        assert(step("updateDocker",true).args==L"upgrade --exact --id Docker.DockerDesktop --source winget --interactive");
+        assert(firstRun::triplet("WSL: 3.0.5.0")=="3.0.5"&&firstRun::triplet("4.103.0")=="4.103.0");
+        assert(firstRun::triplet("version unknown").empty());
+        auto command=[](std::string verb,std::string id="",std::string confirm=""){
+            try{return workspace::dockerChange({{"action",verb},{"resource",id},{"confirm",confirm}}).args;}
+            catch(...){return wstring{};}
+        };
+        auto hash=std::string(64,'a');
+        assert(command("removeImage","sha256:"+hash).starts_with(L"image rm --no-prune sha256:"));
+        assert(command("removeNetwork",hash).starts_with(L"network rm "));
+        assert(command("removeVolume","data","data")==L"volume rm data");
+        assert(command("removeVolume","data").empty()&&command("removeVolume","data","other").empty());
+        assert(command("removeNetwork","bridge").empty()&&command("removeImage","--all").empty());
+        for(auto id:{"--help","file name",";","../data","bad&cmd"})assert(command("removeVolume",id,id).empty());
+        assert(command("cleanVolumes").empty()&&command("cleanImages")==L"image prune --force");
+        assert(command("cleanNetworks")==L"network prune --force"&&command("cleanCache")==L"builder prune --force");
+        assert(step("docker",true).file.empty()&&step("openDocker",true).file==t.docker);
+        t.wsl.clear();
+        assert(step("platform",false).file==t.winget);
+        t.winget.clear();
+        assert(step("platform",false).file.empty()&&step("other",true).file.empty());
+    }
     assert(Runtime::heldAt(L"manual",L"42",10));
     assert(Runtime::heldAt(L"42",L"42",10)&&!Runtime::heldAt(L"41",L"42",10));
     assert(Runtime::heldAt(L"until:20",L"42",19)&&!Runtime::heldAt(L"until:20",L"42",20));
@@ -246,6 +293,44 @@ int isolatedMigration(bool pipe=false){
     RegCloseKey(prefsKey);
     if(!pipe){
         using dashboard::J;
+        {
+            namespace fs=std::filesystem;
+            namespace ws=desk::workspace;
+            assert(ws::containerId(wstring(64,L'a'))&&!ws::containerId(wstring(63,L'a')+L";")&&!ws::containerId(L"short"));
+            auto folder=fs::temp_directory_path()/(L"pulse-host-test-"+std::to_wstring(GetCurrentProcessId()));
+            assert(fs::create_directory(folder));
+            auto file=folder/L".wslconfig";
+            std::ofstream(file,std::ios::binary)<<"[wsl2]\r\nmemory=4GB\r\n[experimental]\r\n# keep\r\n";
+            auto rev=ws::hostSettings(J::object(),file).at("revision").get<std::string>();
+            J request={{"field","processors"},{"value","1"},{"revision",rev}};
+            auto latest=ws::hostSettings(request,file);
+            assert(latest.at("values").at("memory")=="4gb"&&latest.at("values").at("processors")=="1");
+            auto backup=folder/(L".wslconfig.pulse-"+dashboard::wide(rev.substr(0,12))+L".bak");
+            assert(dashboard::utf(desk::center::hashFile(backup))==rev);
+            auto rejects=[&](){try{ws::hostSettings(request,file);return false;}catch(...){return true;}};
+            assert(rejects());
+            request["revision"]=latest.at("revision");request["value"]="0";assert(rejects());
+            request["field"]="kernel";assert(rejects());
+            std::ifstream saved(file,std::ios::binary);
+            std::string raw((std::istreambuf_iterator<char>(saved)),{});saved.close();
+            assert(raw.ends_with("processors=1\r\n[experimental]\r\n# keep\r\n"));
+            auto archivePath=dashboard::utf(backup.wstring());
+            J copy={{"machine","Test"},{"path",archivePath},{"sha",rev}};
+            J verify={{"archives",J::array({copy})},{"verify",archivePath}};
+            auto checks=[&](){return ws::collect(L"Test","copies",verify).at("copies").at(0);};
+            assert(ws::collect(L"Other","copies",verify).at("copies").empty());
+            assert(checks().at("verified")==true&&checks().contains("modified"));
+            std::ofstream(backup,std::ios::app)<<"tampered";
+            assert(checks().at("verified")==false);
+            assert(fs::remove(backup)&&checks().at("missing")==true);
+            assert(fs::remove(file)&&fs::remove(folder));
+            desk::flow::checkpoint("Task",L"Example",true,L"app");
+            desk::flow::checkpoint("Task",L"Example",false,L"app");
+            auto undo=desk::load(desk::flow::undoKey,J::array());
+            J row={{"on",false}};
+            desk::flow::annotate(row,undo,"Task",L"Example",L"changed");assert(!row.contains("restoreOn"));
+            desk::flow::annotate(row,undo,"Task",L"Example",L"app");assert(undo.size()==1&&row.at("restoreOn")==true);
+        }
         {
             namespace a=desk::admin;
             namespace p=desk::admin::persistent;
@@ -484,7 +569,7 @@ void updateTests(){
         {"digest","sha256:"+std::string(64,'a')}};
     J r={{"draft",false},{"prerelease",false},{"tag_name","v1.10.0"},{"assets",J::array({asset})}};
     assert(app::inspectRelease(r,"1.9.9")["phase"]=="available");
-    assert(app::inspectRelease(r,"1.10.0-preview.2")["phase"]=="available");
+    for(auto v:{"1.9.0","1.10.0-preview.2","1.10.0-preview.6"})assert(app::inspectRelease(r,v)["phase"]=="available");
     for(auto v:{"1.10.0","2.0.0-preview.1"})assert(app::inspectRelease(r,v)["phase"]=="current");
     auto rejected=[](J x){try{app::inspectRelease(x,"1.9.0");return false;}catch(...){return true;}};
     for(auto tag:{"v1.10.0-rc","v1.10","v1.10.0.1","v2/../a","v01.10.0"}){auto x=r;x["tag_name"]=tag;assert(rejected(x));}
@@ -496,6 +581,17 @@ void updateTests(){
     assert(app::verified(path,expected));expected["sha"]=std::string(64,'0');assert(!app::verified(path,expected));
 }
 int main(int argc,char** argv) {
+    if(argc==2&&std::string(argv[1])=="--setup-smoke"){
+        namespace wizard=desk::firstRun;
+        auto t=wizard::tools();
+        bool platform=wizard::availableWSL();
+        std::cout<<"Setup probe: WSL "<<platform<<" WinGet "<<!t.winget.empty()<<" Docker Desktop "<<!t.docker.empty()<<std::endl;
+        if(!platform)return 1;
+        auto images=desk::center::listOnline(dashboard::J::array()).at("items");
+        auto request=wizard::command(t,"distribution",true,L"Ubuntu",images);
+        std::cout<<"Microsoft images "<<images.size()<<" Ubuntu command available "<<!request.file.empty()<<std::endl;
+        return request.file.empty()?2:0;
+    }
     if(argc==3&&std::string(argv[1])=="--mock-admin")
         return desk::admin::serve(dashboard::wide(argv[2]),[](const desk::admin::Request& r,HANDLE)->DWORD{
             assert(desk::admin::valid(r)&&wstring(r.name)==L"Fixture");
@@ -724,6 +820,16 @@ int main(int argc,char** argv) {
     checked=true;
     inventory={true,{{L"Demo",true},{L"Other",false}}};
     sample.vm=Number(3)*1024*1024*1024;
+    if(argc==2&&std::string(argv[1])=="--tile-fixture"){
+        russian=true;compact=false;
+        prefs=Preferences{};prefs.mask=63;
+        sample.cpu=31;sample.memory=66;sample.total=16ull<<30;sample.available=5500ull<<20;
+        sample.network=Traffic{420000,17600};
+        auto images=desk::tileImages(0);
+        assert(images["segments"].size()==6&&images["segments"][4][3]==1&&images["segments"][5][3]==2);
+        std::ofstream("build/tile-fixture.json")<<dashboard::J{{"layout",desk::options()},{"tileImages",images}};
+        return 0;
+    }
     for (int density:{96,144,192}) {
         dpi=density;
         for (bool expanded:{false,true}) {
@@ -749,6 +855,12 @@ int main(int argc,char** argv) {
             assert(SendMessageW(mini,WM_MOUSEACTIVATE,0,0)==MA_NOACTIVATE);
             UpdateWindow(mini);
             assert(miniUI.hit(MAKELPARAM(24*dpi/96,(compact?96:259)*dpi/96))==Machines);
+            auto imageSet=desk::tileImages(1);
+            assert(imageSet["tile"]==1&&imageSet["cardWidth"]==(compact?264:367));
+            assert(imageSet["strip"].get<std::string>().starts_with("iVBOR")&&imageSet["card"].get<std::string>().starts_with("iVBOR"));
+            assert(imageSet["width"]==bandWidth&&imageSet["segments"].size()==band.size());
+            assert(desk::tileImages(6).is_null()&&desk::tileImages(-1).is_null());
+            assert(current==0&&miniUI.hit(MAKELPARAM(24*dpi/96,(compact?96:259)*dpi/96))==Machines);
             SendMessageW(strip,WM_MOUSEMOVE,0,MAKELPARAM(90*dpi/96,12));
             UpdateWindow(mini);
             assert(current==1 && miniUI.hit(MAKELPARAM(24*dpi/96,(compact?96:259)*dpi/96))==Resources);

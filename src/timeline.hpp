@@ -83,5 +83,5 @@ void handle(const J& req){
 void historyTick(){timeline::update(GetTickCount64());}
 bool needsRanking(){
     timeline::init();
-    return (primary.visible()&&view==9)||(timeline::enabled&&GetTickCount64()+3500>=timeline::nextSample);
+    return (primary.visible()&&(view==9||(view==4&&previewTile>=0)))||(timeline::enabled&&GetTickCount64()+3500>=timeline::nextSample);
 }

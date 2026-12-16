@@ -241,6 +241,7 @@ J perform(const J& j){
             auto linesOut=capture(systemFile(L"wsl.exe"),prefix(m)+args,true,true,25000);
             require(linesOut.has_value());return linesJson(linesOut);
         };
+        if(op=="trim")return ok(run(L"-d "+m+L" -u root --exec /usr/bin/env fstrim /"));
         if(op=="audit")return {{"ok",true},{"rows",probe(L"env sh -c \"for d in /var/cache/apt/archives /var/log/journal /var/cache/dnf /var/cache/pacman/pkg; do if test -d $d; then du -sh $d; fi; done\"")}};
         auto family=probe(L"env sh -c \"for p in apt-get dnf zypper; do if command -v $p >/dev/null; then echo $p; break; fi; done\"");
         if(family.empty())return {{"ok",false},{"reason","apt / dnf / zypper"}};
@@ -250,7 +251,7 @@ J perform(const J& j){
             return {{"ok",true},{"rows",entries},{"reason",family[0]}};
         }
         auto root=[&](const wstring& args){return runningNow(m)&&run(L"-d "+m+L" -u root --exec /usr/bin/"+args);};
-        if(op=="trim")return ok(root(L"fstrim /"));
+
         if(op=="clean")return ok(root(apt?L"apt-get clean":dnf?L"dnf clean packages":L"zypper clean --packages"));
         return ok(apt?root(L"apt-get update")&&root(L"env DEBIAN_FRONTEND=noninteractive apt-get -y --no-remove upgrade"):
             root(dnf?L"dnf -y upgrade":L"zypper --non-interactive update"));
@@ -362,7 +363,8 @@ void dispatch(J j){
         for(auto field:{"id","name","url","file","sha","path","backup"})if(j.contains(field)&&j.at(field)!="")prompt+=L"\n"+wide(j.at(field));
         if(op=="compact"||op=="move"||op=="delete")prompt+=tr(L"\nExport and verify TAR before continuing. Keep the computer on.",L"\nСначала будет проверена копия TAR. Не выключайте ПК.");
         if(op=="delete")prompt+=tr(L"\nPermanent deletion of all distribution data.",L"\nВсе данные дистрибутива будут удалены безвозвратно.");
-        if(op=="upgrade"||op=="trim"||op=="clean")prompt+=tr(L"\nRuns as Linux root. Services may restart.",L"\nВыполняется от root Linux. Возможен перезапуск служб.");
+        if(op=="trim")prompt+=tr(L"\nRun fstrim / as Linux root to mark unused blocks. Files are unchanged. VHDX size may stay the same.",L"\nВыполнить fstrim / от root Linux и отметить свободные блоки. Файлы сохранятся. Размер VHDX может остаться прежним.");
+        if(op=="upgrade"||op=="clean")prompt+=tr(L"\nRuns as Linux root. Services may restart.",L"\nВыполняется от root Linux. Возможен перезапуск служб.");
         if(op=="download"||op=="import")prompt+=tr(L"\nOnly install images from trusted publishers.",L"\nУстанавливайте образы только из доверенных источников.");
         if(!approve(prompt))return;
     }

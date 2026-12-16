@@ -104,19 +104,29 @@ inline bool launchApp(const wstring& app){
         std::filesystem::path(app).parent_path().c_str(),&si,&pi))return false;
     CloseHandle(pi.hThread);CloseHandle(pi.hProcess);return true;
 }
+inline wstring homeArchiveFolder(){
+    PWSTR folder{};
+    if(FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&folder)))return {};
+    wstring dir=wstring(folder)+L"\\WSL Pulse\\Backups";CoTaskMemFree(folder);
+    return dir;
+}
 inline wstring script(int kind,const Policy& p,bool ru) {
     if(!eligible(p.name)||!runningNow(p.name))return L"WSL offline";
     if(kind==1){
-        PWSTR folder{};
-        if(FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&folder)))return L"Backup failed";
-        wstring dir=wstring(folder)+L"\\WSL Pulse\\Backups";CoTaskMemFree(folder);
+        static std::mutex lock;
+        std::unique_lock gate(lock,std::try_to_lock);
+        auto dir=homeArchiveFolder();
+        if(!gate.owns_lock()||dir.empty())return L"Backup failed";
         if(!CreateDirectoryW(dir.c_str(),nullptr)&&GetLastError()!=ERROR_ALREADY_EXISTS)return L"Backup failed";
-        auto path=dir+L"\\home-"+to_wstring(GetTickCount64())+L".tar.gz";
+        SYSTEMTIME tm{};GetLocalTime(&tm);
+        auto finalPath=dir+L"\\"+(bootName(p.name)?p.name:L"home")+std::format(L"~{:04}{:02}{:02}-{:02}{:02}{:02}.tar.gz",tm.wYear,tm.wMonth,tm.wDay,tm.wHour,tm.wMinute,tm.wSecond);
+        auto path=finalPath+L".partial";
+        if(GetFileAttributesW(finalPath.c_str())!=INVALID_FILE_ATTRIBUTES)return L"Backup failed";
         auto dst=capture(systemFile(L"wsl.exe"),prefix(p.name)+L"wslpath -a \""+path+L"\"",true,true);
         if(!dst||dst->size()!=1||dst->front().empty()||dst->front()[0]!='/'||
             dst->front().find_first_of(L"\"\r\n")!=wstring::npos||GetFileAttributesW(path.c_str())!=INVALID_FILE_ATTRIBUTES)return L"Backup failed";
         auto res=capture(systemFile(L"wsl.exe"),prefix(p.name)+L"tar -czf \""+dst->front()+L"\" -C /home .",true,true,900000);
-        return res?path:L"Backup incomplete";
+        return res&&MoveFileW(path.c_str(),finalPath.c_str())?finalPath:L"Backup incomplete";
     }
     auto report=kind==2?capture(systemFile(L"wsl.exe"),prefix(p.name)+L"ss -H -lntu",true,true):profileReport(p,ru);
     if(!report)return L"Check failed";

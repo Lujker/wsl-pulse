@@ -15,3 +15,19 @@ Get-VerifiedFile 'build\webview.zip' "https://api.nuget.org/v3-flatcontainer/mic
 if (!(Test-Path "build\webview-$v\build\native\x64\WebView2LoaderStatic.lib")) {
     Expand-Archive 'build\webview.zip' "build\webview-$v" -Force
 }
+# Embed the terminal renderer, fit extension and their MIT notices. No runtime network.
+foreach ($pkg in @(
+    @('xterm','6.0.0','908E66E04AF6C8DC6B00DD3B54DE088E2E81E5ED866284FD6C2FB3C2D1C7A3F6'),
+    @('addon-fit','0.11.0','26003B4517A132B64E4FF228FD88A5FDA3FFF5E606C76093F6DCFF772E9ECEC0')
+)) {
+    $name,$version,$sha = $pkg
+    $dest="build\$name"
+    Get-VerifiedFile "$dest.tgz" "https://registry.npmjs.org/@xterm/$name/-/$name-$version.tgz" $sha
+    New-Item -ItemType Directory -Force $dest | Out-Null
+    tar.exe -xf "$dest.tgz" -C $dest "package/lib/$name.js" "package/LICENSE"
+    if ($LASTEXITCODE) {throw 'Could not extract terminal'}
+    if ($name -eq 'xterm') {
+        tar.exe -xf "$dest.tgz" -C $dest "package/css/xterm.css"
+        if ($LASTEXITCODE) {throw 'Could not extract terminal CSS'}
+    }
+}

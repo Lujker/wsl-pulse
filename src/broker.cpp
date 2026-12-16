@@ -2,6 +2,14 @@
 #include "metrics.hpp"
 #include <windows.h>
 #include <thread>
+#include <shlobj.h>
+#include <taskschd.h>
+#include <wrl/client.h>
+#include <comdef.h>
+#pragma comment(lib,"taskschd.lib")
+#pragma comment(lib,"shell32.lib")
+#pragma comment(lib,"comsuppw.lib")
+#pragma comment(lib,"oleaut32.lib")
 #include <pdh.h>
 #include <psapi.h>
 #include <winioctl.h>
@@ -44,6 +52,7 @@ HANDLE halt{};
 SERVICE_STATUS_HANDLE statusHandle{};
 namespace flow {
 #include "approval.hpp"
+#include "startup_guard.hpp"
 // The service does not resolve shortcuts, follow user paths or execute startup entries.
 // Match an existing machine entry and never replace the command or its arguments.
 wstring machineApp(const wstring& name,bool x86){
@@ -66,6 +75,7 @@ wstring machineApp(const wstring& name,bool x86){
         if(end+4<path.size()&&path[end+4]!=L' '&&path[end+4]!=L'\t')return {};
         path.resize(end+4);
     }
+    if(vendorEntry(name,path))return path;
     auto low=path+L" "+name;CharLowerBuffW(low.data(),DWORD(low.size()));
     for(auto marker:{L"wsl pulse",L"wslpulse",L"securityhealth",L"antivirus",L"defender",L"\\windows\\"})
         if(low.find(marker)!=wstring::npos)return {};

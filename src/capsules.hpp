@@ -31,8 +31,8 @@ struct Capsules {
     bool light,hover;
     float scale;
 
-    Capsules(int dpi, int length, bool hot)
-        : w(MulDiv(length,dpi,96)),h(MulDiv(height,dpi,96)),
+    Capsules(int dpi, int length, bool hot,int rows=height)
+        : w(MulDiv(length,dpi,96)),h(MulDiv(rows,dpi,96)),
           dc(CreateCompatibleDC(nullptr)),light(lightShell()),hover(hot),
           scale(float(dpi)/96.f) {
         BITMAPINFO bmi{};

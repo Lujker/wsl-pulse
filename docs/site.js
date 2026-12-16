@@ -6,6 +6,13 @@ function setLanguage(ru) {
   document.documentElement.lang = ru ? 'ru' : 'en';
   lang.textContent = ru ? 'EN' : 'RU';
   lang.setAttribute('aria-label', ru ? 'Switch to English' : 'Переключить на русский');
+  for (const link of document.querySelectorAll('[data-guide]')) {
+    link.href = `https://github.com/Lujker/wsl-pulse/blob/main/docs/guides/${link.dataset.guide}${ru ? '.ru' : ''}.md`;
+  }
+  const explorer = document.getElementById('explorer');
+  const screenshot = ru ? 'explorer-ru.png' : 'explorer.png';
+  explorer.href = screenshot;
+  explorer.querySelector('img').src = screenshot;
   for (const item of translations) item.node.textContent = ru ? item.ru : item.en;
 }
 const requested = new URLSearchParams(location.search).get('lang');

@@ -16,6 +16,11 @@
 !/tests/dashboard.js
 !/tests/agent.js
 !/src/linux_hooks.py
+!/src/linux_inspect.py
+!/src/linux_storage.py
+!/tests/linux_inspect.py
+!/tests/linux_storage.py
+!/tests/workspace.js
 !/tests/linux_hooks.py
 !/tools/
 !/tools/icon.ps1
@@ -42,6 +47,11 @@
 !/README.ru.md
 !/.github/FUNDING.yml
 !/.github/v1.9.0.md
+!/.github/v1.10.0.md
+!/docs/guides/
+!/docs/guides/*.md
+!/docs/explorer.png
+!/docs/explorer-ru.png
 !/docs/tribute.svg
 !/docs/unit-detail.png
 !/docs/unit-plans.png

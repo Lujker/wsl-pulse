@@ -182,7 +182,7 @@ bool bound(const State& info,bool want,DWORD mask){
 #include "broker_client.hpp"
 DWORD invoke(Request request,DWORD pid){return invokeAt(endpoint,request,pid);}
 void init(){
-    scope=setting(scopeKey,maskAll)&maskAll;
+    scope=setting(scopeKey,15)&maskAll;
     enabled=setting(preference,0)==1;
     state=inspect();linked=bound(state,enabled,scope);active=linked;
     nextProbe=GetTickCount64()+6000;
@@ -205,7 +205,7 @@ void manage(const J& j){
     auto op=wide(j.at("op"));
     if(op==L"refresh"){state=inspect();updateLink();publish();return;}
     if(op==L"scope"){
-        require(modes::integer(j.at("mask"),0,15));DWORD mask=j.at("mask");
+        require(modes::integer(j.at("mask"),0,maskAll));DWORD mask=j.at("mask");
         remember(scopeKey,mask);scope=setting(scopeKey,0)&maskAll;
         updateLink();publish();return;
     }
@@ -229,6 +229,7 @@ void manage(const J& j){
         if(grant&Services)details+=tr(L"\n• Start and stop services",L"\n• Запуск и остановка служб");
         if(grant&ServiceBoot)details+=tr(L"\n• Change service startup",L"\n• Тип запуска служб");
         if(grant&MachineRun)details+=tr(L"\n• All-user startup",L"\n• Автозагрузка для всех пользователей");
+        if(grant&Scheduled)details+=tr(L"\n• Enable or disable existing startup tasks",L"\n• Включение и отключение существующих задач автозапуска");
         if(grant&Power)details+=tr(L"\n• Windows power plans",L"\n• Схемы питания Windows");
     }
     if(!approve(details))return;

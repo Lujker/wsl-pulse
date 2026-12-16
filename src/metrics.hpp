@@ -9,6 +9,8 @@
 #include <map>
 #include <memory>
 #include <utility>
+#include <atomic>
+#include <mutex>
 
 namespace pulse {
 struct Handle {
@@ -28,7 +30,12 @@ inline std::wstring systemFile(const wchar_t* name) {
 }
 
 using Output = std::optional<std::vector<std::wstring>>;
-inline Output capture(const std::wstring& exe, std::wstring cmd, bool bounded, bool utf8=false, DWORD timeout=6000) {
+struct ScanPipe {
+    std::mutex guard;
+    std::string latest;
+    std::atomic_bool cancel{};
+};
+inline Output capture(const std::wstring& exe, std::wstring cmd, bool bounded, bool utf8=false, DWORD timeout=6000,ScanPipe* progress=nullptr) {
     if (exe.empty()) return {};
     SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
     Handle reader, writer;
@@ -40,17 +47,26 @@ inline Output capture(const std::wstring& exe, std::wstring cmd, bool bounded, b
     STARTUPINFOW si{};
     si.cb = sizeof(si);
     si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdError=si.hStdInput=nullDevice.value;
+    Handle signalRead,signalWrite;
+    if(progress){
+        if(!CreatePipe(&signalRead.value,&signalWrite.value,&sa,0)||!SetHandleInformation(signalWrite.value,HANDLE_FLAG_INHERIT,0))return {};
+        si.hStdInput=signalRead.value;
+    }
     si.hStdOutput = writer.value;
-    si.hStdError = si.hStdInput = nullDevice.value;
     PROCESS_INFORMATION process{};
     if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW,
                         nullptr, nullptr, &si, &process)) return {};
     Handle child(process.hProcess), thread(process.hThread);
-    writer.reset();
+    writer.reset();signalRead.reset();
     std::wstring output;
     std::string raw;
     auto stopAt = GetTickCount64() + timeout;
     for (;;) {
+        if(progress&&signalWrite.value&&progress->cancel.load()){
+            DWORD sent{};WriteFile(signalWrite.value,"cancel\n",7,&sent,nullptr);
+            signalWrite.reset();stopAt=GetTickCount64()+10000;
+        }
         bool done = WaitForSingleObject(child.value, 25) == WAIT_OBJECT_0;
         DWORD bytes = 0;
         if (PeekNamedPipe(reader.value, nullptr, 0, nullptr, &bytes, nullptr) && bytes) {
@@ -58,10 +74,18 @@ inline Output capture(const std::wstring& exe, std::wstring cmd, bool bounded, b
             DWORD n = 0;
             if (!ReadFile(reader.value, buf.data(), std::min(bytes, DWORD(sizeof(buf))), &n, nullptr)
                 || (!utf8 && n % 2) || output.size() > 65536 || raw.size()>2097152) return {};
-            if(utf8) raw.append(reinterpret_cast<const char*>(buf.data()),n);
+            if(utf8){
+                raw.append(reinterpret_cast<const char*>(buf.data()),n);
+                if(progress)while(raw.starts_with("~")){
+                    auto newline=raw.find('\n');if(newline==std::string::npos)break;
+                    std::lock_guard lock(progress->guard);
+                    progress->latest=raw.substr(1,newline-1);
+                    raw.erase(0,newline+1);
+                }
+            }
             else output.append(buf.data(), n/2);
         } else if (done) break;
-        if (bounded && GetTickCount64() > stopAt) {
+        if ((bounded||(progress&&!signalWrite.value)) && GetTickCount64() > stopAt) {
             // Stop waiting for the client. A submitted systemd job can still complete.
             TerminateProcess(child.value, 1);
             return {};

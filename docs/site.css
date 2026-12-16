@@ -100,3 +100,11 @@ footer{flex-wrap:wrap;gap:16px}
 .chooser button:hover{border-color:var(--mint)}
 .lab-shot img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 12px 40px #0005,0 0 0 1px #365063}
 @media(max-width:850px){.lab{grid-template-columns:minmax(0,1fr);padding-bottom:50px}}
+.guide-link{font-weight:600;color:var(--mint)}
+.library{margin-bottom:44px}
+.library div{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.library a{padding:10px 15px;border-radius:10px;background:#dceee9;font-size:15px}
+.library a:hover{background:#c9e8e1}
+.lab-shot{min-width:0}
+@media(min-width:851px){.lab-shot{align-self:start;margin-top:34px}}
+@media(max-width:850px){.lab .chooser{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.lab .chooser button{padding:12px}.chooser span{display:none}.lab{gap:20px}.lab .chooser{margin:16px 0}.chooser strong{font-size:14px;overflow-wrap:anywhere}}

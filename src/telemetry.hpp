@@ -57,6 +57,21 @@ inline string appName(const wstring& path,const wchar_t* field=L"FileDescription
     if(VerQueryValueW(data.data(),tag.c_str(),reinterpret_cast<void**>(&name),&n)&&n>1&&n<256)return utf(name);
     return {};
 }
+inline string encodePng(int w,int h,BYTE* pixels,DWORD limit=32768) {
+    Gdiplus::Bitmap icon(w,h,w*4,PixelFormat32bppPARGB,pixels);
+    ComPtr<IStream> stream;
+    CLSID png{0x557cf406,0x1a04,0x11d3,{0x9a,0x73,0x00,0x00,0xf8,0x1e,0xf3,0x2e}};
+    if(FAILED(CreateStreamOnHGlobal(nullptr,TRUE,&stream))||icon.Save(stream.Get(),&png)!=Gdiplus::Ok)return {};
+    STATSTG stat{};
+    if(FAILED(stream->Stat(&stat,STATFLAG_NONAME))||stat.cbSize.QuadPart>limit)return {};
+    DWORD n=stat.cbSize.LowPart,len{};
+    std::vector<BYTE> b(n);ULONG got{};
+    if(FAILED(stream->Seek({},STREAM_SEEK_SET,nullptr))||FAILED(stream->Read(b.data(),n,&got))||got!=n)return {};
+    auto flags=CRYPT_STRING_BASE64|CRYPT_STRING_NOCRLF;
+    if(!CryptBinaryToStringA(b.data(),n,flags,nullptr,&len)||!len)return {};
+    string data(len,0);if(!CryptBinaryToStringA(b.data(),n,flags,data.data(),&len))return {};
+    data.resize(len);return data;
+}
 inline string appIcon(const wstring& path) {
     ComPtr<IShellItemImageFactory> item;
     HBITMAP image{};
@@ -74,19 +89,7 @@ inline string appIcon(const wstring& path) {
     int copied=GetDIBits(dc,image,0,h,pixels.data(),&dib,DIB_RGB_COLORS);
     ReleaseDC(nullptr,dc);DeleteObject(image);
     if(copied!=h)return {};
-    Gdiplus::Bitmap icon(w,h,w*4,PixelFormat32bppPARGB,pixels.data());
-    ComPtr<IStream> stream;
-    CLSID png{0x557cf406,0x1a04,0x11d3,{0x9a,0x73,0x00,0x00,0xf8,0x1e,0xf3,0x2e}};
-    if(FAILED(CreateStreamOnHGlobal(nullptr,TRUE,&stream))||icon.Save(stream.Get(),&png)!=Gdiplus::Ok)return {};
-    STATSTG stat{};
-    if(FAILED(stream->Stat(&stat,STATFLAG_NONAME))||stat.cbSize.QuadPart>32768)return {};
-    DWORD n=stat.cbSize.LowPart,len{};
-    std::vector<BYTE> b(n);ULONG got{};
-    if(FAILED(stream->Seek({},STREAM_SEEK_SET,nullptr))||FAILED(stream->Read(b.data(),n,&got))||got!=n)return {};
-    auto flags=CRYPT_STRING_BASE64|CRYPT_STRING_NOCRLF;
-    if(!CryptBinaryToStringA(b.data(),n,flags,nullptr,&len)||!len)return {};
-    string data(len,0);if(!CryptBinaryToStringA(b.data(),n,flags,data.data(),&len))return {};
-    data.resize(len);return data;
+    return encodePng(w,h,pixels.data());
 }
 // Optional NVML backend. Load only the copy installed in the Windows system directory.
 #include "counters.hpp"
@@ -193,15 +196,15 @@ inline J linuxData(const wstring& name,bool wantUnits,bool wantInfo) {
         if(!runningNow(name))return {};
         return capture(exe,prefix(name)+args,true,true,5500);
     };
-    auto data=probe(L"env LC_ALL=C ps -eo pid=,rss=,pcpu=,lstart=,comm= --sort=-rss");
+    auto data=probe(L"env LC_ALL=C ps -eo pid=,ppid=,user:32=,rss=,pcpu=,lstart=,comm= --sort=-rss");
     if(data)for(auto& line:*data){
-        std::wistringstream in(line);unsigned pid{};double rss{},cpu{};wstring comm;
-        if(!(in>>pid>>rss>>cpu))continue;
+        std::wistringstream in(line);unsigned pid{},ppid{};double rss{},cpu{};wstring comm,owner;
+        if(!(in>>pid>>ppid>>owner>>rss>>cpu))continue;
         wstring token,part;
         for(int i=0;i<5&&in>>part;i++)token+=part;
         std::getline(in>>std::ws,comm);
         if(comm.empty())continue;
-        out["procs"].push_back({{"pid",pid},{"token",utf(token)},{"exe",utf(comm)},{"mem",rss/1024.},{"cpu",cpu}});
+        out["procs"].push_back({{"pid",pid},{"ppid",ppid},{"user",utf(owner)},{"token",utf(token)},{"exe",utf(comm)},{"mem",rss/1024.},{"cpu",cpu}});
     }
     if(auto traffic=probe(L"cat /proc/net/dev")){
         double total=0;

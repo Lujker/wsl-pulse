@@ -7,8 +7,8 @@
   <meta name="description" content="See your WSL distributions, VM memory and Windows load in the taskbar. A native monitor for Windows 10 and 11.">
   <meta name="theme-color" content="#0b1626">
   <link rel="icon" href="pulse.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="site.css">
-  <script defer src="site.js"></script>
+  <link rel="stylesheet" href="site.css?v=110">
+  <script defer src="site.js?v=110"></script>
 </head>
 <body>
 <header class="wrap">
@@ -21,9 +21,9 @@
 <main>
 <section class="hero wrap">
  <div class="copy">
-  <div class="eyebrow"><span class="dot"></span><a href="https://github.com/Lujker/wsl-pulse/releases/latest" data-ru="Версия 1.9.0">Version 1.9.0</a><span> / </span> WINDOWS 10 &amp; 11 · X64</div>
+  <div class="eyebrow"><span class="dot"></span><a href="https://github.com/Lujker/wsl-pulse/releases/latest" data-ru="Версия 1.10.0">Version 1.10.0</a><span> / </span> WINDOWS 10 &amp; 11 · X64</div>
   <h1>Windows <span data-ru="и">and</span> WSL.<br><em data-ru="В одном месте.">At a glance.</em></h1>
-  <p data-ru="Следите за нагрузкой прямо на панели задач. Изучайте графики за сутки, управляйте службами и задавайте порядок запуска приложений и дистрибутивов.">Track system load from your taskbar. Explore a day of charts, manage services and choose when your apps and Linux distributions start.</p>
+  <p data-ru="Следите за нагрузкой на панели задач. Найдите процесс, который занимает память, откройте его дистрибутив и работайте с файлами и терминалом в одном окне.">Monitor system load from your taskbar. Find a memory-hungry process, open its distribution and work with files and a terminal side by side.</p>
   <div class="buttons">
    <a class="primary" href="https://github.com/Lujker/wsl-pulse/releases/latest/download/WSL-Pulse-Setup-x64.exe">
    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
@@ -48,20 +48,20 @@
 </section>
 <section class="wrap lab" id="preview" aria-labelledby="lab-title">
  <div>
-  <div class="eyebrow">WSL PULSE 1.9.0</div>
-  <h2 id="lab-title" data-ru="От работы к игре">From work to play</h2>
-  <p data-ru="Выберите задачу и нажмите на снимок, чтобы рассмотреть детали. Все данные демонстрационные.">Choose a task, then open the screenshot for a closer look. All data is simulated.</p>
+  <div class="eyebrow">WSL PULSE 1.10.0</div>
+  <h2 id="lab-title" data-ru="Работа в Pulse">Inside Pulse</h2>
+  <p data-ru="Выберите раздел. Снимки открываются в полном размере. Все данные демонстрационные.">Choose a task, then open the screenshot for a closer look. All data is simulated.</p>
   <div class="chooser" role="group" aria-label="Preview">
-   <button type="button" aria-pressed="true" data-demo="profiles"><strong data-ru="Профили">Profiles</strong><span data-ru="Сравните запуски, пропустите необязательные приложения и защитите нужные службы.">Compare launches, skip optional apps and protect essential services.</span></button>
+   <button type="button" aria-pressed="true" data-demo="explorer"><strong data-ru="Проводник WSL">WSL Explorer</strong><span data-ru="Сравните размеры папок и откройте терминал прямо в нужном каталоге.">Compare folder sizes and start a shell in the directory you’re looking at.</span></button>
+   <button type="button" aria-pressed="false" data-demo="profiles"><strong data-ru="Профили">Profiles</strong><span data-ru="Сравните запуски, пропустите необязательные приложения и защитите нужные службы.">Compare launches, skip optional apps and protect essential services.</span></button>
    <button type="button" aria-pressed="false" data-demo="performance"><strong data-ru="Производительность">Performance</strong><span data-ru="Откройте график и сравните чтение и запись за пять минут.">Open a chart to compare disk reads and writes over five minutes.</span></button>
    <button type="button" aria-pressed="false" data-demo="workflow"><strong data-ru="Сценарии">Scenarios</strong><span data-ru="Дождитесь сети или перейдите к запасному действию. Сначала проверьте оба варианта без выполнения команд.">Wait for the network or follow a fallback branch. Preview both paths before running commands.</span></button>
   </div>
-  <p data-ru="Сводка оборудования в «Обзоре» открывает графики за период от минуты до суток. Служба собирает показатели с загрузки Windows, а без службы замеры начинаются при запуске Pulse.">Open charts from the hardware summary in Overview for a minute, an hour or a full day. Collection begins at boot with the optional service or when Pulse starts without it.</p>
-  <p data-ru="В разделе «Разрешения» можно выбрать, чем управлять после перезагрузки. Установка службы требует UAC. Изменения служб, автозагрузки и схемы питания подтверждаются отдельно.">Choose which permissions to keep after restart. Installing the optional service requires UAC. Confirm each change to Windows services, startup entries and power plans.</p>
-  <p data-ru="В трее можно временно запретить спящий режим и отключение экрана. В оптимизаторе есть отдельная история процессов. Она и локальный MCP по умолчанию выключены.">Set a timer from the tray to keep your PC awake or your display on. Process history in Optimizer and the local MCP integration are both opt-in.</p>
+  <a class="guide-link" data-guide="wsl" href="https://github.com/Lujker/wsl-pulse/blob/main/docs/guides/wsl.md" data-ru="Открыть руководство по WSL ↗">Read the WSL guide ↗</a>
  </div>
  <div class="lab-shot">
-  <a id="profiles" href="profiles.png"><img src="profiles.png" width="1100" height="800" loading="lazy" alt="Gaming profile with a required WSL timer and optional startup entries"></a>
+  <a id="explorer" href="explorer.png"><img src="explorer.png" width="1150" height="940" loading="lazy" alt="Ubuntu file tree with an interactive shell below"></a>
+  <a hidden id="profiles" href="profiles.png"><img src="profiles.png" width="1100" height="800" loading="lazy" alt="Gaming profile with a required WSL timer and optional startup entries"></a>
   <a id="performance" href="performance.png" hidden><img src="performance.png" width="1100" height="830" loading="lazy" alt="Five minutes of sample disk activity, reads and writes"></a>
   <a id="workflow" href="workflow.png" hidden><img src="workflow.png" width="1100" height="830" loading="lazy" alt="Workflow with network timeout and separate outcomes"></a>
  </div>
@@ -70,20 +70,24 @@
  <section class="wrap details">
  <div><small data-ru="НАЧАЛО РАБОТЫ">GET STARTED</small>
  <h2 data-ru="От загрузки до панели задач">From download to taskbar</h2>
- <p data-ru="По умолчанию выбран английский. Русский доступен в настройках. Программа работает локально, без регистрации и телеметрии.">English by default. Russian is available in Settings. The monitor runs locally, without an account or telemetry.</p>
+ <p data-ru="По умолчанию выбран английский. Русский доступен в настройках. Для основного окна нужен Microsoft Edge WebView2 Runtime. Регистрации и телеметрии нет.">English by default. Russian is available in Settings. The dashboard requires Microsoft Edge WebView2 Runtime. No account or telemetry.</p>
  <a href="https://github.com/Lujker/wsl-pulse/releases" data-ru="Все версии ↗">All releases ↗</a></div>
  <ol>
   <li><h3 data-ru="Установите или распакуйте">Install or unzip</h3><p data-ru="Выберите установщик для текущего пользователя или распакуйте ZIP и запустите WslPulse.exe. При обновлении сначала закройте монитор из трея.">Use Setup for a per-user install, or extract the ZIP and open WslPulse.exe. Before upgrading, exit the monitor from the tray.</p></li>
-  <li><h3 data-ru="Настройте запуск">Choose a startup mode</h3><p data-ru="Выберите наблюдение или поддержание работы. Для каждого дистрибутива можно задать задержку, службы, таймеры и восстановление.">Monitor only or keep WSL running. Set a delay, choose services and timers and configure recovery for each distribution in Startup.</p></li>
+  <li><h3 data-ru="Настройте WSL и Docker">Set up WSL and Docker</h3><p data-ru="Мастер на вкладке WSL проверит установленные компоненты. Выберите дистрибутив и при необходимости добавьте Docker Desktop.">Open the setup wizard in WSL to check installed components. Choose a distribution and add Docker Desktop if needed.</p></li>
   <li><h3 data-ru="Включите виджет">Show the widget</h3><p data-ru="Откройте настройки через шестерёнку. Перетаскивайте показатели и включайте подробную сводку только там, где она нужна.">Open Settings from the gear. Drag metrics to reorder them and enable a detailed preview only where needed.</p></li>
   <li><h3 data-ru="Откройте монитор">Inspect a spike</h3><p data-ru="На вкладке «Ресурсы» нажмите на график и выберите период. Сопоставьте пики нагрузки с активностью процессов.">Select a chart in Resources and choose a time range. Compare spikes with running processes.</p></li>
  </ol>
  </section>
+ <section class="wrap library" id="guides">
+  <h2 data-ru="Руководства">Guides</h2>
+  <div><a href="https://github.com/Lujker/wsl-pulse/blob/main/docs/guides/install.md" data-guide="install" data-ru="Установка и обновление ↗">Install and update ↗</a><a href="https://github.com/Lujker/wsl-pulse/blob/main/docs/guides/wsl.md" data-guide="wsl" data-ru="WSL и Docker ↗">WSL and Docker ↗</a><a href="https://github.com/Lujker/wsl-pulse/blob/main/docs/guides/monitor.md" data-guide="monitor" data-ru="Графики и виджет ↗">Charts and taskbar ↗</a><a href="https://github.com/Lujker/wsl-pulse/blob/main/docs/guides/automation.md" data-guide="automation" data-ru="Автоматизации ↗">Startup and automation ↗</a><a href="https://github.com/Lujker/wsl-pulse/blob/main/docs/guides/access.md" data-guide="access" data-ru="Разрешения и приватность ↗">Permissions and privacy ↗</a></div>
+ </section>
  <section class="wrap note upgrade">
  <h3 data-ru="Если вы обновляете Pulse">Upgrading Pulse</h3>
- <p data-ru="Для панели нужен Microsoft Edge WebView2 Runtime. Закройте монитор через трей и установите новую версию в ту же папку. Настройки и автоматизации хранятся отдельно в профиле Windows.">The dashboard requires Microsoft Edge WebView2 Runtime. Exit the monitor from the tray and install into the same folder. Settings and automations live separately in your Windows profile.</p>
+ <p data-ru="Сохраните работу в терминале. В разделе «О программе → Обновления WSL Pulse» проверьте наличие обновлений и подтвердите установку. Настройки и автоматизации хранятся отдельно в профиле Windows.">Save work in terminal sessions. Open About → WSL Pulse updates, check for updates and confirm installation. Settings and automations live separately in your Windows profile.</p>
  <p data-ru="Если вы включали постоянный доступ, откройте «Настройки → Разрешения → Обновить права и службу» и подтвердите UAC из той же учётной записи администратора. После обычной перезагрузки повторять это не нужно.">If you enabled persistent access, open Settings → Permissions → Update permissions and service. Confirm UAC from the same administrator account. Regular restarts need no extra setup.</p>
- <a href="https://github.com/Lujker/wsl-pulse/releases/tag/v1.9.0" data-ru="Что нового в 1.9.0 ↗">Release notes for 1.9.0 ↗</a>
+ <a href="https://github.com/Lujker/wsl-pulse/releases/tag/v1.10.0" data-ru="Что нового в 1.10.0 ↗">Release notes for 1.10.0 ↗</a>
  </section>
  <div class="wrap note"><strong data-ru="О проверке файлов">Verify your download</strong>
  <p data-ru="Файлы не подписаны цифровой подписью. Скачивайте их из GitHub Releases. Сравните результат команды с SHA256SUMS.txt для той же версии.">These downloads are unsigned. Get them from GitHub Releases and compare this command’s output with SHA256SUMS.txt from the same release.</p>

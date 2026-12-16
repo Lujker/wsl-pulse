@@ -25,6 +25,13 @@ int main(){
     Request r{};r.previous=3;wcscpy_s(r.name,serviceId);
     granted=Services;assert(!authorized(r));
     put(scopeKey,maskAll);put(preference,1);assert(authorized(r));
+    Request task{};task.action=Action::TaskOn;wcscpy_s(task.name,L"Example");wcscpy_s(task.target,L"revision");
+    granted=15;assert(!authorized(task));
+    granted=Scheduled;put(scopeKey,15);assert(!authorized(task));
+    put(scopeKey,Scheduled);assert(authorized(task));
+    task.action=Action::TaskOff;assert(authorized(task));
+    task.action=Action::LinkOn;assert(!authorized(task));
+    granted=Services;put(scopeKey,maskAll);
     r.action=Action::Disable;assert(!authorized(r));
     r.action=Action::Stop;put(scopeKey,MachineRun);assert(!authorized(r));
     put(scopeKey,Services);assert(authorized(r)&&protectedName(r.name));

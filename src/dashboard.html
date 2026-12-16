@@ -26,6 +26,7 @@
 #wpulse .brand{font-size:14px;letter-spacing:.1px;white-space:nowrap}
 #wpulse .search{background:#2b2b2d;padding:0 10px;height:31px;border:1px solid #404042;border-radius:6px;color:var(--sub)}
 #wpulse .search:focus-within{border-color:var(--accent)}
+#wpulse .search input:focus{outline:none;box-shadow:none}
 #wpulse .search input{width:100%;color:var(--fg);font-size:12px}
 #wpulse input::placeholder{color:#aaaab1}
 #wpulse .nav{height:42px;gap:3px;padding-bottom:5px}
@@ -211,6 +212,15 @@ html,body{background:#1e1e1f;height:100%;margin:0;overflow:hidden}
 #wpulse .frame svg{stroke-width:1.55}
 #wpulse .pick{min-width:0;max-width:100%;overflow:hidden}
 #wpulse .pick span,#wpulse .cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#wpulse .dialog:has(.quickAdd){width:min(640px,95%)}
+#wpulse .quickGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}
+#wpulse .quickAdd .quickTool{border:1px solid #ffffff17;background:#ffffff05;gap:12px;justify-content:start;padding:12px;text-align:left}
+#wpulse .quickAdd .quickTool svg{color:var(--accent);flex:none}
+#wpulse .quickAdd .quickTool:hover{background:#ffffff10}
+#wpulse .quickTool small{display:block;color:var(--sub);margin-top:4px}
+#wpulse .quickAdd .field{max-width:62%}
+#wpulse .quickAdd .search{min-width:120px}
+#wpulse .quickAdd #choices{max-height:34vh}
 #wpulse .dialog:has(#choices){width:min(640px,95%)}
 #wpulse #choices{overflow:auto;height:min(46vh,440px);scrollbar-width:thin}
 #wpulse .choice{display:flex;width:100%;text-align:left;gap:12px;padding:8px;align-items:center;border-bottom:1px solid var(--line)}
@@ -272,6 +282,15 @@ html,body{background:#1e1e1f;height:100%;margin:0;overflow:hidden}
 }
 #wpulse .tile{cursor:grab}
 #wpulse .tile.active{background:#2b3c44}
+#wpulse .sampleBox{padding:12px 14px;border-bottom:1px solid var(--line)}
+#wpulse .sampleBox .h{justify-content:space-between;margin-bottom:9px;flex-wrap:wrap}
+#wpulse .stripMock{display:grid;place-items:center;min-height:44px;border-radius:6px;padding:7px}
+#wpulse .stripMock>div{max-width:100%;position:relative}
+#wpulse .stripMock img{display:block;width:100%}
+#wpulse .stripMock button{position:absolute;background:transparent;padding:0;min-width:0;min-height:0;border:0;border-radius:6px}
+#wpulse .stripMock button:hover{outline:1px solid var(--accent)}
+#wpulse #sampleCard{padding:10px;text-align:center;border-top:1px solid var(--line)}
+#wpulse #sampleCard img{display:block;max-width:100%;margin:8px auto 0;border-radius:6px}
 #wpulse .tilegrid{display:grid;grid-template-columns:minmax(210px,33%) 1fr}
 #wpulse .tilegrid>div+div{border-left:1px solid var(--line)}
 #wpulse input.num{width:85px}
@@ -294,6 +313,13 @@ html,body{background:#1e1e1f;height:100%;margin:0;overflow:hidden}
 #wpulse .choice strong{font-weight:500}
 #wpulse .section{margin:0 0 10px}
 #wpulse .subnav{flex-wrap:wrap}
+#wpulse .installer{max-width:760px;margin-top:8px}
+#wpulse .installer .installRow{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;padding:16px;border-top:1px solid var(--line)}
+#wpulse .installer .installRow small{display:block;line-height:1.55;margin:5px 0 11px}
+#wpulse .installer .field{max-width:100%;text-overflow:ellipsis}
+#wpulse .installer .break{flex-basis:100%;height:0}
+#wpulse .installer .stageNo{display:grid;place-items:center;width:30px;height:30px;background:#31414e;border-radius:50%;color:var(--accent)}
+#wpulse .installer .complete{color:var(--good);background:#253e35}
 #wpulse .center{display:grid;grid-template-columns:184px minmax(0,1fr);gap:10px;align-items:start;padding:5px 0}
 #wpulse .center aside{padding:5px;display:grid;gap:3px}
 #wpulse .center aside button{display:flex;align-items:center;text-align:left;gap:9px;padding:11px 8px;overflow-wrap:anywhere;min-width:0}
@@ -374,7 +400,7 @@ html,body{background:#1e1e1f;height:100%;margin:0;overflow:hidden}
 #wpulse .group .line .grow{overflow-wrap:anywhere}
 #wpulse .group .field{max-width:min(48%,225px);min-width:min(138px,42%);text-overflow:ellipsis}
 #wpulse .group .tilegrid .field{min-width:84px;max-width:60%}
-#wpulse .group .tilegrid{grid-template-columns:minmax(170px,32%) minmax(0,1fr)}
+#wpulse .group .tilegrid{grid-template-columns:minmax(182px,39%) minmax(0,1fr)}
 #wpulse .group .tilegrid .line{gap:7px;padding:7px 11px;min-height:43px}
 #wpulse .group .tilegrid>div{min-width:0}
 #wpulse .group .tile.active{background:#303438;box-shadow:inset 3px 0 var(--accent)}
@@ -566,12 +592,185 @@ html,body{background:#1e1e1f;height:100%;margin:0;overflow:hidden}
 #wpulse .cacheInfo{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--sub);padding:4px 0 10px;gap:7px;flex-wrap:wrap}
 #wpulse .cacheInfo button{font-size:11px;color:var(--accent)}
 @media(max-width:850px){#wpulse .device{flex-basis:135px}}
+#wpulse .center .lab{padding:0;overflow:hidden}
+#wpulse .labTop{padding:13px 15px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#wpulse .labTop h3{margin:0;font-size:15px}
+#wpulse .lab .reading{position:relative;min-width:0;padding:11px 12px 9px;overflow:hidden;background:linear-gradient(180deg,#ffffff03,transparent)}
+#wpulse .lab .reading svg{height:23px;margin-top:3px}
+#wpulse .lab .reading small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wpulse .labNav{display:flex;flex-wrap:wrap;gap:3px;padding:6px 9px;background:#ffffff03;border-bottom:1px solid var(--line)}
+#wpulse .labNav button{display:inline-flex;align-items:center;gap:7px;padding:8px 10px;color:var(--sub);font-size:12px;border-radius:5px}
+#wpulse .labNav button.current{background:#5dbded1c;color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+#wpulse .labNav button:hover,#wpulse .labRow:not(.labHead):hover{background:var(--hover)}
+#wpulse .labNav .current:hover{color:var(--accent)}
+#wpulse .labBody{padding:13px;min-width:0}
+#wpulse .componentPanel{margin-bottom:10px}
+#wpulse .componentPanel .line{padding:8px 12px}
+#wpulse .componentPanel .action{gap:7px}
+#wpulse .componentPanel .line:first-child{background:#ffffff04}
+#wpulse .labManage{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 0}
+#wpulse .labManage .current{color:var(--accent);background:#5dbded18}
+#wpulse .menu .action{width:100%;margin-top:3px;text-align:left;justify-content:start;padding:7px 10px}
+#wpulse .diskTools{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:5px;margin:6px 0 12px}
+#wpulse .diskTools button{gap:6px;font-size:12px;padding:8px 4px}
+#wpulse .diskTools svg,#wpulse .folderRow svg{flex:none}
+#wpulse .diskTools button:first-child{color:var(--accent);background:#5dbded16}
+#wpulse #diskResults progress{display:block;width:100%;height:4px;margin:10px 0;accent-color:var(--accent)}
+#wpulse .folderRow{display:grid;grid-template-columns:minmax(0,1fr) 78px 12% 13% 88px 28px;gap:8px;align-items:center;font-size:12px;padding:6px 10px;border-bottom:1px solid #ffffff0b;font-variant-numeric:tabular-nums}
+#wpulse .folderRow button.h{padding:3px 0;gap:5px;max-width:100%;min-width:0}
+#wpulse .folderRow button.h svg:nth-child(2){color:#eac383}
+#wpulse .folderRow button.fileNode svg:nth-child(2){color:#86c4de}
+#wpulse .labBody .cacheItem .grow>svg{display:inline-block}
+#wpulse .labBody .cacheItem .line{padding-block:8px}
+#wpulse .storageDest{overflow-wrap:anywhere;user-select:text}
+#wpulse .labBody .line:has(.storageDest) .grow{min-width:0}
+#wpulse .cacheItem:hover{background:var(--hover)}
+#wpulse .cacheItem .grow svg{vertical-align:middle;color:var(--accent)}
+#wpulse .folderRow .meter{height:3px;margin:3px 0}
+#wpulse .folderRow code{font-size:11px;color:var(--sub)}
+#wpulse .folderRow .ib{width:25px;height:24px}
+#wpulse .folderRow[data-folder]:hover{background:var(--hover)}
+#wpulse .folderRow>div{min-width:0}
+@container wp (max-width:760px){#wpulse .folderRow{grid-template-columns:minmax(0,1fr) 60px 10% 12% 75px 24px;gap:5px;padding-inline:5px}}
+#wpulse .labBody .box{overflow:hidden;background:#ffffff02}
+#wpulse .labBody .line{padding:10px 12px}
+#wpulse .labBody h3{font-size:13px;margin:0}
+#wpulse .labBody .pad{padding:13px}
+#wpulse .labTitle{display:flex;align-items:center;gap:8px;margin:12px 2px 9px;font-weight:600;flex-wrap:wrap}
+#wpulse .labTitle:first-child{margin-top:0}
+#wpulse .labTitle svg{color:var(--accent)}
+#wpulse .labTitle small{font-weight:400}
+#wpulse .labGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:10px}
+#wpulse .labGrid .facts{gap:9px}
+#wpulse .labGrid .facts>div{overflow-wrap:anywhere;min-width:0}
+#wpulse .labBar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+#wpulse .labBar input{min-width:95px;flex:1}
+#wpulse .labBar select{max-width:48%}
+#wpulse .labStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;margin:0 0 12px}
+#wpulse .labStats>div{padding:10px 12px;border-radius:6px;border:1px solid var(--line);min-width:0;background:#ffffff03}
+#wpulse .labStats b{font-size:15px;display:block;margin-top:6px;font-weight:550;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#wpulse .labRow{display:grid;grid-template-columns:var(--cols);align-items:center;min-height:34px;gap:9px;padding:4px 10px;font-size:12px;font-variant-numeric:tabular-nums;border-bottom:1px solid #ffffff0b}
+#wpulse .labRow:last-child{border-bottom:0}
+#wpulse .labRow>*{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#wpulse .labRow>button{display:block;text-align:left;width:100%;padding:4px 0}
+#wpulse .labRow>.h{justify-content:flex-end;gap:2px;flex-wrap:wrap;overflow:visible}
+#wpulse .labRow .ib{width:26px;height:26px}
+#wpulse .labRow .ib svg{flex-shrink:0}
+#wpulse .labHead{background:#ffffff05;color:var(--sub);font-size:11.5px}
+#wpulse .labHead .active{color:var(--accent)}
+#wpulse .labStatus{font-size:12px;padding:8px 0;color:var(--sub)}
+#wpulse .labWarn{color:var(--warn)}
+#wpulse .labLog{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 Consolas,monospace;background:#19191b;border-radius:6px;padding:10px;max-height:350px;overflow:auto;user-select:text}
+
+#wpulse .lab .meter{height:6px;margin-top:8px}
+#wpulse .lab .meter>div{height:100%;background:var(--accent);border-radius:8px}
+#wpulse .labBody .action{max-width:100%;white-space:normal}
+#wpulse .labBody .line .field{max-width:100%;width:126px}
+#wpulse .labBody .grow{min-width:110px}
+#wpulse .labBody .stepbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 0}
+#wpulse .labBody .stepbar button.current{background:#5dbded1c;color:var(--accent)}
+#wpulse .labTail{padding:8px 12px;font-size:12px}
+#wpulse .labRail button>span.grow{display:grid;gap:4px}
+#wpulse .labRail button>span.grow b{font-weight:550}
+#wpulse .labRail small{font-size:11.5px}
+#wpulse .labRail .railUsage{display:flex;align-items:center;gap:6px}
+#wpulse .labRail .railUsage i{height:3px;background:var(--line);flex:1;border-radius:2px}
+#wpulse .labRail .railUsage i:before{content:'';display:block;width:var(--value);height:100%;background:var(--accent)}
+@container wp (max-width:900px){#wpulse .labNav button{padding:7px 8px}#wpulse .lab .reading b{font-size:16px}#wpulse .labRow{gap:6px;padding-inline:7px}}
+@container wp (max-width:690px){#wpulse .labBody{padding:9px}#wpulse .lab .reading{padding:9px 7px}#wpulse .labNav{padding:5px}#wpulse .labNav button{font-size:11px}#wpulse .lab .reading small{font-size:10px}}
+/* File and terminal workspace. The list owns its scroll offset independently of sensor refresh. */
+#wpulse .center:has(.wbPage){display:block}
+#wpulse .center:has(.wbPage) .labRail{display:none}
+#wpulse .wbPage .labTop{padding:7px 12px}
+#wpulse .wbPage .labTop .field{max-width:205px}
+#wpulse .wbPage .labBody{padding:0}
+#wpulse .wbPage .labNav{padding-block:4px}
+#wpulse .wbStrip,#wpulse .wbTools,#wpulse .wbNote{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#wpulse .wbStrip{background:var(--base);padding:5px 7px 0;border-bottom:1px solid var(--line);font-size:12px}
+#wpulse .wbStrip .field{height:27px;max-width:144px;margin:0 0 4px 4px}
+#wpulse .wbTab{display:flex;align-items:center;max-width:165px;min-width:0;color:var(--sub);padding:3px;border-radius:6px 6px 0 0}
+#wpulse .wbTab.chosen{color:var(--fg);background:var(--panel);box-shadow:inset 0 2px var(--accent)}
+#wpulse .wbTab button:first-child{min-width:0;display:flex;align-items:center;padding:5px 8px;gap:7px}
+#wpulse .wbTab button:first-child svg,#wpulse .wbDir svg{color:#edbc71;flex:none}
+#wpulse .wbTab .ib{width:24px;height:24px;flex:none}
+#wpulse .wbTab .ib svg{width:13px}
+#wpulse #termBox .wbTab svg{color:var(--good)}
+#wpulse .wbPath{padding:9px 10px 4px;gap:3px}
+#wpulse .wbPath .search{width:25%;margin-left:5px}
+#wpulse .wbCrumbs{min-width:0;flex:1;background:var(--base);border:1px solid var(--line);padding:2px 6px;border-radius:6px;gap:3px;overflow-x:auto;scrollbar-width:thin}
+#wpulse .wbCrumbs svg{flex:none}
+#wpulse .wbCrumbs button{font-size:12px;padding:4px 6px;min-width:34px;max-width:220px;flex:none}
+#wpulse .wbCrumbs .ib{height:25px;min-width:26px}
+#wpulse .wbCrumbs button:last-child{font-weight:600}
+#wpulse .wbTools{padding:3px 11px 8px;font-size:12px}
+#wpulse .wbTools button,#wpulse .wbPlaces button,#wpulse .wbHead button{padding:5px 8px;min-height:28px;display:inline-flex;align-items:center;gap:7px}
+#wpulse .wbTools button.current,#wpulse .wbPlaces .wbChosen{color:var(--accent);background:#65cafa1e}
+#wpulse .wbBody{border-top:1px solid var(--line);display:grid;grid-template-columns:164px minmax(0,1fr)}
+#wpulse .wbBody.wbNarrow{grid-template-columns:minmax(0,1fr)}
+#wpulse .wbPlaces{padding:8px;min-width:0;overflow:auto;scrollbar-width:thin;background:#0001;border-right:1px solid var(--line);height:0;min-height:100%}
+#wpulse .wbPlaces button{width:100%;font-size:12px;text-align:left;white-space:nowrap;min-width:0}
+#wpulse .wbPlaces svg{flex:none}
+#wpulse .wbPlaces small{display:block;color:var(--sub);padding:6px 7px;font-size:11px}
+#wpulse .wbDrive{padding:19px 7px 4px;font-size:12px}
+#wpulse .wbDrive .meter{margin-top:7px}
+#wpulse .wbDrive small{padding-left:0}
+#wpulse .wbTable{min-width:0}
+#wpulse .wbColumns{display:grid;grid-template-columns:minmax(0,1fr) 118px minmax(70px,13%) 97px 29px;align-items:center;gap:10px;height:34px;padding-inline:9px}
+#wpulse .wbHead{background:#ffffff04;color:var(--sub);font-size:11.5px}
+#wpulse .wbHead button{padding-inline:0;text-align:left}
+#wpulse .wbHead button:first-child{padding-left:10px}
+#wpulse #wbScroll{position:relative;overflow:auto;height:clamp(192px,calc(100dvh - 438px),800px);scrollbar-width:thin;overflow-anchor:none;overscroll-behavior:contain}
+#wpulse #wbScroll.receiving{box-shadow:inset 0 0 0 2px var(--accent)}
+#wpulse #wbCanvas{position:relative}
+#wpulse .wbRow,#wpulse .wbMore{position:absolute;inset-inline:0;height:34px;font-size:12px;border-bottom:1px solid #ffffff0b}
+#wpulse .wbRow:hover,#wpulse .wbTab button:hover,#wpulse .wbTools button:hover,#wpulse .wbHead button:hover,#wpulse .wbPlaces button:hover,#wpulse .wbCrumbs button:hover{background:var(--hover)}
+#wpulse .wbRow.wbMark{background:#63cfff17;box-shadow:inset 2px 0 var(--accent)}
+#wpulse .wbName{gap:0;min-width:0}
+#wpulse .wbName .wbArrow{height:30px;width:23px;flex:none;color:var(--sub)}
+#wpulse .wbArrow svg{transition:transform .13s ease}
+#wpulse .wbArrow.expanded svg{transform:rotate(90deg)}
+#wpulse .wbName button.h{align-items:center;min-height:30px;min-width:0;gap:7px;cursor:default}
+#wpulse .wbName button.h:hover{text-decoration:underline}
+#wpulse .wbFile svg{color:var(--accent);flex:none}
+#wpulse .wbSize{display:flex;justify-content:space-between;align-items:center;white-space:nowrap}
+#wpulse .wbSize .meter{width:36px;height:3px}
+#wpulse .wbRow code{font:11.5px Consolas,monospace;color:var(--sub)}
+#wpulse .wbNote{font-size:11px;color:var(--sub);height:32px;overflow:hidden;padding:0 12px;border-top:1px solid var(--line);flex-wrap:nowrap}
+#wpulse .wbNote .cut{max-width:65%}
+#wpulse .wbNote .action{padding:3px 9px}
+#wpulse .wbClean{padding:14px}
+#wpulse .wbClean .cacheItem{display:flex;align-items:center;padding-left:9px;gap:8px}
+#wpulse .wbClean .cacheItem input{accent-color:var(--accent);width:15px;height:15px;cursor:pointer}
+#wpulse .wbClean .cacheItem .line{flex:1;min-width:0}
+#wpulse #vtGrip{height:8px;cursor:row-resize;touch-action:none;display:grid;place-items:center;background:var(--base)}
+#wpulse #vtGrip:before{content:'';height:3px;width:44px;background:var(--sub);border-radius:3px}
+#wpulse #vtGrip:hover:before,#wpulse #vtGrip:focus:before{background:var(--accent)}
+#wpulse .vtScreen .xterm-viewport{background:#1b1b1d!important}
+#wpulse .vtCommand{background:#ffffff0b;border-radius:4px;padding:2px 6px;font:12px Consolas,monospace;white-space:nowrap}
+#wpulse .vtCommand:hover{color:var(--accent);background:var(--hover)}
+#wpulse #termHint{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wpulse .wbProps{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 17px;font-size:12px;margin:18px 0;user-select:text}
+#wpulse .wbProps span{color:var(--sub)}
+#wpulse .wbProps b{font-weight:500;overflow-wrap:anywhere}
+#wpulse .wbText{user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;max-height:51vh;overflow:auto;font:13px/1.5 Consolas,monospace}
+#wpulse .dialog:has(.wbText){width:min(90%,800px)}
+#wpulse .menu{max-height:90%;overflow-y:auto;scrollbar-width:thin}
+#wpulse #termSlot{padding:10px 7px 8px 12px;height:clamp(210px,calc(100dvh - 350px),1100px);background:#1b1b1d;overflow:hidden}
+#wpulse .wbSplit #wbScroll{height:clamp(136px,calc(46dvh - 211px + var(--shift,0px)),850px)}
+#wpulse .wbSplit #termSlot{height:clamp(150px,calc(54dvh - 296px - var(--shift,0px)),900px)}
+#wpulse .vtScreen,#wpulse .vtScreen .xterm{height:100%;user-select:text}
+#wpulse .vtScreen .xterm-helper-textarea{position:absolute;opacity:0}
+@container wp (max-width:855px){#wpulse .wbColumns{grid-template-columns:minmax(0,1fr) 76px 70px 82px 26px;gap:6px;padding-inline:5px}#wpulse .wbSize .meter{display:none}#wpulse .wbBody{grid-template-columns:136px minmax(0,1fr)}#wpulse .wbPlaces{padding-inline:4px}}
+@container wp (max-width:705px){#wpulse .wbColumns{grid-template-columns:minmax(0,1fr) 73px 84px 27px}#wpulse .wbOwn,#wpulse .wbHead .wbOwn{display:none}#wpulse .wbPage .labNav button{padding-inline:5px;gap:4px}#wpulse .wbTools button{padding:4px 6px}}
+@media(prefers-reduced-motion:reduce){#wpulse .wbArrow svg{transition:none}}
 </style>
 <script>
+
 (()=>{
 const R=document.getElementById('wpulse'),$=s=>R.querySelector(s),all=s=>[...R.querySelectorAll(s)]
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const paths={
+ left:'M15 5l-7 7 7 7',house:'M3 11l9-8 9 8v10H3zM10 21v-7h4v7',dock:'M3 4h18v16H3zM3 14h18',brush:'M16 3l5 5-9 9-5-5zM7 12l-4 9 9-4',link:'M9 15l6-6M6 12l-2 2a4 4 0 0 0 6 6l3-3m-2-10 3-3a4 4 0 0 1 6 6l-3 3',
  chip:'M5 5h14v14H5zM9 9h6v6H9zM8 2v3m4-3v3m4-3v3M8 19v3m4-3v3m4-3v3M2 8h3m-3 4h3m-3 4h3M19 8h3m-3 4h3m-3 4h3',
  dimm:'M2 6h20v11H2zM6 10v3m4-3v3m4-3v3m4-3v3M6 17v2m4-2v2m4-2v2m4-2v2',
  drive:'M3 13l3-9h12l3 9v6H3zM3 13h18M6 16h1m3 0h1',lan:'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
@@ -593,6 +792,7 @@ const paths={
  list:'M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5',panel:'M3 4h18v16H3zM14 4v16',down:'M6 9l6 6 6-6',right:'M9 6l6 6-6 6',close:'M5 5l14 14M19 5L5 19',more:'M4 12h.2M12 12h.2M20 12h.2',pause:'M8 5v14M16 5v14',play:'M6 4l13 8-13 8z',stop:'M5 5h14v14H5z',refresh:'M20 11a8 8 0 1 0-1 6M20 4v7h-7',filter:'M2 4h20l-8 9v6l-4 2v-8z',plus:'M4 12h16M12 4v16',tick:'M4 12l5 5L20 6',arrow:'M12 3v17m-6-6 6 6 6-6',
  bolt:'M14 2 4 14h7l-1 8 10-13h-7z',fork:'M12 3v4m-7 6V7h14v6M2 14h6v6H2zM16 14h6v6h-6z',time:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',trash:'M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7',
  shield:'M12 2l9 4v6q-1 6-9 10Q4 18 3 12V6zM8 12l3 3 5-6',pin:'M14 3l7 7-3 1-4 4-1 5-9-9 5-1 4-4zM8 16l-6 6',eye:'M2 12Q12-4 22 12 12 28 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',bell:'M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM10 21h4',
+ folder:'M2 5h8l2 3h10v12H2zM2 10h20',filterRows:'M3 5h18l-7 8v6l-4 2v-8z',
  file:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h4',edit:'M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4'
 }
 const I=(k,n=17)=>'<svg aria-hidden="true" width="'+n+'" height="'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(k==='more'?4:1.75)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
@@ -626,7 +826,7 @@ const find=id=>index.get(id),children=id=>childrenMap.get(id)||[],alive=r=>!!r
 const sendView=(persist=false)=>{
  const prefs=Object.fromEntries(['panel','tree','sort','rev','interval','pins','home','density','chart'].map(k=>[k,s[k]]))
  const machine=s.page===5?scope:s.page===3&&!s.auto?draft?.machine||raw(s.d):raw(s.d)
- const d={page:s.page,machine,interval:s.interval,freeze:s.freeze}
+ const d={page:s.page,machine,interval:s.interval,freeze:s.freeze,...(s.page===4&&[3,4].includes(category)?{tile}:{})}
  if(persist||JSON.stringify(d)!==lastView){lastView=JSON.stringify(d);post('view',persist?{...d,prefs}:d)}
 }
 function save(){sendView(true)}
@@ -811,10 +1011,13 @@ function systemStrip(){
  return '<section class="deviceGrid box" aria-label="'+T('This PC','Этот компьютер')+'">'+cards.join('')+'</section>'
 }
 function overview(){
- return '<div class="overviewForm">'+graphs()+systemStrip()+'<section class="box"><div class="h line"><h3>Distributions</h3><small class="push">'+s.running.filter(Boolean).length+' running</small></div><div class="line drow muted" style="font-size:12px;min-height:32px;padding-block:6px"><span style="text-align:left">Name</span><span style="text-align:left">Status</span><span>CPU</span><span>Memory</span><span>Services</span><span>Uptime</span><span></span></div>'+dist.map((n,i)=>{
+ return '<div class="overviewForm">'+graphs()+systemStrip()+distOverview()+'</div>'
+}
+function distOverview(){
+ return '<section class="box"><div class="h wrap line"><h3>Distributions</h3>'+btn('startSetup',I('plus',15)+T('Set up WSL & Docker','Настроить WSL и Docker'),machines.length?'action':'action accent')+'<small class="push">'+s.running.filter(Boolean).length+' running</small></div><div class="line drow muted" style="font-size:12px;min-height:32px;padding-block:6px"><span style="text-align:left">Name</span><span style="text-align:left">Status</span><span>CPU</span><span>Memory</span><span>Services</span><span>Uptime</span><span></span></div>'+dist.map((n,i)=>{
  const r=find(did[i]),on=s.running[i]
  return '<div class="line drow hov" data-dist="'+i+'">'+btn('distro:'+i,logo(ds[i],24)+'<span>'+n+'<br><small>WSL</small></span>')+status(i)+'<span>'+(on?pct(sample(r,'cpu')):'—')+'</span><span>'+(on?mem(sample(r,'mem')):'—')+'</span><span>'+(on?serviceCount(i):'—')+'</span><span>'+(on?uptime(i):'—')+'</span>'+ib('dm:'+i,'more','Actions · '+n)+'</div>'
- }).join('')+'</section></div>'
+ }).join('')+'</section>'
 }
 function toggleLine(label,info,key,on){return '<label class="line h"><div class="grow">'+label+(info?'<br><small>'+info+'</small>':'')+'</div>'+sw(key,on,label)+'</label>'}
 
@@ -830,8 +1033,19 @@ function reportHub(){
  const x=hub.result
  if(hub.active)return hubLine(I('time',15)+' '+esc(opLabels()[hub.active])+' · '+esc(hub.target)+'…','','WSL Pulse')
  if(!x?.op)return ''
+ if(['audit','trim','clean','compact','move'].includes(x.op)){
+    if(x.machine!==raw(s.d)||s.sub!==4)return ''
+    if(x.ok&&x.op==='audit'){
+       const rows=(x.rows||[]).map(line=>{
+         const [size,...path]=line.trim().split(/\s+/),name=path.join(' ')
+         const journal=name.includes('journal')
+         return hubLine(I(journal?'file':'copies',15)+' '+(journal?T('System journal','Системный журнал'):T('Package cache','Кэш пакетов')),'<b>'+esc(size)+'</b>',esc(name))
+       }).join('')
+       return rows||hubLine(T('No supported caches found','Поддерживаемые каталоги кэша не найдены'))
+    }
+ }
  return hubLine(dot(x.ok?'var(--good)':'var(--red)')+' '+esc(opLabels()[x.op])+' · '+esc(x.machine)+' '+(x.ok?T('Completed','Выполнено'):T('Failed. Check WSL version, paths and free space.','Ошибка. Проверьте версию WSL, пути и место на диске.')),'',esc([x.reason,x.backup,...(x.errors||[])].filter(Boolean).join(' · ')))+
- (x.machine===raw(s.d)?(x.rows||[]).slice(0,60).map(a=>'<div class="line logline">'+esc(a)+'</div>').join(''):'')
+ (x.machine===raw(s.d)&&x.op!=='packages'?(x.rows||[]).slice(0,60).map(a=>'<div class="line logline">'+esc(a)+'</div>').join(''):'')
 }
 function graphD(i,k,title,value,label,color){
  const data=trajectory.get(raw(i))||[],series=data.map(x=>x[k]).filter(num).slice(-36),top=Math.max(.001,...series)
@@ -839,10 +1053,8 @@ function graphD(i,k,title,value,label,color){
  return '<div class="reading" style="color:'+color+'">'+title+'<b style="color:var(--fg)">'+value+'</b><small>'+label+'</small><svg viewBox="0 0 100 28" preserveAspectRatio="none"><polyline points="'+points+'" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1.5"/></svg></div>'
 }
 function dSummary(i){
- const m=machines[i],r=find(did[i]),x=m.disk||{},d=info(i),net=num(d.net)?d.net:null
- let a=graphD(i,0,'CPU',pct(r?.cpu),T('Processes · avg','Процессы · среднее'),'var(--accent)')+graphD(i,1,T('Memory','Память'),mem(r?.mem),'Σ RSS','#c6a9ff')+graphD(i,2,T('Storage','На диске'),mem(x.vhdMB),'VHDX','#ffcb6b')+graphD(i,3,T('Network','Сеть'),num(net)?rate(net):'—',T('WSL · shared','WSL · общая'),'var(--good)')
- return '<div class="readings">'+a+'</div>'+hubLine('Linux · '+mem(d.usedMB),btn('sub:4',T('Storage','Хранилище')+' ›','action'),esc(x.location||'—'))+
- (num(d.usedMB)&&x.vhdMB?'<div style="padding:0 12px"><div class="meter"><div style="width:'+Math.min(100,d.usedMB*100/x.vhdMB)+'%"></div></div></div>':'')
+ const m=machines[i],r=find(did[i]),x=m.disk||{},d=info(i),net=m.running?d.net:null
+ return '<div class="readings">'+graphD(i,0,'CPU',pct(r?.cpu),T('Processes · avg','Процессы · среднее'),'var(--accent)')+graphD(i,1,T('Memory','Память'),mem(r?.mem),'Σ RSS','#c6a9ff')+graphD(i,2,T('Storage','На диске'),mem(x.vhdMB),'VHDX','#ffcb6b')+graphD(i,3,T('Network','Сеть'),num(net)?rate(net):'—',T('WSL · shared','WSL · общая'),'var(--good)')+'</div>'
 }
 let catalogKind=0
 function shelf(){
@@ -863,18 +1075,31 @@ function hubCatalog(){
  return hubLine('<h3>'+opLabels().list+' · '+hub.items.length+'</h3>',ib('hub:list','refresh','Refresh')+btn('feeds',T('Sources','Источники'),'action'))+
  hubLine('<input class="field" id="catalogQuery" placeholder="'+tr('Filter')+'" value="'+esc(sourceTerm)+'">',hButton('import')+hButton('download'))+'<div id="shelf">'+shelf()+'</div>'
 }
+let components={}
+function componentPanel(which='both'){
+ const checking=components.checking,blocked=checking||installation.active||installation.checking||hub.active||labPending
+ const check=btn('componentCheck',I('refresh',14)+T('Check updates','Проверить обновления'),'action',blocked?'disabled':'')
+ const show=(id,label)=>{
+    const x=components[id+'Version']||{},docker=id==='docker'
+    const line=!x.installed?(components.checked?T('Installed version unavailable','Не удалось определить версию'):''):
+      'v'+x.installed+' · '+(x.upgrade===true?T('Available','Доступна')+' '+x.latest:x.upgrade===false?T('Up to date','Актуальная версия'):T('Check unavailable','Проверка недоступна'))
+    const ready=docker?components.docker&&components.winget:x.installed
+    const action=btn(docker?'componentDocker':'hub:update:',T('Update','Обновить'),x.upgrade?'action accent':'action',blocked||!ready||x.upgrade===false?'disabled':'')
+    const hint=docker&&components.checked&&!components.winget?T('WinGet is unavailable','WinGet недоступен'):line
+    return hubLine('<b>'+label+'</b>',action,esc(hint))
+ }
+ return '<div class="componentPanel">'+hubLine(checking?T('Checking versions…','Проверка версий…'):T('Component updates','Обновления компонентов'),check)+
+   (which!=='docker'?show('wsl','WSL · Windows'):'')+(which!=='wsl'?show('docker','Docker Desktop'):'')+
+   (components.failed?hubLine(T('Check failed. Retry later.','Ошибка проверки. Повторите позже.')):'')+
+   (installation.active==='updateDocker'?hubLine(T('Complete the Docker installer','Завершите установку Docker')):installation.last==='updateDocker'&&installation.code?hubLine('WinGet · '+esc(installation.code)):'')+
+   (which!=='docker'&&s.page===4&&(hub.active==='update'||hub.result?.op==='update')?reportHub():'')+'</div>'
+}
 function hubTab(i){
- const x=machines[i],v=x.disk||{},l=info(i)
+ const x=machines[i]
  const row=(op,desc)=>hubLine(desc,hButton(op))
  if(!x.managed)return hubLine(I('lock')+' '+T('Managed externally','Управляется другим приложением'))
  const stopped=hubLine(T('Stop in Pulse before disk operations. A new TAR backup is required.','Перед операциями с диском остановите ОС через Pulse. Будет создана новая копия TAR.'))
- const back=archives.map((a,j)=>hubLine(esc(a.machine)+' · '+esc(a.path),btn('hub:import:'+j,T('Restore as new','Восстановить как новый'),'action'),esc(a.sha))).reverse().join('')
- if(s.sub===4)return hubLine(esc(v.location||'—'),'',T('Host free','Свободно в Windows')+' · '+mem(v.freeMB))+
- hubLine('VHDX · '+mem(v.vhdMB),'','Linux · '+mem(l.usedMB)+' / '+mem(l.totalMB))+
- (x.running?row('audit',T('Cache and journals','Кэш и журналы'))+row('clean',T('Downloaded packages only','Только загруженные пакеты'))+row('trim','Linux · fstrim'):stopped+row('compact','VHDX')+row('move',T('New folder','Новая папка')))
- if(s.sub===6)return x.running?row('packages',T('Local package index','Локальный индекс пакетов'))+row('upgrade','apt · dnf · zypper') :hubLine(tr('Distribution stopped'),btn('power:'+i,tr('Start'),'action'))
- if(s.sub===7)return (x.running?stopped:row('export','TAR')+row('clone',T('New instance','Новый экземпляр')))+hubLine(T('Backup history','История копий'),hButton('import'))+back
- return hubLine('WSL',hButton('update'))+hubLine(T('If stopped outside Pulse','При внешней остановке'),btn('extStop',x.external?T('Pause until reboot','Пауза до перезагрузки'):T('Use recovery settings','По настройкам восстановления'),'action'),T('Click to change','Нажмите для переключения'))+
+ return componentPanel('wsl')+hubLine(T('If stopped outside Pulse','При внешней остановке'),btn('extStop',x.external?T('Pause until reboot','Пауза до перезагрузки'):T('Use recovery settings','По настройкам восстановления'),'action'),T('Click to change','Нажмите для переключения'))+
  hubLine(tr('Startup'),btn('config:'+i,tr('Manage startup'),'action'))+
  (x.running?stopped:row('delete',T('Requires name confirmation','Нужно ввести имя ОС')))
 }
@@ -883,9 +1108,40 @@ function pauseText(m){
  const t=m.hold||''
  return t==='manual'?T('Paused until manual start','Пауза до ручного запуска'):t.startsWith('until:')?T('Paused until ','Пауза до ')+new Date((+t.slice(6)-11644473600)*1000).toLocaleString():T('Paused until reboot','Пауза до перезагрузки')
 }
+let setupOpen=false,installation={},setupChoice=''
+function setupPage(){
+ const state=installation,ready=state.checked&&state.platform,busy=!state.checked||state.checking||state.active||hub.active
+ const usable=machines.filter(m=>m.managed)
+ const options=hub.items.filter(x=>x.source==='WSL'&&!machines.some(m=>m.name.toLowerCase()===x.id.toLowerCase()))
+ const choice=options.find(x=>x.id===setupChoice)||options.find(x=>x.id==='Ubuntu')||options[0]
+ const action=(op,title,enabled=true)=>btn('install:'+op,title,'action',enabled&&!busy?'':'disabled')
+ const text=T('Install','Установить'),installed=T('Installed','Установлено')
+ const row=(n,title,sub,controls,done)=>'<div class="installRow"><b class="stageNo '+(done?'complete':'')+'">'+(done?I('tick',16):n)+'</b><div><b>'+title+'</b><small>'+sub+'</small><div class="h wrap">'+controls+'</div></div></div>'
+ let status=state.checking||!state.checked?T('Checking this PC…','Проверяем компьютер…'):
+ state.active?T('Complete the steps in the installer or terminal, then close it.','Пройдите шаги в установщике или терминале и закройте его.'):
+ state.code===1223?T('Cancelled','Отменено'):state.code===3010||state.last==='platform'&&!state.code&&!ready?
+ T('Restart Windows, then return here to continue.','Перезагрузите Windows и вернитесь сюда для продолжения.'):
+ state.code?T('Setup returned code ','Код завершения установки ')+state.code+T('. Check virtualization and Windows updates, then retry.','. Проверьте виртуализацию и обновления Windows.'):
+ T('Choose the components you need. Each installation is confirmed separately.','Выберите нужные компоненты. Каждую установку вы подтверждаете отдельно.')
+ const systems=usable.map(m=>btn('distro:'+machines.indexOf(m),logo(iconFor(m.name),16)+esc(m.name),'action')).join('')
+ const platform=ready?dot('var(--good)')+T('Available','Доступна'):
+ state.checked&&!state.wsl&&!state.winget?action('wslHelp',T('Microsoft instructions ↗','Инструкция Microsoft ↗')):action('platform',text+' WSL',state.checked)
+ const picker=choice?'<select id="setupChoice" class="field" aria-label="'+tr('Distribution')+'">'+options.map(x=>'<option value="'+esc(x.id)+'" '+(x===choice?'selected':'')+'>'+esc(x.title||x.id)+'</option>').join('')+'</select>'+action('distribution',text,ready):''
+ const choose=btn('setupList',I('refresh',14)+(hub.active?'…':choice?tr('Refresh'):T('Get list','Загрузить список')),'action',ready&&!busy?'':'disabled')
+ const docker=!state.checked?'':state.docker?action('openDocker',T('Open','Открыть'),ready):state.winget?action('docker',text+' Docker Desktop',ready):
+ action('dockerHelp',T('Docker installer ↗','Установщик Docker ↗'),ready)
+ return '<div class="box installer">'+hubLine('<h3>'+T('First-time setup','Первичная настройка')+'</h3>',ib('install:check','refresh',tr('Refresh')),esc(status))+
+ row(1,'Windows Subsystem for Linux',ready?T('Existing WSL detected. You can add distributions below.','WSL уже есть. Можно добавлять дистрибутивы.'):
+ T('Windows will request permission. Restart if prompted, then reopen setup.','Windows запросит разрешение. Если потребуется, перезагрузите ПК и снова откройте мастер.'),platform,ready)+
+ row(2,T('Linux distribution','Дистрибутив Linux'),T('Choose an official WSL image. Create your Linux username and password in the terminal.','Выберите официальный образ WSL. Задайте имя пользователя и пароль Linux в терминале.')+
+ (hub.result?.op==='list'&&!choice&&!hub.active?T(' No new images available. Refresh the catalog.',' Новых образов нет. Обновите каталог.'):''),
+ systems+(systems?'<div class="break"></div>':'')+picker+choose,usable.length>0)+
+ row(3,'Docker Desktop · '+(state.docker?installed:T('Optional','По желанию')),(!state.docker&&state.checked&&!state.winget?T('WinGet is unavailable. Use the official installer. ','WinGet недоступен. Используйте официальный установщик. '):'')+T('Choose WSL 2 in Docker Desktop. In Settings → Resources → WSL Integration, enable your distributions.','Выберите движок WSL 2 в Docker Desktop. В Settings → Resources → WSL Integration включите нужные дистрибутивы.'),docker,state.docker)+
+ (usable.length?hubLine(tr('Startup'),btn('config:'+machines.indexOf(usable[0]),tr('Manage startup'),'action'),T('Set a delay, recovery and services in Pulse.','Настройте задержку, восстановление и службы в Pulse.')):'')+'</div>'
+}
 function centerPage(){
- const rail=machines.map((m,i)=>btn('distro:'+i,logo(ds[i],22)+'<span class="grow">'+dist[i]+'<br><small>'+tr(m.running?'Running':'Stopped')+' · '+mem(m.disk?.vhdMB)+'</small></span>'+dot(m.running?'var(--good)':'#92939a'),s.d===i&&!storePage?'current':'')).join('')
- return '<div class="center"><aside class="box">'+rail+btn('openStore',I('plus',17)+T('Catalog','Каталог'),storePage?'current':'')+btn('hub:update',I('refresh',16)+opLabels().update)+'</aside><section><div class="box">'+reportHub()+'</div>'+(storePage||!machines.length?'<div class="box">'+hubCatalog()+'</div>':wsl())+'</section></div>'
+ const rail=machines.map((m,i)=>btn('distro:'+i,logo(ds[i],22)+'<span class="grow"><b>'+dist[i]+'</b><small>'+tr(m.running?'Running':'Stopped')+' · '+mem(m.disk?.vhdMB)+'</small>'+(m.running&&find(did[i])?'<small class="railUsage">'+pct(find(did[i]).cpu)+' · '+mem(find(did[i]).mem)+'</small>':'')+'</span>'+dot(m.running?'var(--good)':'#92939a'),s.d===i&&!storePage&&!setupOpen?'current':'')).join('')
+ return '<div class="center"><aside class="box labRail">'+btn('startSetup',I('plus',17)+T('Set up WSL & Docker','Настроить WSL и Docker'),setupOpen?'current':'')+rail+btn('openStore',I('plus',17)+T('Catalog','Каталог'),storePage?'current':'')+btn('hub:update',I('refresh',16)+opLabels().update)+'</aside><section><div class="box">'+(!storePage&&!setupOpen&&s.sub===4&&['audit','clean','trim','compact','move'].includes(hub.active||hub.result?.op)?'':reportHub())+'</div>'+(setupOpen?setupPage():storePage||!machines.length?'<div class="box">'+hubCatalog()+'</div>':workspacePage())+'</section></div>'
 }
 function sourceManager(){
  const options=hub.suggestions||[]
@@ -925,41 +1181,1248 @@ function hubSend(){
  post('center',opRequest);close()
 }
 
-function wsl(){
- const i=s.d,m=machines[i],d=info(i)
- if(!m)return hubCatalog()
- const r=find(did[i]),on=m.running,tabs=['Summary','Services','Processes','Network','Storage','Logs',T('Packages','Пакеты'),T('Backups','Копии'),T('Manage','Управление')]
- let main=''
- const entry=t=>'<div class="line logline">'+esc(t)+'</div>'
- const log=x=>(x||[]).map(entry).join('')||'<div class="empty">—</div>'
- if(s.sub===0){
-   main=dSummary(i)+(m.paused?hubLine(pauseText(m),btn('resumeHold:'+i,tr('Resume'),'action')):'')+'<div class="pad machinebox"><div><h3>System</h3>'+facts([['Kernel',esc(d.kernel?.[0]||'—')],['Uptime',uptime(i)],['Services',serviceCount(i)],['IP',esc(d.ip?.[0]||'—')]])+'</div><div><h3>Startup</h3>'+facts([['Status',esc(m.state||'—')],['Delay',m.delay==null?'—':m.delay+' s']])+(m.managed?toggleLine('Start at sign-in','Windows','start:'+i,s.autostart[i])+toggleLine('Keep running','Recover after an unexpected stop','keep:'+i,s.keep[i]):'')+'</div></div>'+profile(i)
- }
- if(s.sub===1){
-   main='<div class="line h wrap">'+input('serviceSearch',serviceSearch,'Filter','search','placeholder="'+tr('Filter')+'"')+btn('manage:5','Manage services','action push')+'</div><div id="unitrows">'+unitRows()+'</div>'
- }
- if(s.sub===2&&on)main=children(r?.id).map(p=>'<div class="line h">'+art(p)+'<div class="grow">'+p.name+'<br><small>'+p.exe+' · PID '+p.pid+'</small></div><span>'+pct(p.cpu)+'</span><span>'+mem(p.mem)+'</span>'+ib('inspect:'+p.id,'panel','Process details')+'</div>').join('')||'<div class="empty">—</div>'
- if(s.sub===3&&on)main=log([...(d.ip||[]),...(d.ports||[])])
- if(s.sub===4||s.sub>=6)main=hubTab(i)
- if(s.sub===5)main=log([...(d.logs||[]),...s.history.filter(x=>x.includes(m.name))])
- return '<section class="box"><div class="line h wrap">'+logo(ds[i],25)+'<h3>'+dist[i]+'</h3>'+status(i)+'<div class="push h">'+(m.managed?btn('power:'+i,I(on?'stop':'play',14)+(on?'Stop':'Start'),'action')+ib('dm:'+i,'more','Distribution actions'):'')+'</div></div>'+subnav(tabs,'sub',s.sub)+(main||'<div class="empty">Distribution stopped</div>')+'</section>'
+// Distribution workspace. Cache only in this WebView and keep each selection isolated.
+const inspector=new Map(),labState=new Map()
+let labPending='',labRows=[],labViewKey='',labFrozen=false
+const labKey=(op,m=raw(s.d))=>JSON.stringify([m,op])
+const labData=op=>inspector.get(labKey(op))||{}
+function labPrefs(){
+ const key=labKey(s.sub)
+ if(!labState.has(key))labState.set(key,{q:'',filter:0,tab:0,sort:-1,reverse:false,limit:70})
+ return labState.get(key)
 }
+function labOp(){
+ return ({2:'io',3:['net','hosts','config'][labPrefs().tab],4:'disk',5:labPrefs().tab===1?'allLogs':'journal',6:'packages',7:'copies',9:'docker',10:labPrefs().tab?'host':'config'})[s.sub]
+}
+function labFetch(op,extra={}){
+ if(labPending&&(Object.keys(extra).length||op==='health'||op==='disk'))return toast(T('Wait for the current operation to finish','Дождитесь завершения текущей операции'))
+ if(!op||labPending||s.page!==2||setupOpen||storePage||!machines[s.d])return
+ if(op==='docker'&&raw(s.d).toLowerCase()!=='docker-desktop')return
+ if(!['docker','host','copies'].includes(op)&&(!machines[s.d].managed||!machines[s.d].running))return
+ post('workspace',{op,machine:raw(s.d),...extra})
+}
+function labVisit(){
+ const op=labOp(),key=labKey(op)+'/'+!!machines[s.d]?.running
+ if(s.page!==2||setupOpen||storePage){labViewKey='';return}
+ if(key===labViewKey)return
+ labViewKey=key;labFrozen=false
+ if(op&&op!=='disk'&&!labPending)labFetch(op)
+}
+function labReceive({op,machine,data}){
+ if(['folder','fileop','erase','disk','cache','browse','detail','preview','location'].includes(op))return wbReceive(op,machine,data)
+ const key=labKey(op,machine),old=inspector.get(key)
+ const here=s.page===2&&machine===raw(s.d)&&!setupOpen&&!storePage
+ if(data===null){
+   labPending=key
+ }else{
+   if(key===labPending)labPending=''
+   if(!['copies','host','docker'].includes(op)&&!machines.some(m=>m.name===machine&&m.running)){
+     if(s.page===2){labViewKey='';labVisit();repaint()}
+     return
+   }
+   if(op==='files'&&machine===raw(s.d)&&s.page===2&&s.sub===6&&!$('#overlay')?.children.length&&!data.error){
+      dialog(data.package+' · '+data.total,'<pre class="labLog" style="user-select:text">'+esc(data.files.join('\n')||'—')+'</pre>')
+   }
+   if(op==='health'&&!data.error){
+     for(const part of ['net','journal','copies'])inspector.set(labKey(part,machine),{...data[part],at:Date.now()})
+   }
+   if(op==='net'&&data.devices&&old?.devices){
+      const seconds=(Date.now()-old.at)/1000
+      if(seconds>0)data.flows=data.devices.map(row=>{
+         const prev=old.devices.find(v=>v[0]===row[0])
+         return [1,2].map(n=>prev&&row[n]>=prev[n]?(row[n]-prev[n])/seconds/1048576:null)
+      })
+   }
+   if(op==='copies'&&data.copies){
+     for(const row of data.copies){
+        const prev=old?.copies?.find(a=>a.path===row.path&&a.sha===row.sha)
+        if(row.modified&&prev?.modified===row.modified&&prev.size===row.size)row.verified??=prev.verified
+     }
+   }
+   inspector.set(key,{...(data.log||op==='disk'&&data.error?old:{}),scanId:old?.scanId,...(op==='health'&&!data.error?{}:data),at:Date.now()})
+ }
+ if(s.page===4&&category===2)repaint(true)
+ if(here&&data&&!labPending){
+    if(op==='homeCopy'&&data.saved&&s.sub===7)labFetch('copies')
+ }
+ if(s.page===2&&!setupOpen&&!storePage){
+   if(data&&!labPending&&$('#wbScroll'))wbBoot()
+   if(data!==null&&!labPending&&labKey(labOp())!==key&&!labData(labOp()).at&&labOp()!=='disk')labFetch(labOp())
+   if(machine===raw(s.d))repaint((data!==null&&(op==='host'||op==='config')&&op===labOp())||s.sub===4&&['folder','disk','cache','browse','erase'].includes(op)||s.sub===7&&['copies','homeCopy'].includes(op))
+ }
+}
+setInterval(()=>{
+ if(s.page!==2||labFrozen||document.hidden||storePage||setupOpen||s.freeze||$('#overlay')?.children.length)return
+ const op=labOp()
+ if(['io','net','journal','allLogs'].includes(op)&&Date.now()-(labData(op).at||0)>9000)labFetch(op)
+},3000)
+const labTitle=(icon,title,sub='')=>'<div class="labTitle">'+I(icon,16)+esc(title)+'<small class="push">'+esc(sub)+'</small></div>'
+const labStats=items=>'<div class="labStats">'+items.map(([t,v,c])=>'<div><small>'+esc(t)+'</small><b style="color:'+(c||'var(--fg)')+'">'+esc(v)+'</b></div>').join('')+'</div>'
+const labMeter=(n,c='var(--accent)')=>'<div class="meter"><div style="width:'+Math.min(100,Math.max(0,n||0))+'%;background:'+c+'"></div></div>'
+const labTabs=labels=>'<div class="stepbar">'+labels.map((v,i)=>btn('labTab:'+i,esc(v),'action '+(labPrefs().tab===i?'current':''))).join('')+'</div>'
+const labCell=(v,action='',color='')=>{
+ const text=String(v??'—'),attr=tip(text)+(color?' style="color:'+color+'"':'')
+ return action?btn(action,esc(text),'',attr):'<span '+attr+'>'+esc(text)+'</span>'
+}
+function labStatus(op){
+ const x=labData(op),busy=labPending===labKey(op)
+ const msg=busy?(op==='homeCopy'?T('Archiving /home…','Архивация /home…'):op==='erase'?T('Deleting…','Удаление…'):T('Collecting data…','Сбор данных…')):x.error?({
+  backup:T('Archive incomplete. Check free space and read permissions. Incomplete files have a .partial suffix.','Архив не завершён. Проверьте место на диске и права чтения. У неполных архивов расширение .partial.'),
+  timeout:T('Scan timed out. Try a smaller folder.','Время анализа истекло. Попробуйте папку меньшего размера.'),
+   busy:T('Another operation is running. Refresh shortly.','Идёт другая операция. Обновите позже.'),
+  python:T('Check that Python 3 is installed and the distribution is running.','Проверьте наличие Python 3 и работу дистрибутива.'),
+  docker:T('The local Docker Desktop Linux engine is unavailable.','Локальный движок Linux Docker Desktop недоступен.'),
+  unavailable:op==='erase'?T('Object changed, protected path or partial deletion. Refresh the folder before retrying.','Объект изменился, путь защищён или удаление завершилось частично. Перечитайте папку перед повтором.'):op==='folder'?T('Cannot edit this folder. Use your home directory and remove only empty folders.','Проверьте права. Изменять можно только свой домашний каталог, удалять только пустые папки.'):op==='hosts'?T('Check IP, local name, file permissions and refresh.','Проверьте адрес, имя, доступ к файлу и обновите список.'):T('Data unavailable or the file changed. Refresh and retry.','Нет доступа к данным или файл изменился. Обновите и повторите.')
+ }[x.error]||T('Operation failed. Refresh to check the current state.','Ошибка операции. Обновите данные для проверки.')):
+ x.at?T('Updated','Обновлено')+' · '+new Date(x.at).toLocaleTimeString():''
+ return msg?'<div class="labStatus '+(x.error?'labWarn':'')+'">'+esc(msg)+'</div>':''
+}
+function labTable(head,cols,records,filters=[],tools='',empty=''){
+ const f=labPrefs()
+ let data=records.filter(x=>(!f.filter||x.filter===f.filter)&&x.cells.join(' ').toLowerCase().includes(f.q.toLowerCase()))
+ if(f.sort>=0)data.sort((a,b)=>{
+   const x=(a.keys||a.cells)[f.sort],y=(b.keys||b.cells)[f.sort]
+   return (f.reverse?-1:1)*(num(x)&&num(y)?x-y:String(x??'').localeCompare(String(y??''),undefined,{numeric:true}))
+ })
+ labRows=data.slice(0,f.limit)
+ const search='<input class="field" id="labQuery" aria-label="'+tr('Filter')+'" placeholder="'+tr('Filter')+' · '+data.length+'" value="'+esc(f.q)+'">'
+ const menu=filters.length?select('labFilter',filters,f.filter,tr('Filter')):''
+ const header=head.map((v,i)=>v?btn('labSort:'+i,esc(v)+(f.sort===i?f.reverse?' ↓':' ↑':''),f.sort===i?'active':''):'<span></span>').join('')
+ const body=labRows.map((x,j)=>'<div class="labRow" data-labindex="'+j+'"'+(x.process?' data-labrow="'+esc(x.process)+'"':'')+'>'+x.cells.map((v,i)=>labCell(v,!x.passive&&i===(x.main||0)?'labDetail:'+j:'',x.colors?.[i])).join('')+
+    (head.at(-1)===''?'<div class="h">'+(x.actions||'')+'</div>':'')+'</div>').join('')
+ return '<div class="labBar">'+search+menu+tools+'</div><div class="box" style="--cols:'+cols+'"><div class="labRow labHead">'+header+'</div>'+
+  (body||'<div class="pad muted">'+esc(empty||T('No matching entries','Нет подходящих записей'))+'</div>')+
+  '<div class="labTail h muted">'+labRows.length+' / '+data.length+(data.length>labRows.length?btn('labMore',T('Show more','Показать ещё'),'action push'):'')+'</div></div>'
+}
+function labDetails(row){
+ if(!row)return
+ const detail=row.details||row.cells.map((v,n)=>[row.head?.[n]||String(n+1),v])
+ dialog(row.name||String(row.cells[row.main||0]),'<div class="pad" style="overflow-wrap:anywhere;user-select:text">'+facts(detail.map(([k,v])=>[esc(k),esc(v??'—')]))+'</div>',row.actions||'')
+}
+function labProblems(i){
+ const m=machines[i],d=info(i),list=[],v=m.disk||{},n=labData('net')
+ const add=(tab,title,details)=>list.push([tab,title,details])
+ if(m.running)for(const [part,tab,title] of [['net',3,tr('Network')],['journal',5,tr('Logs')],['copies',7,T('Backups','Копии')]]){
+    if(labData(part).error)add(tab,title,T('Data unavailable. Retry from the tab.','Нет данных. Повторите проверку во вкладке.'))
+ }
+ const failed=(d.units||[]).filter(x=>x.state==='failed')
+ if(m.running&&failed.length)add(1,T('Failed units','Сбои служб')+' · '+failed.length,failed.slice(0,3).map(u=>u.id).join(', '))
+ const missing=m.running&&d.units?(m.plan||[]).filter(p=>!p.optional&&d.units.some(x=>x.id===p.id&&x.state!=='active')):[]
+ if(missing.length)add(1,T('Startup checks','Проверить автозапуск'),missing.map(p=>p.id).join(', '))
+ if(m.paused)add(8,T('Recovery paused','Восстановление приостановлено'),pauseText(m))
+ if(v.freeMB!=null&&v.freeMB<8192)add(4,T('Low Windows disk space','На диске Windows мало места'),mem(v.freeMB))
+ if(m.running&&d.totalMB&&d.usedMB/d.totalMB>.88)add(4,T('Filesystem nearly full','Файловая система заполнена'),pct(d.usedMB/d.totalMB*100))
+ const trend=trajectory.get(m.name)||[]
+ if(trend.length>=8&&trend.at(-1)[1]-trend.at(-8)[1]>512)add(2,T('Memory grew by over 512 MB','Рост потребления памяти более 512 МБ'),T('Check processes by RSS','Отсортируйте процессы по RSS'))
+ if(m.running&&num(n.flags)&&n.flags!==15)add(3,T('Network checks incomplete','Есть неуспешные проверки сети'),T('Compare localhost, HTTP and the proxy.','Сверьте localhost, HTTP и прокси.'))
+ const journal=labData('journal').events||[],errors=journal.filter(e=>e[1]<=3)
+ if(errors.length&&m.running){
+    const hits=new Map()
+    for(const e of errors)hits.set(e[2],(hits.get(e[2])||0)+1)
+    const [source,count]=[...hits].sort((a,b)=>b[1]-a[1])[0]
+    add(5,T('Errors in the latest sample','Ошибки в последних событиях')+' · '+errors.length,source+' × '+count)
+ }
+ const copies=labData('copies').copies||[]
+ if(copies.some(c=>c.missing||c.verified===false))add(7,T('Check backup files','Проверьте резервные копии'),T('A file is missing or has changed.','Файл отсутствует или изменён.'))
+ const last=Math.max(0,...copies.map(c=>c.missing?0:c.modified||0))
+ if(last&&Date.now()-last>30*86400000)add(7,T('Last export is over 30 days old','Последнему экспорту больше 30 дней'),new Date(last).toLocaleDateString())
+ if(!archives.some(a=>a.machine===m.name)&&m.managed)add(7,T('No full export in Pulse','Нет полного экспорта в Pulse'),T('Create a TAR before disk operations.','Создайте TAR перед операциями с диском.'))
+ const check=m.running?btn('labHealth',I('refresh',14)+T('Check now','Проверить'),'action',labPending?'disabled':''):''
+ return '<div class="labTitle">'+I('shield',16)+T('Health and recommendations','Состояние и рекомендации')+' · '+list.length+'<div class="push h">'+labStatus('health')+check+'</div></div>'+
+ '<div class="box">'+(list.map(([tab,title,detail])=>hubLine(esc(title),ib('sub:'+tab,'right',T('Details','Подробнее')),esc(detail))).join('')||hubLine(T('No issues found in available data','В доступных данных проблем не найдено')))+'</div>'
+}
+function labNetwork(i){
+ const p=labPrefs()
+ const tabs=labTabs([T('Connections','Соединения'),T('Local names','Локальные имена'),T('Options','Параметры')])
+ if(!p.tab)return tabs+labConnections(i)
+ if(p.tab===2)return tabs+labConfig(true)
+ const d=labData('hosts'),head=[T('Host name','Имя узла'),'IP',tr('Source'),'']
+ const data=(d.entries||[]).map(([ip,name,owned],j)=>({
+   head,passive:true,cells:[name,ip,owned?'Pulse':'/etc/hosts'],host:[name,ip,owned,d.revision],
+   actions:owned?ib('labRemoveHost:'+j,'trash',T('Remove mapping','Убрать запись')):''
+ }))
+ return tabs+labStatus('hosts')+
+  '<div class="labStatus">'+T('A name maps to a local IP inside this distribution. WSL may regenerate /etc/hosts at startup. See Options.','Привязка имени к IP действует внутри дистрибутива. При запуске WSL может пересоздать /etc/hosts. См. «Параметры».')+'</div>'+
+  labTable(head,'1.4fr 1.25fr 1fr 32px',data,[],d.revision?btn('labAddHost',I('plus',15)+tr('Add'),'action accent'):'')
+}
+function labHostAction(k,i,d){
+ if(k==='labAddHost')return dialog(T('Local name','Локальное имя'),'<div class="opform">'+hubInput('alias',T('Host name','Имя узла'),'','app.test')+hubInput('address','IP','','127.0.0.1')+'</div>',btn('labSaveHost',tr('Add'),'action accent'))
+ if(k==='labRemoveHost'){
+   const [ip,name,owned]=d.entries[i]
+   if(owned)return labFetch('hosts',{action:'remove',ip,name,revision:d.revision})
+   return
+ }
+ const name=$('#hfalias').value.trim().toLowerCase(),ip=$('#hfaddress').value.trim()
+ if(!/^[a-z0-9][a-z0-9.-]{0,252}$/.test(name)||d.entries.some(r=>r[1].toLowerCase()===name))return $('#hfalias').focus()
+ if(!/^[a-f0-9:.]{2,45}$/i.test(ip))return $('#hfaddress').focus()
+ close();return labFetch('hosts',{action:'add',ip,name,revision:d.revision})
+}
+function labConnections(i){
+ const n=labData('net'),d=info(i),devices=n.devices||[],sockets=n.sockets||[]
+ const badge=(ok,title)=>'<span class="h">'+dot(ok?'var(--good)':'var(--warn)')+title+'</span>'
+ const checks=num(n.flags)?'<div class="labBar">'+[[3,'SSH · LAN'],[4,'HTTP'],[8,'HTTPS · '+T('proxy','прокси')]].map(([b,k])=>badge((n.flags&b)===b,k)).join('')+(typeof n.localHttp==='boolean'?badge(n.localHttp,'localhost'):'')+'</div>':''
+ const cards=devices.filter(row=>row[0]!=='lo').map(row=>{
+    const f=n.flows?.[devices.indexOf(row)]||[]
+    return '<div class="box pad">'+labTitle('lan',row[0],T('Errors','Ошибки')+' · '+(row[3]+row[4]))+
+     facts([[tr('Download'),rate(f[0])+' · '+mem(row[1]/1048576)],[tr('Upload'),rate(f[1])+' · '+mem(row[2]/1048576)]])+'</div>'
+ }).join('')
+ const netFacts='<div class="box pad">'+facts([['IP',esc((d.ip||[]).join(' ')||'—')],['DNS',esc(n.dns?.join(' · ')||'—')],[T('Route','Маршрут'),esc(n.routes?.[0]||'—')]])+'</div>'
+ const head=[T('Local address','Локальный адрес'),T('Peer','Удалённый адрес'),T('Protocol','Протокол'),tr('Status'),T('Process','Процесс'),'PID']
+ const data=sockets.map(([proto,state,local,peer,name,pid])=>{
+   const proc=children(did[i]).find(p=>p.pid===pid)
+   return {socket:true,cells:[local,peer,proto.toUpperCase(),state,name||'—',pid||'—'],filter:proto.startsWith('tcp')?1:2,head,
+     details:head.map((h,k)=>[h,[local,peer,proto,state,name,pid||'—'][k]]),actions:proc?btn('inspect:'+proc.id,tr('Process details'),'action'):''}
+ })
+ return labStatus('net')+checks+'<div class="labGrid">'+cards+netFacts+'</div>'+labTitle('lan',T('Ports and connections','Порты и соединения'),sockets.length+' · '+T('shared WSL network','общая сеть WSL'))+
+ labTable(head,'1.4fr 1.25fr .8fr .9fr 1fr .55fr',data,[tr('All'),'TCP','UDP'],btn('labRoutes',T('Routes','Маршруты'),'action'))+
+ (!n.sockets&&d.ports?.length?'<div class="labLog">'+esc(d.ports.join('\n'))+'</div>':'')
+}
+function labJournal(i){
+ const pref=labPrefs(),op=labOp(),d=labData(op),groups=new Map(),types=[T('Error','Ошибка'),T('Warning','Предупреждение'),T('Info','Сведения')]
+ for(const [stamp,prio,unit,msg] of d.events||[]){
+   const key=JSON.stringify([unit,prio,msg])
+   if(!groups.has(key))groups.set(key,{stamp,prio,unit,msg,n:0})
+   groups.get(key).n++
+ }
+ const head=[T('Time','Время'),T('Level','Уровень'),tr('Source'),T('Message','Сообщение'),'×']
+ const data=[...groups.values()].map(({stamp,prio,unit,msg,n})=>{
+   const level=prio<=3?1:prio===4?2:3
+   const u=info(i).units?.findIndex(x=>x.id.split('/').at(-1)===unit)??-1
+   return {logUnit:u>=0?info(i).units[u]:null,cells:[new Date(stamp).toLocaleTimeString(),types[level-1],unit,msg,n],keys:[stamp,prio,unit,msg,n],filter:level,main:3,name:unit,
+     colors:{1:['','var(--red)','var(--warn)','var(--sub)'][level]},details:[[T('Time','Время'),new Date(stamp).toLocaleString()],[tr('Source'),unit],[T('Message','Сообщение'),msg],['×',n]],
+     actions:u>=0?btn('labUnit:'+u,T('Service','Служба'),'action'):''}
+ })
+ for(const line of s.history.filter(x=>x.includes(raw(i))||x.includes('WSL Pulse Service'))){
+   data.push({cells:[line.slice(0,14),'Pulse','Windows',line.slice(15),1],head,main:3,filter:4})
+ }
+ return labTabs([T('Current boot','Текущая загрузка'),T('All boots','Все загрузки')])+labStatus(op)+
+ labTable(head,'1fr 1fr 1.25fr 2.45fr .42fr',data,[tr('All'),...types,'Pulse'])+
+ (!d.events&&info(i).logs?.length?'<div class="labLog">'+esc(info(i).logs.join('\n'))+'</div>':'')
+}
+const parentPath=path=>path.slice(0,path.lastIndexOf('/'))||'/'
+let selectedEntry=null
+const sizeText=n=>!num(n)?'—':n<1/1024?Math.round(n*1048576)+' B':n<1?round(n*1024)+' KB':n<100?round(n)+' MB':mem(n)
+const storageKey=machine=>JSON.stringify([machine,4])
+const directName=path=>path.split('/').pop()
+const canRemove=path=>path!=='/'&&!/^\/(proc|dev|sys|run|mnt)(\/|$)/.test(path)&&!/^\/(bin|boot|etc|home|lib|lib32|lib64|opt|root|sbin|srv|tmp|usr|var|lost\+found|media)$/.test(path)
+// Terminal DOM is mounted only in the active view. The emulator and ConPTY survive tab switches.
+const terminals=new Map(), consoles=new Map()
+let terminalSerial=0
+function termState(machine=raw(s.d)){
+ if(!consoles.has(machine))consoles.set(machine,{selected:0,dock:false,font:14,shell:0})
+ return consoles.get(machine)
+}
+const termList=()=>[...terminals.values()].filter(x=>x.machine===raw(s.d))
+const activeTerm=()=>termList().find(x=>x.id===termState().selected)||termList()[0]
+const termSend=(t,op,extra={})=>post('console',{id:t.id,op,...extra})
+const shells=['default','bash','zsh','sh']
+const quickCommands=['pwd','ls -la','cd ..','df -h','help','clear']
+function termView(docked=false){
+ const state=termState(),cur=activeTerm(),list=termList()
+ const tabs=list.map(t=>'<span class="wbTab '+(cur===t?'chosen':'')+'">'+btn('vtSelect:'+t.id,I('wsl',15)+esc(t.shell==='default'?T('Shell','Оболочка'):t.shell)+' · '+esc(directName(t.path)||'/'),'cut',tip(t.path))+ib('vtClose:'+t.id,'close',tr('Close'))+'</span>').join('')
+ return '<section id="termBox" class="'+(docked?'docked':'')+'"><div class="wbStrip">'+tabs+
+ ib('vtNew','plus',T('New terminal','Новый терминал'))+select('vtShell',[T('Default shell','По умолчанию'),'Bash','Zsh','sh'],state.shell,T('New session shell','Оболочка нового сеанса'))+
+ '<span class="push"></span>'+ib('vtSmaller','min',T('Smaller text','Уменьшить шрифт'))+ib('vtLarger','plus',T('Larger text','Увеличить шрифт'))+
+ (cur?ib('vtFolder','folder',T('Show current folder','Показать текущую папку')):'')+
+ ib('vtExpand',docked?'max':'dock',docked?T('Full terminal','Развернуть терминал'):T('Dock under files','Под файлами'))+
+ (docked?ib('vtHide','close',T('Hide console','Скрыть консоль')):'')+'</div>'+
+ '<div id="termSlot">'+(!cur?'<div class="h" style="justify-content:center;height:100%">'+btn('vtNew',I('wsl')+T('Open terminal','Открыть терминал'),'action accent')+'</div>':'')+'</div>'+
+ '<div class="wbNote">'+(cur&&!cur.ended?quickCommands.map((v,j)=>btn('vtInsert:'+j,v,'vtCommand',tip(T('Insert without running','Вставить без запуска')))).join(''):'')+'<span class="push" id="termHint">'+esc(cur?.status||T('Distribution user','Пользователь дистрибутива'))+'</span></div></section>'
+}
+function termMount(){
+ const t=activeTerm(),slot=$('#termSlot')
+ if(!slot||!t)return
+ if(t.node.parentNode!==slot)slot.replaceChildren(t.node)
+ if(!t.open){
+   t.term.open(t.node);t.open=true
+   t.fit=new FitAddon.FitAddon();t.term.loadAddon(t.fit)
+   t.observer=new ResizeObserver(()=>{if(t.node.isConnected)t.fit.fit()});t.observer.observe(t.node)
+   t.term.onResize(({cols,rows})=>{if(t.sent&&!t.ended)termSend(t,'resize',{cols,rows})})
+   t.term.onData(data=>{
+     if(t.ended||!t.sent)return
+     if(data.length>60000)return toast(T('Paste up to 60,000 characters','Вставляйте до 60 000 символов'))
+     for(let i=0;i<data.length;){
+        let end=Math.min(i+12000,data.length)
+        if(end<data.length&&/[\uD800-\uDBFF]/.test(data[end-1]))end--
+        termSend(t,'input',{data:data.slice(i,end)});i=end
+     }
+   })
+   t.term.onTitleChange(title=>{
+     const pid=/^wpid=(\d{1,9})$/.exec(title)
+     if(pid&&!t.pid)t.pid=pid[1]
+   })
+   t.term.attachCustomKeyEventHandler(ev=>{
+     if(ev.ctrlKey&&ev.shiftKey&&ev.code==='KeyC'&&t.term.hasSelection()){
+        if(ev.type==='keydown')document.execCommand('copy')
+        return false
+     }
+     if(ev.ctrlKey&&ev.shiftKey&&(ev.code==='KeyV'||ev.code==='KeyT'))return false
+     return true
+   })
+ }
+ t.term.options.fontSize=termState().font
+ t.fit.fit()
+ if(!t.sent){
+   t.sent=true
+   termSend(t,'open',{machine:t.machine,folder:t.path,shell:t.shell,cols:t.term.cols,rows:t.term.rows})
+ }
+ if(t.focus||s.sub===11){t.focus=false;t.term.focus()}
+}
+function vtOpen(path='~',dock=false){
+ if(!machines[s.d]?.running)return toast(tr('Distribution stopped'))
+ if(!window.Terminal||!window.FitAddon)return toast(T('Terminal renderer unavailable','Модуль консоли недоступен'))
+ if(terminals.size>=6)return toast(T('Close a terminal tab first (limit 6)','Закройте одну из шести вкладок терминала'))
+ close()
+ const state=termState(),id=++terminalSerial
+ const term=new Terminal({fontSize:state.font,fontFamily:'Cascadia Mono, Consolas, monospace',scrollback:1800,cursorBlink:true,allowTransparency:false,
+  theme:{background:'#1b1b1d',foreground:'#e7e8eb',cursor:'#66cdfc',selectionBackground:'#365466',green:'#66d497',blue:'#6bbcf3',brightBlue:'#8bd7ff'}})
+ const t={node:document.createElement('div'),id,path,machine:raw(s.d),shell:shells[state.shell],focus:true,term,status:T('Connecting…','Подключение…')}
+ t.node.className='vtScreen';terminals.set(id,t);state.selected=id;state.dock=dock
+ s.sub=dock?4:11;render()
+}
+function vtMessage(j){
+ const t=terminals.get(j.id)
+ if(!t){if(j.hex)post('console',{id:j.id,op:'ack'});return}
+ if(j.online){t.online=true;t.status=t.machine+' · '+T('Interactive session','Интерактивный сеанс')+' · Ctrl+Shift+C / Ctrl+V'}
+ if(j.hex){
+   const b=new Uint8Array(j.hex.length/2)
+   for(let i=0;i<b.length;i++)b[i]=parseInt(j.hex.slice(i*2,i*2+2),16)
+   t.term.write(b,()=>termSend(t,'ack'))
+ }
+ if(j.ended){t.ended=true;t.status=t.online?T('Session ended','Сеанс завершён'):T('Could not start shell. Check the directory and shell.','Не удалось запустить консоль. Проверьте путь и оболочку.')}
+ if(activeTerm()===t&&$('#termHint')&&(j.online||j.ended)){
+    $('#termHint').textContent=t.status
+    if(j.ended)for(const command of all('.vtCommand'))command.remove()
+ }
+}
+function vtAction(k,i){
+ const state=termState(),t=activeTerm()
+ if(k==='vtInsert'&&t&&!t.ended&&quickCommands[i]){t.term.focus();t.term.paste(quickCommands[i]);return}
+ if(k==='vtNew')return vtOpen(s.sub===4?labPrefs().anchor||'/':'~',s.sub===4)
+ if(k==='vtHere')return vtOpen(labPrefs().anchor||'/',true)
+ if(k==='vtToggle'&&!t)return vtOpen(labPrefs().anchor||'/',true)
+ if(k==='vtFolder'&&t){
+    if(s.sub===4)labPrefs().cwdRequest=true
+    if(t.pid&&!t.ended)return labFetch('location',{pid:t.pid})
+    if(t.path==='~')return labFetch('location')
+    return showCwd(t.path)
+ }
+ if(k==='vtClose'&&!terminals.get(i)?.ended){
+    return dialog(T('End terminal session?','Завершить сеанс терминала?'),T('This closes the shell and may interrupt its tasks.','Оболочка закроется. Её задачи могут прерваться.'),
+      btn('close',tr('Cancel'),'action')+btn('vtEnd:'+i,T('End session','Завершить'),'action danger'))
+ }
+ if(k==='vtEnd'||k==='vtClose'){
+    const x=terminals.get(i)
+    close();if(!x)return
+    if(!x.ended)termSend(x,'close')
+    x.observer?.disconnect();x.term.dispose();terminals.delete(i)
+    if(i===state.selected)state.selected=termList()[0]?.id||0
+    if(!termList().length)state.dock=false
+ }
+ if(k==='vtSelect')state.selected=i
+ if(k==='vtToggle')state.dock=!state.dock
+ if(k==='vtHide')state.dock=false
+ if(k==='vtExpand'){state.dock=true;s.sub=s.sub===4?11:4}
+ if(k==='vtSmaller'||k==='vtLarger')state.font=Math.min(25,Math.max(10,state.font+(k==='vtLarger'?1:-1)))
+ if(activeTerm())activeTerm().focus=true
+ render()
+}
+function showCwd(path){
+ s.sub=4;termState().dock=true
+ const p=initExplorer()
+ if(path!==p.anchor){
+    p.prev.push(wbHistory(p));p.next=[]
+    Object.assign(p,{anchor:path,open:new Set([path]),top:0,q:'',mark:'',floor:0,queue:[]})
+ }
+ p.files=true;p.pane='tree';p.requested=''
+ render()
+ wbPage(p,path)
+}
+// Per-distribution navigation. Tabs share fetched directory pages but keep independent views.
+const fileTabs=new Map()
+function initExplorer(){
+ const m=raw(s.d),p=labPrefs(),audit=labData('disk')
+ if(!fileTabs.has(m))fileTabs.set(m,{all:[p],pos:0,side:true,places:[],asked:false})
+ if(!p.initialized){
+    p.initialized=true;p.anchor=audit.folder||'/';p.pane='tree';p.open=new Set([p.anchor])
+    p.files=!audit.directories;p.pages=fileTabs.get(m).all[0].pages||new Map()
+    p.prev=[];p.next=[];p.top=0;p.sort=-1;p.q='';p.queue=[];p.floor=0
+ }
+ return p
+}
+const tabsFor=()=>fileTabs.get(raw(s.d))
+const wbName=path=>directName(path)||'/'
+const wbChild=(dir,name)=>dir==='/'?dir+name:dir+'/'+name
+const wbDir=row=>row[3]?.startsWith('d')||!row[3]||row[3]==='—'
+function wbPage(p,folder,reset=false){
+ if(!folder)return
+ if(labPending){if(!p.queue.includes(folder))p.queue.push(folder);return}
+ if(reset)p.pages.delete(folder)
+ if(p.pages.has(folder)||p.requested===folder)return
+ p.requested=folder
+ labFetch('browse',{folder})
+}
+function wbHistory(p){return {anchor:p.anchor,top:p.top,open:new Set(p.open),q:p.q,files:p.files,sort:p.sort,reverse:p.reverse}}
+function wbVisit(path,way=''){
+ const p=initExplorer()
+ if(labPending&&labPending!==labKey('browse'))return toast(T('Operation in progress','Операция ещё выполняется'))
+ if(way){
+   if(!p[way].length)return
+   p[way==='prev'?'next':'prev'].push(wbHistory(p));Object.assign(p,p[way].pop())
+ }else if(path!==p.anchor){
+   p.prev.push(wbHistory(p));if(p.prev.length>50)p.prev.shift()
+   p.next=[];Object.assign(p,{anchor:path,open:new Set([path]),top:0,q:''})
+ }
+ p.floor=0;p.queue=[];p.pane='tree';p.requested='';p.mark=''
+ wbRefresh(true);wbPage(p,p.anchor)
+}
+function wbSelect(n){
+ const tabs=tabsFor()
+ if(!tabs.all[n]||labPending&&labPending!==labKey('browse'))return
+ tabs.pos=n;labState.set(storageKey(raw(s.d)),tabs.all[n])
+ const p=initExplorer()
+ wbRefresh(true);wbPage(p,p.anchor)
+}
+function wbNew(path){
+ const tabs=tabsFor()
+ if(labPending&&labPending!==labKey('browse'))return
+ if(tabs.all.length>=10)return toast(T('Close a tab first','Сначала закройте вкладку'))
+ const p={pages:initExplorer().pages}
+ tabs.all.push(p);tabs.pos=tabs.all.length-1
+ labState.set(storageKey(raw(s.d)),p);initExplorer()
+ Object.assign(p,{anchor:path,open:new Set([path]),files:true})
+ wbRefresh(true);wbPage(p,path)
+}
+function wbIndex(p){
+ const root=p.anchor,scan=labData('disk'),values=new Map()
+ for(const row of scan.directories||[])if(root==='/'||row[0]===root||row[0].startsWith(root+'/'))values.set(row[0],row)
+ if(!values.has(root))values.set(root,[root,null,'—','d'])
+ for(const [parent,page] of p.pages){
+    if(root!=='/'&&parent!==root&&!parent.startsWith(root+'/'))continue
+    if(scan.directories&&!page.more){
+       const live=new Set(page.entries.map(x=>x[0]))
+       for(const name of values.keys())if(name!==root&&parentPath(name)===parent&&!live.has(name))values.delete(name)
+    }
+    for(const row of page.entries){
+       const prior=values.get(row[0])
+       if(wbDir(row))values.set(row[0],[row[0],prior?.[1],row[2],row[3],prior?.[4],row[5]])
+       else if(p.files)values.set(row[0],row)
+    }
+ }
+ const dirs=p.treeRows=[...values.values()],byParent=new Map(),index=p.index=new Map(dirs.map(([path],j)=>[path,j]))
+ const q=p.q.toLowerCase(),show=new Set([root])
+ for(let i=0;i<dirs.length;i++){
+    const path=dirs[i][0]
+    if(path===root)continue
+    const parent=parentPath(path)
+    if(!byParent.has(parent))byParent.set(parent,[])
+    byParent.get(parent).push(i)
+    if(q&&path.toLowerCase().includes(q)){
+       let cur=path
+       while(cur!==root&&cur!=='/'){show.add(cur);cur=parentPath(cur)}
+    }
+ }
+ p.flat=[]
+ function visit(path,depth){
+    const children=byParent.get(path)||[]
+    if(p.sort>=0)children.sort((a,b)=>Number(wbDir(dirs[b]))-Number(wbDir(dirs[a]))||
+      (p.reverse?-1:1)*(p.sort===1?(dirs[a][1]??-1)-(dirs[b][1]??-1):String(dirs[a][p.sort]).localeCompare(String(dirs[b][p.sort]))))
+    let max=0
+    for(const id of children)max=Math.max(max,dirs[id][1]||0)
+    for(const id of children){
+       const x=dirs[id],name=x[0]
+       if(q&&!show.has(name))continue
+       const expanded=wbDir(x)&&(!!q||p.open.has(name))
+       p.flat.push({id,path:name,depth,expanded,max})
+       if(expanded)visit(name,depth+1)
+    }
+    if(p.pages.get(path)?.more)p.flat.push({id:index.get(path),path,depth,more:true})
+ }
+ p.children=byParent
+ visit(root,0)
+}
+const wbHeight=34
+function wbRows(p,animate=false){
+ const box=$('#wbScroll'),canvas=$('#wbCanvas')
+ if(!box||!canvas||!p.flat)return
+ const prev=new Map([...canvas.children].map(el=>[el.dataset.key,el]))
+ const height=Math.max(p.floor||0,p.flat.length*wbHeight)
+ canvas.style.height=height+'px'
+ if(Math.abs(box.scrollTop-p.top)>1)box.scrollTop=p.top
+ const start=Math.max(0,Math.floor(box.scrollTop/wbHeight)-6),end=Math.min(p.flat.length,start+Math.ceil((box.clientHeight||410)/wbHeight)+13)
+ const motion=animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+ for(let k=start;k<end;k++){
+    const {id,path,depth,expanded,max,more}=p.flat[k],key=(more?'more':'row')+path
+    const old=prev.get(key),el=old||document.createElement('div')
+    prev.delete(key)
+    const y=k*wbHeight,last=Number(el.dataset.y)
+    el.dataset.y=y;el.dataset.key=key;el.style.top=y+'px'
+    const row=p.treeRows[id]
+    let html
+    if(more){
+       el.className='wbMore';html=btn('labNextFiles:'+id,T('Load more','Загрузить ещё')+' · '+esc(wbName(path)),'action')
+    }else{
+       el.dataset.folder=path
+       el.className='wbRow wbColumns'+(p.mark===path?' wbMark':'')
+       const [,size,user,mode,estimate]=row,folder=wbDir(row),busy=p.requested===path
+       const arrow=folder?btn('labFolder:'+id,I(busy?'refresh':'right',13),'wbArrow'+(busy?' spin':'')+(expanded?' expanded':''),tip((expanded?T('Collapse ','Свернуть '):T('Expand ','Раскрыть '))+wbName(path))+' aria-expanded="'+!!expanded+'"'):'<span style="width:23px;flex:none"></span>'
+       const icon=folder?'folder':mode?.startsWith('l')?'link':'file'
+       html='<div class="h wbName" style="padding-left:'+Math.min(96,depth*14)+'px">'+arrow+
+         btn('wbOpen:'+id,I(icon,16)+'<span class="cut">'+esc(wbName(path))+'</span>','h '+(folder?'wbDir':'wbFile'),tip(path))+'</div>'+
+         '<div class="wbSize">'+(estimate?'≥ ':'')+sizeText(size)+(num(size)&&max?labMeter(size*100/max):'')+'</div>'+
+         '<span class="wbOwn cut" '+tip(user||'—')+'>'+esc(user||'—')+'</span><code>'+esc(mode||'—')+'</code>'+ib('labFolderMenu:'+id,'more',T('Actions','Действия'))
+    }
+    if(el._html!==html){el.innerHTML=html;el._html=html}
+    if(!old)canvas.appendChild(el)
+    if(motion&&(!old||last!==y))el.animate(old?[{transform:'translateY('+Math.max(-120,Math.min(120,last-y))+'px)'},{transform:'none'}]:[{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],{duration:135,easing:'ease-out'})
+ }
+ for(const el of prev.values())el.remove()
+}
+function wbNote(p){
+ const audit=labData('disk')
+ if(labPending===labKey('disk'))return T('Scanning','Анализ')+' · '+(audit.scanned||0)+' · '+(audit.seconds||0)+' '+tr('s')+btn('labCancelScan',tr('Stop'),'action push')
+ if(labPending)return T('Working…','Выполняется…')
+ const skipped=p.pages.get(p.anchor)?.skipped
+ return '<span class="cut" '+tip(p.anchor)+'>'+esc(p.anchor)+'</span><span class="push"></span>'+
+ (audit.cancelled?T('Stopped · ','Остановлено · '):audit.partial?T('Partial · ','Частично · '):'')+
+ (skipped?T('Hidden ','Скрыто ')+skipped+' · ':'')+T('Rows ','Строк ')+p.flat.filter(x=>!x.more).length
+}
+function wbTree(animate=false){
+ const p=initExplorer()
+ if(!$('#wbScroll'))return
+ wbIndex(p);wbRows(p,animate)
+ $('#wbStatus').innerHTML=wbNote(p)
+}
+function wbCrumbs(p){
+ const parts=p.anchor.split('/').filter(Boolean)
+ p.paths=['/']
+ return ib('wbCrumb:0','drive','/')+parts.map((n,j)=>{
+    const path='/'+parts.slice(0,j+1).join('/')
+    p.paths.push(path)
+    return I('right',12)+btn('wbCrumb:'+(j+1),esc(n),'cut',tip(path))
+ }).join('')
+}
+function wbPin(path){
+ const tabs=tabsFor(),list=tabs.places
+ if(list.includes(path))tabs.places=list.filter(x=>x!==path)
+ else if(list.length<24)list.push(path)
+ else return toast(T('Up to 24 favorites','До 24 избранных папок'))
+ post('favorites',{machine:raw(s.d),paths:tabs.places})
+ tabs.side=true;wbRefresh()
+}
+function wbPlaces(p){
+ const tabs=tabsFor(),m=machines[s.d],d=info(s.d)
+ p.shortcuts=[['/','drive',T('Root','Корень')],['/home','userUnit',T('Home directories','Пользователи')],['/var/log','list',tr('Logs')],['/etc','settings',T('Configuration','Конфигурация')],['/var/cache','copies',T('Cache','Кэш')]]
+ const link=([path,icon,title],i)=>btn('wbPlace:'+i,I(icon,15)+'<span class="cut">'+esc(title)+'</span>',p.anchor===path?'wbChosen':'',tip(path))
+ const pinned=tabs.places.map(path=>[path,'pin',wbName(path)])
+ p.shortcuts.push(...pinned)
+ return '<div class="wbPlaces"><small>'+T('Quick access','Быстрый доступ')+'</small>'+btn('wbHome',I('house',15)+T('Home','Домашняя'))+p.shortcuts.slice(0,5).map(link).join('')+
+ (pinned.length?'<small>'+T('Favorites','Избранное')+'</small>'+pinned.map((row,i)=>link(row,i+5)).join(''):'')+
+ '<div class="wbDrive" '+tip(m.disk?.location||'VHDX')+'>'+I('drive',14)+' WSL · '+mem(m.disk?.vhdMB)+labMeter(d.totalMB?d.usedMB/d.totalMB*100:0)+'<small>'+mem(d.usedMB)+' / '+mem(d.totalMB)+'</small></div></div>'
+}
+function wbFiles(){
+ const p=initExplorer(),tabs=tabsFor()
+ wbIndex(p)
+ const nav=(act,icon,hint,enabled)=>btn(act,I(icon,16),'ib',tip(hint)+(enabled?'':' disabled'))
+ const title=(k,text,cls='')=>btn('wbSort:'+k,esc(text)+(p.sort===k?I(p.reverse?'down':'up',12):''),cls)
+ const cache=p.pane==='cache'
+ return '<div class="wbStrip">'+tabs.all.map((x,j)=>'<div class="wbTab '+(p===x?'chosen':'')+'">'+btn('wbTab:'+j,I('folder',15)+'<span class="cut">'+esc(wbName(x.anchor))+'</span>','',tip(x.anchor))+(tabs.all.length>1?ib('wbClose:'+j,'close','Close'):'')+'</div>').join('')+
+ ib('wbNew','plus',T('New tab','Новая вкладка'))+'<span class="push"></span>'+ib('vtToggle','dock',T('Toggle terminal panel','Нижняя панель терминала'),termState().dock?'current':'')+'</div>'+
+ '<div class="h wbPath">'+nav('wbBack','left',T('Back','Назад'),p.prev.length)+nav('wbForward','right',T('Forward','Вперёд'),p.next.length)+nav('labUp','up',T('Parent folder','Выше'),p.anchor!=='/')+
+ '<div class="h wbCrumbs">'+wbCrumbs(p)+'</div>'+ib('labReloadDir','refresh',tr('Refresh'))+
+ '<label class="h search">'+I('search',15)+'<input id="labQuery" autocomplete="off" placeholder="'+T('Search loaded items','Поиск в загруженных')+'" value="'+esc(p.q)+'"></label></div>'+
+ '<div class="wbTools">'+ib('wbSide','panel',T('Quick access','Быстрый доступ'),tabs.side?'current':'')+
+ btn('labShowFiles',I('file',14)+T('Files','Файлы'),p.files?'current':'',tip(p.files?T('Hide files','Скрыть файлы'):T('Show files','Показать файлы'))+' aria-pressed="'+!!p.files+'"')+
+ ib('wbPin','pin',T('Toggle favorite','В избранное или убрать'),tabs.places.includes(p.anchor)?'current':'')+
+ btn('wbMkdir',I('plus',15)+T('Folder','Папка'))+
+ btn('labDisk',I('tree',15)+T('Sizes','Размеры'),'',tip(T('Measure this folder','Измерить текущую папку'))+(labPending?' disabled':''))+
+ btn(cache?'labBackTree':'labCache',I('brush',15)+(cache?T('Back to files','К файлам'):T('Cleanup','Очистка')),cache?'current':'',tip(T('Cache and logs','Кэш и журналы')))+
+ '<span class="push"></span>'+btn('vtHere',I('wsl',16)+T('Terminal','Терминал'),'',tip(T('Open a session here','Открыть сеанс здесь')))+ib('wbDisk','more',T('Disk operations','Операции с диском'))+'</div>'+
+ (cache?'<div class="wbClean">'+cachePanel()+'<div class="h">'+btn('wbCleanSelected','','action accent',' id="wbSelection" disabled')+btn('labClean:recommended',T('Recommended cleanup','Очистить рекомендуемое'),'action')+'</div></div>':
+ '<div class="wbBody '+(tabs.side?'':'wbNarrow')+'">'+(tabs.side?wbPlaces(p):'')+
+ '<div class="wbTable"><div class="wbColumns wbHead">'+title(0,tr('Name'))+title(1,T('Size','Размер'))+title(2,T('Owner','Владелец'),'wbOwn')+title(3,T('Permissions','Права'),'wbMode')+'<span></span></div>'+
+ '<div id="wbScroll"><div id="wbCanvas"></div></div><div class="wbNote" id="wbStatus">'+wbNote(p)+'</div></div></div>')
+}
+function wbMount(){
+ wbMount.resize?.disconnect()
+ const grip=$('#vtGrip')
+ if(grip){
+   const state=termState(),box=$('#diskResults')
+   const adjust=y=>{
+      const delta=Math.max(136-(innerHeight*.46-211),Math.min(y,innerHeight*.54-446))
+      box.style.setProperty('--shift',delta+'px')
+      state.delta=delta
+      if($('#wbScroll'))wbRows(initExplorer())
+   }
+   adjust(state.delta||0)
+   grip.onpointerdown=e=>{
+      if(e.button)return
+      const start=e.clientY,old=state.delta
+      grip.setPointerCapture(e.pointerId)
+      grip.onpointermove=ev=>adjust(old+ev.clientY-start)
+      grip.onlostpointercapture=()=>grip.onpointermove=null
+   }
+   grip.ondblclick=()=>adjust(0)
+   grip.onkeydown=e=>{
+     if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+        e.preventDefault();adjust(state.delta+(e.key==='ArrowUp'?-14:14))
+     }
+   }
+ }
+ if($('#wbScroll')){
+    const p=initExplorer(),scroll=$('#wbScroll')
+    wbRows(p)
+    wbMount.resize=new ResizeObserver(()=>{if(scroll.isConnected)wbRows(p)})
+    wbMount.resize.observe(scroll)
+    scroll.onscroll=()=>{
+       if(!scroll.isConnected)return
+       p.top=scroll.scrollTop
+       if(p.floor>p.top+scroll.clientHeight)p.floor=p.top+scroll.clientHeight
+       wbRows(p)
+    }
+ }
+ if($('#wbSelection')){
+    for(const input of all('[data-clean]'))input.onchange=wbTotal
+    wbTotal()
+ }
+ termMount()
+}
+function wbTotal(){
+ const rows=all('[data-clean]:checked'),button=$('#wbSelection')
+ const sum=rows.reduce((n,el)=>n+(labData('cache').items.find(x=>x.key===el.dataset.clean)?.size||0),0)
+ button.disabled=!rows.length||!!labPending
+ button.textContent=T('Clean selected','Очистить выбранное')+' · '+T('up to ','до ')+sizeText(sum)
+}
+function wbRefresh(transition=false){
+ const host=$('#wbFiles')
+ if(!host)return
+ host.innerHTML=wbFiles();wbMount()
+ if(transition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)host.querySelector('.wbTable')?.animate([{opacity:.55},{opacity:1}],{duration:120})
+}
+function wbBoot(){
+ wbMount()
+ if(!$('#wbFiles'))return
+ const p=initExplorer(),tabs=tabsFor()
+ if(!tabs.asked){tabs.asked=true;post('favorites',{machine:raw(s.d)})}
+ if(!labPending&&(!labData('disk').directories||p.files)&&p.pane==='tree')wbPage(p,p.anchor)
+}
+function wbDisk(i){
+ const m=machines[i],disk=m.disk||{}
+ if(!m.running)return hubLine(T('A verified TAR export is required before changes.','Перед изменениями будет проверена копия TAR.'),hButton('compact')+hButton('move'))+reportHub()
+ const result=hub.result?.machine===m.name&&['audit','clean','trim','compact','move'].includes(hub.result.op)
+ return '<div id="diskResults" class="'+(termState().dock?'wbSplit':'')+'">'+
+ (result||['trim','compact','move'].includes(hub.active)?reportHub():'')+
+ '<div id="wbFiles">'+wbFiles()+'</div>'+(termState().dock?'<div id="vtGrip" role="separator" tabindex="0" '+tip(T('Drag to resize · double-click to reset','Перетащите для изменения высоты · двойной щелчок для сброса'))+'></div>'+termView(true):'')+'</div>'
+}
+let exportDrag=null
+R.addEventListener('pointerdown',e=>{
+ const el=e.target.closest('.wbName .wbDir,.wbName .wbFile')
+ if(el&&e.button===0)exportDrag={x:e.clientX,y:e.clientY,machine:raw(s.d),folder:el.closest('[data-folder]').dataset.folder}
+})
+R.addEventListener('pointermove',e=>{
+ if(!exportDrag||e.buttons!==1){exportDrag=null;return}
+ if(Math.hypot(e.clientX-exportDrag.x,e.clientY-exportDrag.y)<9)return
+ const {machine,folder}=exportDrag;exportDrag=null
+ post('dragFile',{machine,folder})
+})
+R.addEventListener('pointerup',()=>exportDrag=null)
+R.addEventListener('dragover',e=>{
+ if(e.target.closest('#wbFiles')&&e.dataTransfer.types.includes('Files')){
+    e.preventDefault();e.dataTransfer.dropEffect='copy'
+    $('#wbScroll')?.classList.add('receiving')
+ }
+})
+R.addEventListener('dragleave',e=>{if(!e.relatedTarget?.closest?.('#wbFiles'))$('#wbScroll')?.classList.remove('receiving')})
+R.addEventListener('drop',e=>{
+ if(!e.dataTransfer.types.includes('Files'))return
+ e.preventDefault()
+ $('#wbScroll')?.classList.remove('receiving')
+ if(!e.target.closest('#wbScroll')||labPending||$('#overlay').children.length)return
+ const files=e.dataTransfer.files
+ if(files.length!==1||!window.chrome.webview.postMessageWithAdditionalObjects)return toast(T('Drop a single Windows file','Перетащите один файл Windows'))
+ const f=files[0],p=labPrefs(),row=e.target.closest('[data-folder]')?.dataset.folder
+ const destination=row&&wbDir(p.treeRows[p.index.get(row)])?row:p.anchor
+ window.chrome.webview.postMessageWithAdditionalObjects({cmd:'workspace',machine:raw(s.d),op:'fileop',action:'import',name:f.name,destination},[f])
+})
+R.addEventListener('auxclick',e=>{
+ const path=e.target.closest('[data-folder]')?.dataset.folder
+ if(e.button===1&&path&&wbDir(labPrefs().treeRows[labPrefs().index.get(path)])){e.preventDefault();wbNew(path)}
+})
+document.addEventListener('keydown',e=>{
+ if($('#overlay')?.children.length)return
+ if(e.target.closest?.('#termBox')){
+    if(e.ctrlKey&&e.shiftKey&&e.code==='KeyT'){e.preventDefault();vtAction('vtNew')}
+    e.stopImmediatePropagation();return
+ }
+ if(!$('#wbScroll'))return
+ if(e.ctrlKey&&e.code==='KeyF'){e.preventDefault();e.stopImmediatePropagation();$('#labQuery').focus()}
+ if(e.altKey&&['ArrowLeft','ArrowRight','ArrowUp'].includes(e.code)){
+    e.preventDefault();handle(({ArrowLeft:'wbBack',ArrowRight:'wbForward',ArrowUp:'labUp'})[e.code])
+ }
+},false)
+function wbDetails(x){
+ const rows=[
+  [T('Path','Путь'),x.path],[T('Type','Тип'),x.dirs!=null?T('Directory','Папка'):x.target?T('Symbolic link','Ссылка'):T('File','Файл')],
+  [T('Target','Цель'),x.target],
+  [T('Owner','Владелец'),(x.owner||'—')+' · UID '+x.uid],[T('Group','Группа'),(x.group||'—')+' · GID '+x.gid],
+  [T('Permissions','Права'),x.mode+' · '+x.permissions],['Inode · '+T('links','ссылок'),x.inode+' · '+x.links],
+  [T('Modified','Изменён'),x.modified],[T('Accessed','Последнее чтение'),x.accessed],[T('Metadata changed','Изменение метаданных'),x.metadata]
+ ]
+ const stat=labPrefs().treeRows?.find(o=>o[0]===x.path)
+ if(x.dirs!=null)rows.splice(2,0,[T('Direct children','На этом уровне'),T('Folders ','Папок ')+x.dirs+T(' · Files ',' · Файлов ')+x.files+T(' · Links ',' · Ссылок ')+x.symlinks],
+   [T('Size (last scan)','Размер по анализу'),num(stat?.[1])?(stat[4]?'≥ ':'')+sizeText(stat[1]):T('Not measured','Не измерен')])
+ else rows.splice(2,0,[T('Size','Размер'),sizeText(x.bytes/1048576)+' · '+x.bytes.toLocaleString()+' B'],[T('Allocated','Выделено'),sizeText(x.allocated/1048576)])
+ pickedFolder=pickedText=x.path
+ dialog(wbName(x.path),'<div class="wbProps">'+rows.filter(r=>r[1]!=null).map(([label,v])=>'<span>'+label+'</span><b>'+esc(typeof v==='number'?new Date(v*1000).toLocaleString():v)+'</b>').join('')+'</div>',
+   copyItem(T('Copy path','Копировать путь'))+(x.dirs!=null?btn('labBranch',T('Measure size','Измерить размер'),'action'):x.mode?.startsWith('-')?btn('wbPreview',T('View text','Читать текст'),'action'):''))
+}
+function wbReceive(op,machine,data){
+ const key=labKey(op,machine),p=labState.get(storageKey(machine)),here=s.page===2&&raw(s.d)===machine&&!storePage&&!setupOpen
+ if(!data){
+    labPending=key
+    if(op==='disk'){inspector.set(key,{scanId:Date.now()});if(p){p.sort=1;p.reverse=true}}
+    if(p&&op==='cache')p.pane='cache'
+ }else{
+    if(!data.scanning&&key===labPending)labPending=''
+    if(op==='browse')for(const tab of fileTabs.get(machine)?.all||[])tab.requested=''
+    if(data.error){
+       if(here)toast(({exists:T('Name already in use','Это имя уже занято'),permission:T('Linux user does not have permission','Недостаточно прав у пользователя Linux'),busy:T('Another operation is running','Дождитесь окончания операции'),python:T('Check WSL and Python 3','Проверьте WSL и Python 3')})[data.error]||T('Access denied or item changed. Refresh this folder.','Нет доступа или объект изменился. Обновите папку.'))
+    }else if(op==='location'){
+       if(here&&[4,11].includes(s.sub)){
+          if(s.sub===11||termState().dock&&p?.cwdRequest)showCwd(data.folder)
+          else wbVisit(data.folder)
+          if(p)p.cwdRequest=false
+       }
+       return
+    }else if(!p){
+       if(op==='disk')inspector.set(key,{...data,at:Date.now()})
+       return
+    }else if(op==='detail'||op==='preview'){
+       if(here&&s.sub===4&&!$('#overlay').children.length){
+          if(op==='detail')wbDetails(data)
+          else if(data.binary||data.text==null)toast(T('No text preview available','Нет текстового представления'))
+          else dialog(wbName(data.path),'<pre class="wbText">'+esc(data.text)+'</pre>'+(data.truncated?'<small>'+T('First 64 KiB only','Первые 64 КиБ')+'</small>':''))
+       }
+    }else if(op==='browse'){
+       const prev=p.pages.get(data.folder)
+       p.pages.delete(data.folder)
+       p.pages.set(data.folder,{...data,entries:data.offset&&prev?[...prev.entries,...data.entries]:data.entries})
+       if(p.pages.size>64)for(const path of p.pages.keys())if(!p.open.has(path)){p.pages.delete(path);break}
+       // Only the visible tab can enqueue the next read.
+    }else if(op==='cache'||op==='disk'){
+       inspector.set(key,{...data,scanId:inspector.get(key)?.scanId,at:Date.now()})
+       if(op==='cache')p.pane='cache'
+    }else if(op==='fileop'||op==='erase'||op==='folder'){
+       const source=data.removed||(['move','rename'].includes(data.changed)?data.source:'')||(data.changed==='rmdir'?data.folder:'')
+       const disk=inspector.get(labKey('disk',machine))
+       if(source){
+          const keep=path=>path!==source&&!path.startsWith(source+'/')
+          if(disk?.directories)disk.directories=disk.directories.filter(row=>keep(row[0]))
+          for(const [path,page] of p.pages){
+             if(!keep(path))p.pages.delete(path)
+             else page.entries=page.entries.filter(x=>keep(x[0]))
+          }
+       }
+       if(data.changed==='mkdir'&&disk?.directories&&!disk.directories.some(r=>r[0]===data.folder))disk.directories.push([data.folder,null,'—','—'])
+       const parent=parentPath(data.folder||source)
+       if(data.folder&&op==='fileop')p.pages.delete(parent)
+       if(here&&s.sub===4){
+          if(source&&(p.anchor===source||p.anchor.startsWith(source+'/')))wbVisit(parentPath(source))
+          else if(op==='fileop'||p.pages.has(parent)){
+             p.open.add(parent);p.mark=data.folder||''
+             labFetch('browse',{folder:parent})
+          }
+          toast(T('Done. Refresh sizes after changes.','Готово. Для актуальных размеров повторите анализ.'))
+       }
+    }
+ }
+ if(!here||s.sub!==4||!p){
+    if(data&&!labPending&&$('#wbScroll'))wbBoot()
+    return
+ }
+ if(data&&!labPending&&p.queue?.length&&p.pane==='tree'){
+    while(p.queue.length){
+       const task=p.queue.shift(),dir=task.reload||task
+       if(p.open.has(dir)&&(task.reload||!p.pages.has(dir))){
+          p.requested=dir;labFetch('browse',{folder:dir});break
+       }
+    }
+ }
+ if($('[data-a="labDisk"]'))$('[data-a="labDisk"]').disabled=!!labPending
+ if(op==='cache'||op==='disk'&&!data?.scanning)wbRefresh()
+ else if(['detail','preview','location'].includes(op)){if($('#wbStatus'))$('#wbStatus').innerHTML=wbNote(p)}
+ else wbTree(!!data&&!data.scanning)
+}
+function wbAction(k,i,e){
+ const p=initExplorer(),tabs=tabsFor(),row=p.treeRows?.[i],path=row?.[0]
+ if(k==='wbCleanSelected'){
+    const action=all('[data-clean]:checked').map(el=>el.dataset.clean).join(',')
+    if(action)return labFetch('cache',{action})
+    return
+ }
+ if(k==='wbTab')return wbSelect(i)
+ if(k==='wbClose'){
+    if(labPending&&labPending!==labKey('browse')||tabs.all.length<2)return
+    tabs.all.splice(i,1)
+    return wbSelect(Math.min(tabs.pos-(i<tabs.pos?1:0),tabs.all.length-1))
+ }
+ if(k==='wbNew')return wbNew(p.anchor)
+ if(k==='wbTabHere'){close();return wbNew(pickedFolder)}
+ if(k==='wbBack'||k==='wbForward')return wbVisit(null,k==='wbBack'?'prev':'next')
+ if(k==='wbSide'){tabs.side=!tabs.side;return wbRefresh()}
+ if(k==='wbPin')return wbPin(p.anchor)
+ if(k==='wbPinEntry'){close();return wbPin(pickedFolder)}
+ if(k==='wbCrumb')return wbVisit(p.paths[i])
+ if(k==='wbPlace')return wbVisit(p.shortcuts[i][0])
+ if(k==='wbHome'){p.cwdRequest=false;return labFetch('location')}
+ if(k==='wbSort'){p.reverse=p.sort===i?!p.reverse:i===1;p.sort=i;p.top=0;p.floor=0;return wbRefresh()}
+ if(k==='wbOpen'&&row){
+    if(wbDir(row))return wbVisit(path)
+    pickedFolder=path;return labFetch(row[3].startsWith('-')?'preview':'detail',{folder:path})
+ }
+ if(k==='wbDetail'||k==='wbPreview'){close();return labFetch(k==='wbDetail'?'detail':'preview',{folder:pickedFolder})}
+ if(k==='wbRun'){close();return vtOpen(wbDir(selectedEntry)?pickedFolder:parentPath(pickedFolder),true)}
+ if(k==='wbDisk'){
+    const disk=machines[s.d].disk||{}
+    return dialog(T('Disk operations','Операции с диском'),
+       hubLine('VHDX · '+mem(disk.vhdMB),'',esc(disk.location||''))+
+       hubLine('TRIM',btn('wbTrim','TRIM','action'),T('Marks unused blocks. Files are preserved. The VHDX may not shrink.','Отмечает свободные блоки. Файлы сохраняются. Размер VHDX может остаться прежним.'))+
+       hubLine(T('Compact or move','Сжать или перенести'),btn('wbStop',tr('Stop'),'action'),T('Stop the distribution, then choose the operation and create a TAR backup.','Сначала остановите дистрибутив, затем выберите операцию и создайте копию TAR.')))
+ }
+ if(k==='wbTrim'||k==='wbStop'){close();return k==='wbTrim'?hubAction('trim',''):handle('power:'+s.d)}
+ if(k==='wbMkdir'){pickedFolder=p.anchor;return handle('labMkdir')}
+ if(['wbCopy','wbMove','wbRename'].includes(k)){
+    const name=wbName(pickedFolder),dest=parentPath(pickedFolder)
+    const verb=k==='wbCopy'?T('Copy','Копировать'):k==='wbMove'?T('Move','Переместить'):T('Rename','Переименовать')
+    const form=hubInput('entryName',tr('Name'),k==='wbCopy'?name+'.copy':name)+(k==='wbRename'?'':hubInput('dest',T('Destination folder','Папка назначения'),p.anchor))
+    return dialog(verb,'<p class="wbText">'+esc(pickedFolder)+'</p><div class="opform">'+form+'</div><small>'+T('Linux user permissions. Existing items will not be overwritten.','С правами пользователя Linux. Существующие файлы не перезаписываются.')+'</small>',
+      btn('close',tr('Cancel'),'action')+btn('wbSubmit:'+['wbCopy','wbMove','wbRename'].indexOf(k),verb,'action accent'))
+ }
+ if(k==='wbSubmit'){
+    const name=$('#hfentryName').value,destination=$('#hfdest')?.value||parentPath(pickedFolder)
+    if(!name||name.includes('/')||name==='.'||name==='..'||!destination.startsWith('/'))return toast(T('Check name and path','Проверьте имя и путь'))
+    close();return labFetch('fileop',{action:['copy','move','rename'][i],name,destination,folder:pickedFolder,revision:selectedEntry[5]})
+ }
+}
+function folderMenu(path,e){
+ const p=labPrefs(),row=p.treeRows?.[p.index?.get(path)]
+ if(!row)return
+ selectedEntry=row;p.mark=path;wbRows(p)
+ pickedFolder=pickedText=path
+ const folder=wbDir(row),edit=!!row[5]&&canRemove(path)&&!labPending
+ let menu=(folder?item('labExplore','folder',T('Open in Pulse Explorer','Открыть в проводнике Pulse'))+
+  item('wbTabHere','plus',T('Open in new tab','В новой вкладке'))+
+  item('wbPinEntry','pin',tabsFor().places.includes(path)?T('Unpin','Убрать из избранного'):T('Add to favorites','В избранное')):
+  item('labParent','folder',T('Open containing folder','Открыть папку файла'))+(row[3]?.startsWith('-')?item('wbPreview','file',T('View text','Просмотр текста')):''))+
+  item('wbRun','wsl',T('Terminal here','Терминал здесь'))+item('wbDetail','about',T('Properties','Сведения'))+
+  copyItem(T('Copy path','Копировать путь'))+
+  (folder?item('labBranch','tree',T('Analyze this folder','Анализ этой папки'))+item('labMkdir','plus',T('New subfolder','Создать подпапку')):'')
+ if(edit)menu+=item('wbRename','edit',T('Rename','Переименовать'))+(!row[3]?.startsWith('l')?item('wbCopy','copies',T('Copy to…','Копировать в…')):'')+
+  item('wbMove','external',T('Move to…','Переместить в…'))+item('labErase','trash',T('Delete permanently…','Удалить навсегда…'),'danger')
+ else if(folder&&!row[5]&&parentPath(path).startsWith('/home/'))menu+=item('labRmdir','trash',T('Remove empty folder','Удалить пустую папку'))
+ pop(menu,e)
+}
+function folderAction(k,i,e){
+ const p=initExplorer(),path=p.treeRows?.[i]?.[0]
+ if(k==='labBrowse')return wbVisit('/')
+ if(k==='labUp')return wbVisit(parentPath(p.anchor))
+ if(k==='labReloadDir'){
+    if(labPending)return
+    p.requested=p.anchor
+    p.queue=[...p.open].filter(dir=>dir!==p.anchor).map(dir=>({reload:dir}))
+    return labFetch('browse',{folder:p.anchor})
+ }
+ if(k==='labExplore'||k==='labParent'){close();p.files=true;return wbVisit(k==='labParent'?parentPath(pickedFolder):pickedFolder)}
+ if(k==='labShowFiles'){
+    p.files=!p.files
+    if(p.files){
+       const need=[...p.open].filter(name=>!p.pages.has(name))
+       if(need.length){p.queue=need.slice(1);wbPage(p,need[0])}
+    }else p.queue=[]
+    return wbRefresh()
+ }
+ if(k==='labNextFiles'&&path){
+    const more=p.pages?.get(path)?.more
+    if(more)return labFetch('browse',{folder:path,offset:String(more)})
+    return
+ }
+ if(k==='labFolder'){
+    if(!path)return
+    const box=$('#wbScroll')
+    if(p.open.has(path)){
+       p.open.delete(path)
+       if(box.scrollTop>0)p.floor=box.scrollTop+box.clientHeight
+    }else{
+       p.open.add(path)
+       if(!p.pages.has(path)&&(p.files||!p.children.has(path))){
+          if(labPending||p.requested){if(!p.queue.includes(path))p.queue.push(path)}
+          else wbPage(p,path)
+       }
+    }
+    return wbTree(true)
+ }
+
+ if(k==='labFolderMenu')return folderMenu(path,e)
+ if(k==='labErase'){
+    const dir=selectedEntry[3]?.startsWith('d')
+    return dialog(dir?T('Delete folder and contents','Удалить папку со всем содержимым'):T('Delete file or link','Удалить файл или ссылку'),
+     '<p class="labWarn">'+T('Permanent deletion as Linux root. No recycle bin. Links are not followed.','Безвозвратно, от root Linux, без корзины. Ссылки удаляются без перехода к цели.')+'</p>'+
+     '<p style="overflow-wrap:anywhere;user-select:text">'+esc(raw(s.d)+' · '+pickedFolder)+'</p><div class="opform">'+
+     hubInput('confirmEntry',T('Type the exact name','Введите имя в точности')+' · '+directName(pickedFolder))+'</div>',
+     btn('close',tr('Cancel'),'action')+btn('labEraseConfirm',T('Continue','Продолжить'),'action danger'))
+ }
+ if(k==='labEraseConfirm'){
+    const box=$('#hfconfirmEntry'),confirm=box.value
+    if(confirm!==directName(pickedFolder)){box.focus();box.setCustomValidity(T('Name does not match','Имя не совпадает'));box.reportValidity();box.oninput=()=>box.setCustomValidity('');return}
+    close();return labFetch('erase',{folder:pickedFolder,revision:selectedEntry[5],confirm})
+ }
+ if(k==='labMkdir')return dialog(T('New subfolder','Новая подпапка'),'<div class="opform">'+hubInput('directory',pickedFolder)+'</div>',btn('labCreate',tr('Add'),'action accent'))
+ if(k==='labCreate'){
+    const name=$('#hfdirectory').value.trim()
+    if(!name||name.includes('/')||name==='.'||name==='..'||name.length>255)return $('#hfdirectory').focus()
+    close();return pickedFolder.startsWith('/home/')?labFetch('folder',{action:'mkdir',folder:pickedFolder,name}):labFetch('fileop',{action:'mkdir',destination:pickedFolder,name})
+ }
+ if(k==='labRmdir'){
+   close();return labFetch('folder',{action:'rmdir',folder:parentPath(pickedFolder),name:directName(pickedFolder)})
+ }
+ const folder=k==='labBranch'?pickedFolder:p.anchor
+ close()
+ if(folder!==p.anchor){p.prev.push(wbHistory(p));p.next=[];p.anchor=folder;p.top=0;p.open=new Set([folder]);p.q=''}
+ p.pane='tree';wbRefresh()
+ return labFetch('disk',{folder})
+}
+const cacheLabel=key=>({
+ pacman:T('Pacman cache · read only','Кэш Pacman · только просмотр'),apt:T('APT package archives','Архивы пакетов APT'),dnf:T('DNF cache','Кэш DNF'),zypper:T('Zypper packages','Пакеты Zypper'),
+ journal:T('systemd journal · total','Журнал systemd · всего'),rotated:T('Old compressed system logs','Старые сжатые журналы системы')
+})[key]
+function cacheMenu(key,e){
+ const row=labData('cache').items?.find(x=>x.key===key)
+ if(!row)return
+ pickedText=row.path
+ pop(copyItem(T('Copy path','Копировать путь'))+(!labPending&&!row.failed&&!row.readOnly?item('labClean:'+key,'trash',T('Clean this category','Очистить категорию'),'danger'):''),e)
+}
+function cachePanel(){
+ const d=labData('cache')
+ const rows=(d.items||[]).map(row=>{
+   const note=row.key==='journal'?T('Archived data older than 14 days only','Только архивы старше 14 дней'):
+      row.key==='rotated'?T('Selected .gz logs older than 14 days','Выбранные журналы .gz старше 14 дней'):T('Downloads only','Только скачанные пакеты')
+   const check='<input type="checkbox" data-clean="'+esc(row.key)+'" aria-label="'+esc(cacheLabel(row.key))+'" '+(row.failed||row.readOnly||labPending?'disabled':'checked')+'>'
+   return '<div class="cacheItem" data-cache="'+esc(row.key)+'">'+check+hubLine(I(row.key==='journal'||row.key==='rotated'?'file':'folder',15)+' '+cacheLabel(row.key),
+    '<span>'+(row.failed?'<span class="labWarn">'+tr('Failed')+'</span>':sizeText(row.size)+(num(row.after)?' → '+sizeText(row.after):''))+'</span>'+ib('labCacheMenu:'+row.key,'more',T('Actions','Действия')),esc(row.path)+' · '+note)+'</div>'
+ }).join('')
+ return labTitle('drive',T('Cache and logs','Кэш и журналы'))+labStatus('cache')+
+    (rows?'<div class="box">'+rows+'</div>':d.items?T('No supported categories','Поддерживаемых категорий нет'):'')+
+    '<p class="labStatus">'+T('Right-click a category to clean it. Active journals, installed packages and home directories are retained. The journal total includes active data.','ПКМ по строке для выборочной очистки. Активные журналы, установленные пакеты и домашние папки сохраняются. Общий размер журнала включает активные записи.')+'</p>'
+}
+function labPackages(){
+ const d=labData('packages'),head=[T('Package','Пакет'),T('Version','Версия'),T('Installed size','Размер на диске')]
+ const results=hub.result,available=results?.op==='packages'&&results.ok&&results.machine===raw(s.d)
+ const tabs=labTabs([T('Installed','Установленные'),T('Available updates','Доступные обновления')])
+ if(labPrefs().tab){
+    const labels=[T('Package and candidate version','Пакет и доступная версия')]
+    const lines=available?(results.rows||[]).filter(v=>v.trim()&&!/^Listing\.\.\./.test(v)):[]
+    return tabs+labTable(labels,'1fr',lines.map(v=>({head:labels,passive:true,cells:[v]})),[],hButton('packages')+hButton('upgrade'),
+      available?T('No updates in the local index','В локальном индексе обновлений нет'):T('Check the local package index','Проверьте локальный индекс пакетов'))
+ }
+ return tabs+((labData('files').error||labPending===labKey('files'))?labStatus('files'):'')+labTitle('copies',T('Package inventory','Установленные пакеты'),[d.manager,d.total].filter(Boolean).join(' · '))+labStatus('packages')+
+ labTable(head,'1.4fr 1.4fr 1fr',(d.packages||[]).map(([name,v,size])=>({head,passive:true,pkg:name,cells:[name,v,mem(size)],keys:[name,v,size]})),[],hButton('packages')+hButton('upgrade'))
+}
+function labCopies(i){
+ const d=labData('copies'),m=machines[i]
+ const list=d.copies||archives.filter(a=>a.machine===m.name)
+ const records=list.map(a=>{
+   const j=archives.findIndex(b=>b.path===a.path&&b.machine===a.machine&&b.sha===a.sha)
+   const status=a.missing?T('Missing','Файл не найден'):a.verified===true?'SHA-256 ✓':a.verified===false?T('Hash mismatch','Хэш не совпал'):'SHA-256'
+   return hubLine(esc(a.path),j<0||a.missing?'':ib('labVerify:'+j,'shield',T('Verify SHA-256','Проверить SHA-256'))+(a.verified===false?'':hButton('import',j)),esc([status,mem(a.size),a.modified?new Date(a.modified).toLocaleString():''].filter(Boolean).join(' · ')))
+ }).reverse().join('')
+ const copy=labData('homeCopy'),dest=d.archiveFolder||'%LOCALAPPDATA%\\WSL Pulse\\Backups'
+ const tasks=s.rules.map((r,j)=>{
+    if(r.graph||r.machine!==m.name||r.script!==1||![r.a,r.next].includes(4))return ''
+    return hubLine(esc(r.name),ib('labEditBackup:'+j,'settings',tr('Edit'))+sw('enabled:'+j,r.on,r.name),
+       esc((r.t===1?T('Every day','Каждый день')+' · '+r.time:tr(triggers[r.t]))+' · '+tr(conds[r.c])))
+ }).join('')
+ const homes=(d.homes||[]).map(x=>hubLine(esc(x.name),sizeText(x.size),x.partial?T('Incomplete or in progress','Неполный или ещё создаётся'):'')).join('')
+ return labTitle('copies',T('Full distribution · TAR','Весь дистрибутив · TAR'),list.length)+
+ '<div class="box">'+hubLine(T('Manual export','Ручной экспорт'),m.running?btn('power:'+i,tr('Stop'),'action'):hButton('export')+hButton('clone'),
+ T('Stop in Pulse, choose Export and enter a new .tar path on Windows. Includes Linux files, packages and configuration. External mounts are excluded.','Остановите через Pulse, выберите экспорт и укажите путь к новому .tar в Windows. Включает файлы Linux, пакеты и конфигурацию. Без внешних дисков.'))+
+ hubLine(T('Restore as a new distribution','Восстановить как новый дистрибутив'),hButton('import'),T('Import a TAR with a new name. The original stays in place.','Импортируйте TAR с новым именем. Исходная система сохранится.'))+records+'</div>'+
+ labStatus('copies')+
+ labTitle('folder',T('Home directories · TAR.GZ','Домашние папки · TAR.GZ'))+
+ '<div class="box">'+hubLine('/home',m.running?btn('labHomeNow',T('Back up now','Создать сейчас'),'action',labPending||hub.active?'disabled':''):btn('power:'+i,tr('Start'),'action'),
+ T('Uses Linux user permissions. Unreadable files can prevent completion. Extract individual files with an archiver. Time limit 15 min.','Права пользователя Linux. Недоступные файлы могут помешать завершению. Извлекайте файлы архиватором. Лимит 15 минут.'))+
+ hubLine('<span class="storageDest">'+esc(dest)+'</span>'+(num(d.availableMB)?'<br><small>'+T('Free','Свободно')+' · '+sizeText(d.availableMB)+'</small>':''),ib('labCopyDest','copies',T('Copy path','Копировать путь')),
+ T('One new archive per run. No automatic deletion. Latest 25 archives from this version.','Каждый запуск создаёт новый архив. Автоудаления нет. Показаны последние 25 архивов этой версии.'))+
+ (labPending===labKey('homeCopy')||copy.error?labStatus('homeCopy'):copy.saved?hubLine(T('Saved','Сохранено'),'',esc(copy.saved)):'')+homes+'</div>'+
+ labTitle('time',T('Schedule · /home','Расписание · /home'))+
+ '<div class="box">'+hubLine(T('Daily · Windows local time','Ежедневно · время Windows'),btn('labBackup',T('Add schedule','Добавить расписание'),'action'),
+ T('Pulse and the distribution must be running at the selected time. Missed runs are skipped. The rule also appears in Automations.','В выбранное время Pulse и дистрибутив должны работать. Пропущенные запуски не переносятся. Правило также видно в автоматизациях.'))+tasks+'</div>'
+}
+function scheduleHome(){
+ const name=raw(s.d)
+ dialog(T('Daily backup','Ежедневная копия')+' · '+name,
+ '<div class="opform"><label>'+T('Time on this PC','Время на этом ПК')+'<input id="homeTime" class="field" type="time" value="09:00" required></label></div>'+
+ '<p>/home → <span style="overflow-wrap:anywhere">'+esc(labData('copies').archiveFolder||'%LOCALAPPDATA%\\WSL Pulse\\Backups')+'</span></p>'+
+ '<small>'+T('Runs only while Pulse and this distribution are running. Each archive uses additional Windows disk space.','Только при работающих Pulse и дистрибутиве. Каждая копия занимает дополнительное место на диске Windows.')+'</small>',
+ btn('close',tr('Cancel'),'action')+btn('labSaveBackup',tr('Save'),'action accent'))
+}
+const cleanKinds=()=>[
+ ['cleanImages',T('Dangling images','Образы без тегов'),T('Remove untagged images not referenced by containers.','Удаляет образы без тегов, на которые не ссылаются контейнеры.')],
+ ['cleanCache',T('Build cache','Кэш сборки'),T('Remove unused build cache. Future builds may take longer.','Очищает невостребованный кэш. Следующие сборки могут занять больше времени.')],
+ ['cleanNetworks',T('Unused networks','Свободные сети'),T('Remove custom networks that have no connected containers.','Удаляет пользовательские сети без подключённых контейнеров.')]
+]
+function dockerTools(d){
+ const result=d.operation?hubLine(dot(d.changed?'var(--good)':'var(--warn)')+' '+(d.changed?T('Completed','Выполнено'):T('Not removed. Check dependencies or Docker permissions.','Не удалено. Проверьте зависимости и права Docker.')),'',esc(d.summary||'')):''
+ return '<div class="stepbar">'+cleanKinds().map(([op,title,hint],j)=>btn('labPrune:'+j,I('trash',15)+title,'action',tip(hint)+(labPending?' disabled':''))).join('')+'</div>'+result
+}
+function dockerRemove(row,confirm=false){
+ const resource=row.resource
+ if(!resource||!row.remove)return
+ if(row.remove==='removeVolume'&&!confirm){
+   return dialog(T('Delete Docker volume','Удалить том Docker'),'<div class="opform">'+hubInput('volume',T('Type the exact volume name to delete its data','Введите точное имя тома, чтобы удалить его данные'),'',resource)+'<small style="overflow-wrap:anywhere">'+esc(resource)+'</small></div>',btn('close',tr('Cancel'),'action')+btn('labVolumeConfirm',T('Continue','Продолжить'),'action danger'))
+ }
+ if(confirm&&$('#hfvolume')?.value!==resource)return $('#hfvolume')?.focus()
+ close();labFetch('docker',{action:row.remove,resource,...(confirm?{confirm:resource}:{})})
+}
+function labDocker(){
+ const pref=labPrefs(),d=labData('docker'),tabs=[T('Containers','Контейнеры'),T('Images','Образы'),T('Volumes','Тома'),T('Networks','Сети')]
+ const which=['containers','images','volumes','networks'][pref.tab],values=d[which]||[]
+ const head=[[tr('Name'),tr('Status'),'CPU','RAM',T('Ports','Порты'),''],[T('Repository','Репозиторий'),'Tag',T('Size','Размер'),'ID'],[tr('Name'),T('Driver','Драйвер'),T('Scope','Область')],[tr('Name'),T('Driver','Драйвер'),T('Scope','Область'),'ID']][pref.tab]
+ const data=values.map((row,i)=>{
+    const info=d.stats?.find(x=>x.ID===row.ID||x.Name===row.Names)||{}
+    const states={running:tr('Running'),paused:T('Paused','На паузе'),exited:tr('Stopped'),restarting:T('Restarting','Перезапуск'),created:T('Created','Создан')}
+    const cells=[[row.Names,states[row.State]||row.State,info.CPUPerc,info.MemUsage,row.Ports],[row.Repository,row.Tag,row.Size,row.ID],[row.Name,row.Driver,row.Scope],[row.Name,row.Driver,row.Scope,row.ID]][pref.tab]
+    const controls=row.State==='running'?[['pause','pause'],['restart','refresh'],['stop','stop']]:row.State==='paused'?[['unpause','play']]:[['start','play']]
+    const labels={start:tr('Start'),stop:tr('Stop'),pause:tr('Pause'),unpause:tr('Resume'),restart:T('Restart','Перезапустить'),logs:tr('Logs')}
+    const actions=pref.tab||d.error?'':[...controls,['logs','file']].map(([verb,icon])=>ib('labDocker:'+verb+':'+i,icon,labels[verb])).join('')
+    const resource=pref.tab===2?row.Name:row.ID
+    const remove=d.error||!resource||!pref.tab||pref.tab===3&&['bridge','host','none'].includes(row.Name)?'':['','removeImage','removeVolume','removeNetwork'][pref.tab]
+    return {head,cells,actions,resource,remove,details:pref.tab?[...cells.map((v,k)=>[head[k],v]),...(row.CreatedAt?[[T('Created','Создан'),row.CreatedAt]]:[]),...(row.Digest?[['Digest',row.Digest]]:[])]:[['ID',row.ID],[T('Image','Образ'),row.Image],[tr('Status'),row.Status],['CPU',info.CPUPerc],['RAM',info.MemUsage],[tr('Network'),info.NetIO],[T('Ports','Порты'),row.Ports]]}
+ })
+ return labTitle('copies','Docker Desktop',T('Local Linux engine · shared by distributions','Локальный движок Linux · общий для дистрибутивов'))+labStatus('docker')+
+ (d.error?hubLine(T('Check Docker Desktop and WSL integration','Проверьте Docker Desktop и интеграцию WSL'),btn('startSetup',T('Set up','Настроить'),'action')):'')+
+ (d.error?'':dockerTools(d))+
+ labTabs(tabs.map((x,j)=>x+' · '+(d[['containers','images','volumes','networks'][j]]?.length??'—')))+
+ labTable(head,['1.1fr .8fr .65fr 1.1fr 1fr 114px','1.5fr 1fr .7fr 1fr','2fr 1fr 1fr','1fr 1fr 1fr 1fr'][pref.tab],data)+
+ componentPanel('docker')+
+ (d.log&&!pref.tab?labTitle('file',tr('Logs'),d.container.slice(0,12))+'<pre class="labLog">'+esc(d.log.join('\n')||'—')+'</pre>':'')
+}
+function labConfig(networkOnly=false){
+ const host=!networkOnly&&labPrefs().tab,op=host?'host':'config',d=labData(op)
+ const inputs=host?[['memory',tr('Memory'),'8GB'],['processors',T('Logical processors','Логические процессоры'),'4'],['swap',T('Swap size','Размер подкачки'),'2GB'],['localhostforwarding','localhostForwarding']]:
+ [['boot.systemd','systemd'],['automount.enabled',T('Mount Windows drives','Подключать диски Windows')],['network.generateResolvConf','DNS · resolv.conf'],['interop.enabled',T('Windows interop','Запуск программ Windows')],['interop.appendWindowsPath','Windows PATH'],['network.generateHosts',T('Generate /etc/hosts at start','Создавать /etc/hosts при запуске')]]
+ return (networkOnly?'<div class="labStatus">'+T('DNS and host files are generated on the next launch when enabled. Switching generation off leaves you responsible for the file.','При включении WSL создаёт файлы DNS и имён при следующем запуске. После отключения файлы нужно поддерживать вручную.')+'</div>':labTabs(['/etc/wsl.conf','.wslconfig']))+labStatus(op)+
+ hubLine(host?T('All WSL 2 distributions','Все дистрибутивы WSL 2'):dist[s.d],'',host?T('Apply one setting at a time. Leave limits empty to reset. Takes effect after restarting WSL 2.','Применяйте по одному параметру. Для сброса лимита очистите поле. Изменения вступят в силу после перезапуска WSL 2.'):T('Changes take effect after restarting the distribution.','Изменения вступят в силу после перезапуска дистрибутива.'))+
+ (d.values&&!d.error?'<div class="box">'+inputs.map(([field,label,example],j)=>{
+    if(networkOnly&&!field.startsWith('network.'))return ''
+    const value=d.values[field]||''
+   const input=example?'<input id="labSetting'+j+'" aria-label="'+esc(label)+'" class="field" placeholder="'+example+'" value="'+esc(value.toUpperCase())+'">':select('labSetting'+j,[T('Default','По умолчанию'),tr('Enabled'),tr('Disabled')],['','true','false'].indexOf(value),label)
+   return hubLine(esc(label),input+ib('labSet:'+j,'tick',tr('Apply')),esc(field))
+ }).join('')+'</div>':'')
+}
+function labTasks(i){
+ const io=labData('io'),list=children(did[i]),head=[tr('Name'),'PID',T('User','Пользователь'),'CPU','RSS',T('Disk I/O','Диск I/O'),'']
+ const ancestors=new Map(list.map(x=>[x.pid,x]))
+ const tree=labPrefs().tab===1
+ const levels=new Map()
+ const path=x=>{
+   if(levels.has(x.pid))return levels.get(x.pid)
+   let p=x,t=[x.pid];while(t.length<15&&ancestors.has(p.ppid)&&!t.includes(p.ppid)){t.unshift(p.ppid);p=ancestors.get(p.ppid)}
+   levels.set(x.pid,t);return t
+ }
+ if(tree)list.slice().forEach(path)
+ const data=(tree?list.slice().sort((a,b)=>path(a).join('.').localeCompare(path(b).join('.'),undefined,{numeric:true})):list).map(x=>{
+   const name=info(i).procs?.find(p=>p.pid===x.pid)?.exe||x.exe
+   const counts=io.io?.[x.pid],bytes=counts?.[0]===name?counts.slice(1):[]
+   const total=bytes.length?bytes[0]+bytes[1]:null
+   return {head,process:x.id,cells:[(tree?'└ '.repeat(Math.min(5,path(x).length-1)):'')+name,x.pid,x.user,pct(x.cpu),mem(x.mem),num(total)?mem(total/1048576):'—'],keys:[name,x.pid,x.user,x.cpu,x.mem,total],
+    actions:ib('inspect:'+x.id,'panel',tr('Process details')),details:[[tr('Name'),name],['PID',x.pid],['PPID',x.ppid],[T('User','Пользователь'),x.user],['CPU',pct(x.cpu)],['RSS',mem(x.mem)],[T('Read / write','Чтение / запись'),bytes.map(v=>mem(v/1048576)).join(' / ')||'—']]}
+ })
+ return labTabs([tr('Processes'),T('Process tree','Дерево процессов')])+labStatus('io')+labTable(head,'1.6fr .7fr 1fr .75fr .9fr 1fr 30px',data)+'<div class="labStatus">'+T('Disk reads and writes since process start, where accessible.','Чтение и запись на диск с запуска процесса, если доступны.')+'</div>'
+}
+function labUnits(i){
+ const d=info(i),head=[T('Service','Служба'),tr('Status'),tr('Startup'),'']
+ const data=(d.units||[]).map((u,j)=>({unit:u,passive:true,cells:[(machines[i].watch?.includes(u.id)?'★ ':'')+u.id,u.state,u.start],head,
+  filter:u.state==='failed'?3:u.state==='active'?1:2,colors:{1:u.state==='failed'?'var(--red)':u.state==='active'?'var(--good)':''},
+  actions:ib('labUnit:'+j,'more',T('Actions','Действия'))+ib('svc:'+i+':'+j,u.state==='active'?'stop':'play',tr(u.state==='active'?'Stop':'Start'))}))
+ return labTable(head,'2fr 1fr 1fr 60px',data,[tr('All'),tr('Running'),tr('Stopped'),T('Failed','Сбой')],btn('manage:5',tr('Manage services'),'action'))
+}
+function workspacePage(){
+ const i=s.d,m=machines[i],d=info(i),on=m.running,managed=m.managed&&m.name.toLowerCase()!=='docker-desktop'
+ if(m.name.toLowerCase()==='docker-desktop')s.sub=9
+ else if(s.sub===9)s.sub=0
+ const labels=['Summary','Services','Processes','Network','Storage','Logs',T('Packages','Пакеты'),T('Backups','Копии'),T('Manage','Управление'),'Docker',T('Configuration','Конфигурация'),T('Terminal','Терминал')].map(tr)
+ const icons=['overview','services','list','lan','drive','file','copies','time','settings','appWindow','edit','wsl']
+ const docker=m.name.toLowerCase()==='docker-desktop'
+ const active=[7,10].includes(s.sub)?8:s.sub
+ const nav=managed?'<div class="labNav">'+[0,1,2,3,4,11,5,6,8].map(n=>btn('sub:'+n,I(icons[n],15)+esc(labels[n]),active===n?'current':'')).join('')+'</div>'+
+    (active===8?'<div class="stepbar labManage">'+[8,7,10].map(n=>btn('sub:'+n,I(icons[n],14)+(n===8?T('Operations','Операции'):esc(labels[n])),'action '+(s.sub===n?'current':''))).join('')+'</div>':''):''
+ const action=managed?btn('power:'+i,I(on?'stop':'play',14)+tr(on?'Stop':'Start'),'action')+ib('dm:'+i,'more','Distribution actions'):''
+ const pause=(s.sub===5||s.sub===3&&!labPrefs().tab)?ib('labPause',labFrozen?'play':'pause',tr(labFrozen?'Resume':'Pause')):''
+ const compact=managed&&[4,11].includes(s.sub)
+ const top='<div class="h labTop">'+logo(ds[i],compact?21:26)+(compact?select('wbOS',machines.map(x=>x.name),i,tr('Distribution')):'<h3>'+dist[i]+'</h3>')+status(i)+'<div class="push h">'+pause+ib('labRefresh','refresh',tr('Refresh'))+action+'</div></div>'
+ let body=''
+ if(docker)body=labDocker()
+ else if(!managed)body=hubLine(T('Managed externally','Управляется другим приложением'))
+ else if(s.sub===0){
+   body=(m.paused?hubLine(pauseText(m),btn('resumeHold:'+i,tr('Resume'),'action')):'')+
+   '<div class="labGrid"><div class="box pad">'+labTitle('chip',tr('System'))+facts([['Kernel',esc(d.kernel?.[0]||'—')],['Uptime',on?uptime(i):'—'],['Services',on?serviceCount(i):'—'],['IP',esc(d.ip?.[0]||'—')]])+'</div>'+
+   '<div class="box pad">'+labTitle('startup',tr('Startup'),(m.delay??0)+' '+tr('s'))+toggleLine('Start at sign-in','Windows','start:'+i,s.autostart[i])+toggleLine('Keep running',pauseText(m),'keep:'+i,s.keep[i])+'</div></div>'+
+   labProblems(i)+labTitle('services',T('Startup profile','Профиль запуска'))+'<div class="box">'+profile(i)+'</div>'
+ }else if(!on&&![4,7,8,9,10].includes(s.sub))body=hubLine(tr('Distribution stopped'),btn('power:'+i,tr('Start'),'action'),T('Monitoring never wakes a stopped machine.','Мониторинг не запускает остановленную ОС.'))
+ else if(s.sub===1)body=labUnits(i)
+ else if(s.sub===2)body=labTasks(i)
+ else if(s.sub===3)body=labNetwork(i)
+ else if(s.sub===4)body=wbDisk(i)
+ else if(s.sub===11)body=termView()
+ else if(s.sub===5)body=labJournal(i)
+ else if(s.sub===6)body=labPackages()
+ else if(s.sub===7)body=labCopies(i)
+ else if(s.sub===8)body=hubTab(i)
+ else if(s.sub===10)body=labConfig()+(!on&&!labPrefs().tab?hubLine(tr('Distribution stopped'),btn('power:'+i,tr('Start'),'action')):'')
+ return '<section class="box lab '+(compact?'wbPage':'')+'">'+top+(managed&&!compact?dSummary(i):'')+nav+'<div class="labBody">'+body+'</div></section>'
+}
+let pickedText='',pickedFolder='',pickedRow=null
+const copyItem=(title=T('Copy','Копировать'))=>item('labCopy','copies',title)
+function unitMenu(x,machine,e){
+ if(!x)return
+ inspected={...x,machine}
+ pickedText=x.id
+ const pinned=machines.find(m=>m.name===machine)?.watch?.includes(x.id)
+ pop((x.can?item('unitDo:toggle',x.on?'stop':'play',tr(x.on?'Stop':'Start')):'')+
+   (machine?item('unitDo:restart','refresh',tr('Restart'))+item('pinUnit','pin',tr(pinned?'Unpin':'Pin to top'))+item('labUnitLog','file',tr('Logs')):'')+
+   transferChoice(inspected)+item('labInspect','panel',T('Service details','Сведения о службе'))+copyItem(T('Copy ID','Копировать ID')),e)
+}
+function labUnitRecord(u){
+ return {id:u.id,name:u.id,state:u.state,mode:u.start,modeRaw:u.start,on:u.state==='active',can:['active','inactive','failed'].includes(u.state)}
+}
+function labMenu(row,e){
+ if(!row)return
+ if(row.unit)return unitMenu(labUnitRecord(row.unit),raw(s.d),e)
+ pickedRow=row
+ pickedText=row.cells.join('\t')
+ let menu=''
+ if(row.resource&&s.sub===9&&labPrefs().tab){
+   pickedText=row.resource
+   const tab=labPrefs().tab
+    const copyName=tab===1&&row.cells[0]!=='<none>'&&row.cells[1]!=='<none>'?item('labDockerName','copies',T('Copy image reference','Копировать имя с тегом')):
+       tab===3?item('labDockerName','copies',T('Copy network name','Копировать имя сети')):''
+    return pop(item('labRead','panel',T('Details','Сведения'))+copyName+
+     copyItem(tab===2?T('Copy volume name','Копировать имя тома'):T('Copy ID','Копировать ID'))+
+    (row.remove?item('labRemoveDocker','trash',T('Delete','Удалить'),'danger'):''),e)
+ }else if(row.pkg){
+   pickedText=row.pkg
+   menu=item('labFiles','file',T('Installed files','Установленные файлы'))+item('labCheckPkg','refresh',T('Check updates','Проверить обновления'))+item('labPkgLog','time',tr('Logs'))
+ }else if(s.sub===5){
+   pickedText=row.cells[3]
+   menu=item('labSource','filterRows',T('Only this source','Только этот источник'))+
+     (row.logUnit?item('labLogService','services',T('Service actions','Действия со службой')):'')+
+     item('labRead','file',T('Full message','Полный текст'))
+ }else if(s.sub===3&&row.socket){
+   pickedText=row.cells[0]
+   menu=item('labSource','filterRows',T('Filter by address','Фильтр по адресу'))+(row.actions||'')+item('labRead','panel',T('Details','Подробнее'))
+ }else if(row.host){
+   pickedText=row.cells[0]
+   menu=row.host[2]?item('labForgetHost','trash',T('Remove mapping','Убрать запись')):''
+ }else menu=item('labRead','panel',T('Details','Подробнее'))+(row.actions||'')
+ pop(menu+copyItem(row.pkg?T('Copy name','Копировать имя'):row.socket?T('Copy address','Копировать адрес'):T('Copy','Копировать')),e)
+}
+function labJump(tab,q=''){
+ close();s.sub=tab;Object.assign(labPrefs(),{q,filter:0,tab:0,limit:70,sort:-1});render()
+}
+function labCopy(){
+ close()
+ const value=pickedText
+ const fallback=()=>dialog(T('Copy','Копировать'),'<pre class="labLog" style="user-select:all">'+esc(value)+'</pre>')
+ if(!navigator.clipboard?.writeText)return fallback()
+ navigator.clipboard.writeText(value).then(()=>toast(T('Copied','Скопировано')),fallback)
+}
+function labMenuAction(k,e){
+ const row=pickedRow
+ if(k==='labCopy')return labCopy()
+ if(k==='labRead')return labDetails(row)
+ if(k==='labSource'){
+   const f=labPrefs()
+   close();f.filter=0;f.limit=70;f.q=row.socket?row.cells[0]:row.cells[2];return repaint(true)
+ }
+ if(k==='labLogService')return unitMenu(labUnitRecord(row.logUnit),raw(s.d),e)
+ if(k==='labInspect'){
+   const x=inspected
+   showUnit();if(x.machine)post('inspectUnit',{machine:x.machine,unit:x.id})
+   return
+ }
+ if(k==='labUnitLog'){
+   const d=machines.findIndex(m=>m.name===inspected.machine)
+   if(d<0)return close()
+   s.d=d;s.page=2;storePage=setupOpen=false;return labJump(5,inspected.id.split('/').pop())
+ }
+ if(k==='labPkgLog')return labJump(5,row.pkg)
+ if(k==='labFiles'){close();return labFetch('files',{name:row.pkg})}
+ if(k==='labCheckPkg'){close();labPrefs().q=row.pkg;return hubAction('packages','')}
+ if(k==='labForgetHost'){close();return labFetch('hosts',{action:'remove',ip:row.host[1],name:row.host[0],revision:row.host[3]})}
+}
+function labAction(k,v,j,e){
+ const i=+v,p=labPrefs(),op=labOp(),d=labData(op)
+ if(['labCopy','labRead','labSource','labLogService','labInspect','labUnitLog','labPkgLog','labFiles','labCheckPkg','labForgetHost'].includes(k))return labMenuAction(k,e)
+ if(['labAddHost','labRemoveHost','labSaveHost'].includes(k))return labHostAction(k,i,d)
+ if(k==='labDockerName'){
+    pickedText=labPrefs().tab===1?pickedRow.cells.slice(0,2).join(':'):pickedRow.cells[0]
+    return labCopy()
+ }
+ if(k==='labPrune')return labFetch('docker',{action:cleanKinds()[i][0]})
+ if(k==='labRemoveDocker'||k==='labVolumeConfirm')return dockerRemove(pickedRow,k==='labVolumeConfirm')
+ if(k==='labCancelScan')return post('workspace',{op:'cancelDisk',machine:raw(s.d)})
+ if(k==='labPause'){labFrozen=!labFrozen;repaint(true);return}
+ if(k==='labRefresh'){
+    if(s.sub===4&&p.pane==='cache')return labFetch('cache')
+    if(s.sub===4&&p.anchor)return handle('labReloadDir')
+    post('refreshServices');if(op&&op!=='disk')labFetch(op);return}
+ if(k==='labTab'){p.tab=i;p.limit=70;p.q='';p.filter=0;p.sort=-1;repaint(true);labVisit();return}
+ if(k==='labSort'){p.reverse=p.sort===i?!p.reverse:false;p.sort=i;repaint(true);return}
+ if(k==='labMore'){p.limit+=100;repaint(true);return}
+ if(k==='labDetail')return labDetails(labRows[i])
+ if(k==='labHealth'){post('refreshServices');return labFetch('health')}
+ if(k==='labCache')return labFetch('cache')
+ if(k==='labCacheMenu')return cacheMenu(v,e)
+ if(k==='labClean'){close();return labFetch('cache',{action:v})}
+ if(k==='labBackTree'){p.pane='tree';return wbRefresh()}
+ if(['labBrowse','labReloadDir','labExplore','labParent','labUp','labNextFiles','labShowFiles','labErase','labEraseConfirm','labDisk','labBranch','labFolder','labFolderMenu','labMkdir','labCreate','labRmdir'].includes(k))return folderAction(k,i,e)
+ if(k==='labRoutes')return dialog(T('Network details','Параметры сети'),'<pre class="labLog">'+esc([...(d.addresses||[]),...(d.routes||[]),...(d.dns||[])].join('\n'))+'</pre>')
+ if(k==='labVerify')return labFetch('copies',{verify:archives[i].path})
+ if(k==='labBackup')return scheduleHome()
+ if(k==='labHomeNow')return labFetch('homeCopy')
+ if(k==='labCopyDest'){pickedText=labData('copies').archiveFolder||'%LOCALAPPDATA%\\WSL Pulse\\Backups';return labCopy()}
+ if(k==='labEditBackup'){s.page=3;return handle('edit:'+i)}
+ if(k==='labSaveBackup'){
+   const time=$('#homeTime').value,machine=raw(s.d)
+   if(!$('#homeTime').checkValidity()||!time)return $('#homeTime').reportValidity()
+   if(s.rules.some(r=>r.machine===machine&&r.t===1&&r.time===time&&r.script===1&&[r.a,r.next].includes(4)))return toast(T('Schedule already exists','Такое расписание уже есть'))
+   const next=rule(T('Backup','Копия')+' /home · '+machine,1,4,4,{time,machine,d:s.d,script:1,unit:''})
+   close();return post('rules',{base:s.rules,rules:[...s.rules,next]})
+ }
+ if(k==='labDocker'){
+   const row=d.containers?.[+j];if(!row)return
+   close();labFetch('docker',{container:row.ID,action:v});return
+ }
+ if(k==='labSet'){
+   const field=(op==='host'?['memory','processors','swap','localhostforwarding']:['boot.systemd','automount.enabled','network.generateResolvConf','interop.enabled','interop.appendWindowsPath','network.generateHosts'])[i]
+   const box=$('#labSetting'+i),sel=$('[data-field="labSetting'+i+'"]')
+   const value=box?box.value.trim().toUpperCase()||'default':['default','true','false'][+sel.value]
+   if(box&&value!=='default'&&!(field==='processors'?/^[1-9]\d{0,3}$/:/^\d{1,6}(GB|MB)$/).test(value))return toast(T('Check the value and units','Проверьте значение и единицы измерения'))
+   return labFetch(op,{field,value,revision:d.revision})
+ }
+ if(k==='labUnit'){
+   const u=info(s.d).units?.[i]
+   if(!u)return
+   return unitMenu(labUnitRecord(u),raw(s.d),e)
+ }
+}
+
 function profile(i){
  const m=machines[i];if(!m?.managed)return ''
  return '<div class="h line wrap"><h3 class="grow">'+dist[i]+' · '+tr('Startup')+'</h3>'+btn('config:'+i,'Manage startup','action')+'</div>'+(m.plan||[]).map(p=>{
  const unit=info(i).units?.find(u=>u.id===p.id)
  return '<div class="line h">'+I(p.id.endsWith('.timer')?'time':'settings',15)+'<span class="grow">'+esc(p.id)+'</span><small>'+(p.optional?'Eco · ':'')+esc(unit?.state||'—')+'</small></div>'
  }).join('')
-}
-function unitRows(){
- const i=s.d,m=machines[i]
- if(!m?.running)return '<div class="empty">Distribution stopped</div>'
- const units=info(i).units
- if(!units)return '<div class="empty">systemd · —</div>'
- return units.map((u,j)=>({u,j})).filter(({u})=>u.id.toLowerCase().includes(serviceSearch.toLowerCase())).map(({u,j})=>{
- let on=u.state==='active'
- return '<div class="line h">'+I(u.id.endsWith('timer')?'time':'settings')+'<div class="grow">'+(m.watch?.includes(u.id)?'★ ':'')+esc(u.id)+'<br><small>'+esc(u.state||'—')+' · '+esc(u.start||'—')+'</small></div>'+btn('svc:'+i+':'+j,on?'Stop':'Start','action')+'</div>'
- }).join('')||'<div class="empty">—</div>'
 }
 function subnav(labels,a,n){return '<div class="subnav">'+labels.map((v,i)=>btn(a+':'+i,v,n===i?'current':'')).join('')+'</div>'}
 
@@ -1008,6 +2471,51 @@ const getCatalog=(force=false)=>{if(force||!catalog)post('catalog')}
 const appBtn=(key,path)=>btn('pick:'+key,I('file',16)+'<span>'+esc(appTitle(path)||tr('Choose app'))+'</span>','action pick',tip(path||'Choose app'))
 const searchBox=(id,val='',label='Filter')=>'<label class="search h grow">'+I('search',15)+'<input id="'+id+'" type="search" placeholder="'+tr(label)+'" aria-label="'+tr(label)+'" value="'+esc(val)+'"></label>'
 const numberBox=(id,value,max)=>'<input class="field num" id="'+id+'" type="number" aria-label="Delay" min="0" max="'+max+'" value="'+value+'">'
+let quickMachine=''
+function quickStartup(index=-1){
+ const targets=machines.filter(m=>m.managed)
+ const m=machines[index]?.managed?machines[index]:null
+ quickMachine=m?.name||''
+ const chooseTarget='<div class="h line">'+I(m?'wsl':'win',20)+'<b class="grow">'+T('Environment','Среда')+'</b>'+select('quickMachine',['Windows',...targets.map(x=>x.name)],m?targets.indexOf(m)+1:0,'Environment')+'</div>'
+ const heading=T('Add to startup','Добавить в автозагрузку')
+ const tools=(a,icon,label,desc)=>btn('quick:'+a,I(icon,19)+'<span>'+label+'<small>'+desc+'</small></span>','quickTool')
+ const search=searchBox('findChoice','',m?T('Find a service or timer','Найти службу или таймер'):T('Search applications','Поиск приложений'))
+ if(!m){
+   picker={key:'quick',apps:true,filter:0}
+   getCatalog()
+   const where=select('quickMethod',[T('Pulse · with delay','Pulse · с задержкой'),T('Windows · Registry','Windows · реестр'),tr('Startup folder')],s.pulse?0:1,tr('Source'))
+   dialog(heading,'<div class="quickAdd">'+chooseTarget+'<div class="h line"><b class="grow">'+T('Launch with','Способ запуска')+'</b>'+where+'</div>'+
+    '<div class="h line wrap">'+search+select('source',['All','Running','Start menu'],0,'Filter')+btn('browse:quick',I('file',15)+tr('Browse'),'action')+'</div><div id="choices"></div></div>',
+    btn('nativeNew',T('Enter a path','Указать путь'),'action')+btn('quick:queue',seqTitle(),'action'))
+ }else{
+   picker={key:'quickUnit',machine:m.name,apps:false,filter:0}
+   const enabled=m.running&&!m.paused
+   const cards=tools('profile','settings',T('Distribution','Дистрибутив'),T('Sign-in and recovery','Вход и восстановление'))+
+     tools('script','auto',T('Pulse script','Скрипт Pulse'),T('Ordered queue','Порядок и задержка'))+
+     (enabled?tools('cron','time','crontab',T('User script','Скрипт пользователя'))+tools('boot','file','wsl.conf',T('At boot · root','При старте · root')):'')
+   dialog(heading,'<div class="quickAdd">'+chooseTarget+'<div class="quickGrid">'+cards+'</div>'+
+     (enabled?'<div class="labStatus">'+T('Enable a disabled unit at distribution startup. Already managed units are excluded.','Включите службу или таймер при старте дистрибутива. Уже настроенные записи скрыты.')+'</div>'+
+      '<div class="h line">'+search+select('source',['All','System','User','Timers'],0,'Filter')+'</div><div id="choices"></div>':
+      hubLine(m.running?T('Recovery paused','Восстановление приостановлено'):tr('Distribution stopped'),btn('quick:power',tr(m.running?'Resume':'Start'),'action')) )+'</div>')
+   if(enabled)post('refreshServices')
+ }
+ choices();$('#findChoice')?.focus()
+}
+function quickAction(action){
+ const i=machines.findIndex(x=>x.name===quickMachine)
+ if(i<0&&action!=='queue')return close()
+ close()
+ if(action==='profile')return goStartup(i)
+ if(action==='power')return post('power',{machine:raw(i),start:true})
+ if(action==='boot'||action==='cron')return hookEditor(i,action==='boot')
+ if(action==='queue')return handle('showQueue')
+ if(action==='script'){
+    if(flow.running)return toast(T('Wait for the queue to finish','Дождитесь завершения очереди'))
+    s.d=i;handle('showQueue')
+    editSeq={kind:'script',machine:raw(i),name:'',args:'',gate:'ready',limit:50,timeout:90,delay:3,skip:false,on:true,origin:'',idx:-1,pos:showFlow().length}
+    editFlow()
+ }
+}
 function openPicker(key){
  const apps=!['service','plan'].includes(key)
  const win=key==='service'&&getDraft().windows
@@ -1021,9 +2529,11 @@ function choices(){
  const box=$('#choices')
  if(!box||!picker)return
  const q=$('#findChoice').value.toLowerCase(),f=picker.filter,{apps,key}=picker
- const i=key==='plan'?s.d:apps?-1:getDraft().d
+ const i=key==='quickUnit'?machines.findIndex(x=>x.name===picker.machine):key==='plan'?s.d:apps?-1:getDraft().d
  const selected=key==='plan'?drafts.get(raw(i))?.plan:[]
- const list=apps?catalog?.apps:picker.win?winServices:services[i]?.map(id=>({id,...info(i).units?.find(u=>u.id===id)}))
+ const list=key==='quickUnit'?info(i).units?.filter(u=>u.start==='disabled'&&!/\/(dbus|systemd-)/.test(u.id)&&
+   !machines[i]?.plan?.some(y=>y.id===u.id)&&!flow.steps.some(y=>y.name===u.id&&y.machine===picker.machine)):
+   apps?catalog?.apps:picker.win?winServices:services[i]?.map(id=>({id,...info(i).units?.find(u=>u.id===id)}))
  picker.list=list||[]
  const y=box.scrollTop
  box.innerHTML=picker.list.map((x,j)=>{
@@ -1036,6 +2546,20 @@ function choices(){
  localize(box);box.scrollTop=y
 }
 function pickedApp(path,key){
+ if(key==='quick'){
+   const source=$('[data-field="quickMethod"]')
+   if(!source)return
+   const method=+source.value
+   picker=null
+   if(method){
+     nativeEdit(null)
+     $('#hfnativeName').value=baseName(path).replace(/\.exe$/i,'')
+     $('#hfnativePath').value=path
+     $('[data-field="nativeLink"]').value=String(method-1)
+     return
+   }
+   key='startup'
+ }
  if(key==='startup'){
    const i=startup.findIndex(a=>a.path.toLowerCase()===path.toLowerCase())
    if(i>=0)return editApp(i)
@@ -1065,7 +2589,7 @@ function tableHeader(page){
 }
 function tableTools(page){
  if(page===5)return '<div class="h tools">'+select('scope',['Windows',...machines.map(m=>m.name)],scopeIndex()+1,'Environment')+select('stateFilter',['All','Running','Stopped'],stateFilter,'Status')+ib('refreshServices','refresh','Refresh')+'</div>'
- if(page===6)return '<div class="h tools">'+select('sourceFilter',treeLabels(),sourceFilter,'Source')+select('startupState',treeFilters(),startupState,'Status')+ib('nativeNew','plus',T('Add in Windows','Добавить в Windows'))+ib('reloadApps','refresh','Refresh')+'</div>'
+ if(page===6)return '<div class="h tools">'+select('sourceFilter',treeLabels(),sourceFilter,'Source')+select('startupState',treeFilters(),startupState,'Status')+btn('quickAdd:-1',I('plus',15)+tr('Add'),'action accent',tip(T('Add to startup','Добавить в автозагрузку')))+ib('reloadApps','refresh','Refresh')+'</div>'
  return ''
 }
 function grid(head,id,html,footer){
@@ -1202,9 +2726,21 @@ function flowAction(k,v,i,subkey){
    if(k==='hookSave'&&!$('#hfhook').value.trim())return $('#hfhook').focus()
    post('flow',{op:'hook',machine:hookMachine,boot:!!+$('[data-field="hookType"]').value,period:cronModes[+$('[data-field="hookPeriod"]')?.value]||'@reboot',path:k==='hookDelete'?'':$('#hfhook').value.trim()});close();return
  }
- if(k==='nativeNew'||k==='nativeEdit')return nativeEdit(k==='nativeEdit'?listedApps[i]:null)
+ if(k==='nativeEdit')return nativeEdit(listedApps[i])
+ if(k==='nativeNew'){
+    const method=+($('[data-field="quickMethod"]')?.value??1)
+    picker=null
+    if(method){
+       nativeEdit(null)
+       $('[data-field="nativeLink"]').value=String(method-1)
+       return
+    }
+    dialog(T('Add to Pulse startup','Добавить в автозагрузку Pulse'),'<div class="opform">'+hubInput('manualPath',tr('Executable'))+'</div>',
+      btn('pathNext',T('Continue','Продолжить'),'action accent'))
+    return $('#hfmanualPath').focus()
+ }
  if(k==='nativeSave'){
-   post('flow',{op:'native',name:nativeChoice?.name||$('#hfnativeName')?.value.trim(),link:nativeChoice?nativeChoice.sourceRaw==='Startup':!!+$('[data-field="nativeLink"]').value,previous:nativeChoice?.target||'',path:$('#hfnativePath').value.trim()});close();return
+   post('flow',{op:'native',name:nativeChoice?.name||$('#hfnativeName')?.value.trim(),link:nativeChoice?nativeChoice.sourceRaw==='Startup':!!+$('[data-field="nativeLink"]').value,previous:nativeChoice?.missing||nativeChoice?.target||'',path:$('#hfnativePath').value.trim()});close();return
  }
  if(k==='nativeWindows')return navigateTable(5,'')
  if(k==='nativeLinux')return navigateTable(5,raw(i))
@@ -1285,7 +2821,7 @@ function stateLabel(x){
 function treeLeaves(list){
  const needle=treeSearch()
  const items=list.map(x=>({...x,state:stateLabel(x)})).filter(x=>(!sourceFilter||x.group===sourceFilter)&&
- (!startupState||startupState===1&&x.on===true||startupState===2&&x.on===false||startupState===3&&x.control||startupState===4&&x.machine==='Windows'&&(x.group===5||x.adminToggle))&&
+ (!startupState||startupState===1&&x.on===true||startupState===2&&x.on===false||startupState===3&&x.control||startupState===4&&x.machine==='Windows'&&(x.group===5||x.adminToggle||x.revision))&&
  (!needle||[x.name,x.exe,x.publisher,x.state,x.source,x.machine,x.id,x.path].join(' ').toLowerCase().includes(needle)))
  items.sort((a,b)=>(reverseApps?-1:1)*collator.compare(a[appSort]??'',b[appSort]??''))
  startupCount+=items.length
@@ -1299,7 +2835,7 @@ function treeLeaves(list){
     const status=quick?select('bootMode'+j,[tr('Automatic'),T('Delayed','Отложенный'),tr('Manual'),tr('Disabled')],x.mode===2?(x.delayed?1:0):x.mode===3?2:3,x.name,'bootMode'):
       '<span class="h cut">'+dot(color)+'<span class="cut">'+esc(x.state)+'</span></span>'
     const delay=x.delay==null?'—':typeof x.delay==='number'?x.delay+' '+tr('s'):x.delay
-    const control=x.control==='unitToggle'?sw('unitBoot:'+j,x.on,x.name)+(x.on&&x.id.startsWith('user/')?ib('unitMove:'+j,'arrow',T('Transfer to Pulse','Передать в Pulse')):''):x.control==='editService'?ib(action,'settings','Edit'):x.control||ib(action,'lock',T('View details · read only','Сведения · только чтение'))
+    const control=x.control==='unitToggle'?sw('unitBoot:'+j,x.on,x.name)+(x.on&&x.id.startsWith('user/')?ib('unitMove:'+j,'arrow',T('Transfer to Pulse','Передать в Pulse')):''):x.control==='editService'?ib(action,'settings','Edit'):x.control||ib(action,'lock',x.lockReason||T('View details · read only','Сведения · только чтение'))
     return '<div class="dense entry treeleaf">'+name+cell(x.publisher,'auxcol muted')+status+cell(x.source,'muted')+cell(delay,'muted')+'<div class="h treeActions">'+control+'</div></div>'
  }).join('')}
 }
@@ -1309,6 +2845,13 @@ function startupApps(){
  return grid(head,'appRows',table,'<span id="appCount">'+treeCount()+'</span><span class="push cut">'+T('Select a name for details','Нажмите на имя для просмотра сведений')+'</span>')
 }
 function treeCount(){return T('Entries','Записи')+' · '+startupCount}
+function accessNote(x){
+ if(x.adminToggle)return permission(4)?'':T('Enable all-user startup in Permissions','Включите «Автозагрузка для всех» в разрешениях')
+ if(x.revision)return permission(16)?'':T('Allow startup tasks in Permissions and update the service','Разрешите задачи автозапуска и обновите службу')
+ if(x.canToggle||x.editable)return ''
+ return ({protected:T('Protected system component','Защищённый системный компонент'),override:T('A personal setting overrides the machine entry','Личная настройка перекрывает системную'),format:T('Windows manages this startup format','Этот формат автозапуска управляется Windows'),missing:T('The shortcut target is missing','Не найден файл ярлыка'),path:T('Unable to verify a local application','Не удалось подтвердить локальный путь приложения')})[x.reason]||T('Protected or managed by another component','Защищено или управляется другим компонентом')
+}
+const undoLabel=()=>T('Restore original startup state','Вернуть исходное состояние автозапуска')
 function startupRows(){
  treeRows=[];startupCount=shownCount=0
  const idx=new Map([...(catalog?.apps||[]),...(sources?.apps||[])].map(x=>[x.path.toLowerCase(),x]))
@@ -1327,9 +2870,9 @@ function startupRows(){
    const owned=x.group===1,sub=x.target||x.path||x.exe||x.name
    const icon=x.pulse?logo('pulse',18):glyph(x,'app')
    const toggle=x.pulse&&x.label?ib('pulseDetails','lock',x.label):owned?sw(x.pulse?'pulse':'app:'+x.j,x.on,x.name):permission(4)&&x.adminToggle?sw('machineRun:'+j,x.on,x.name):x.canToggle?sw('native:'+j,x.on,x.name):''
-   const actions=owned&&!x.pulse?ib('editApp:'+x.j,'edit','Edit')+ib('removeApp:'+x.j,'trash','Remove'):
+   const actions=x.missing?ib('appInfo:'+j,'file',accessNote(x)):x.restoreOn!=null&&toggle?ib('restoreApp:'+j,'refresh',undoLabel()):owned&&!x.pulse?ib('editApp:'+x.j,'edit','Edit')+ib('removeApp:'+x.j,'trash','Remove'):
      x.editable?ib('nativeEdit:'+j,'edit','Edit')+ib('nativeApp:'+j,'arrow',T('Transfer to Pulse','Передать в Pulse')):x.canToggle?ib('appInfo:'+j,'eye','Details'):''
-   return {...x,machine:'Windows',icon,detail:sub,source:tr(x.source),sourceRaw:x.source,action:x.pulse?'pulseDetails':'appInfo:'+j,control:toggle+actions,state:stateLabel(x)}
+   return {...x,lockReason:accessNote(x),label:x.missing?T('Missing file','Файл не найден'):x.label,machine:'Windows',icon,detail:x.missing||sub,source:tr(x.source),sourceRaw:x.source,action:x.pulse?'pulseDetails':'appInfo:'+j,control:toggle+actions,state:stateLabel(x)}
  })
  const transfers=parked.map((id,i)=>{
    const seq=flow.steps.find(x=>x.origin===id)
@@ -1338,8 +2881,9 @@ function startupRows(){
  const apps=treeLeaves([...listedApps,...transfers])
  const tasks=treeLeaves((sources?.tasks||[]).map((x,i)=>{
    const editable=x.editable&&!/wsl/i.test(x.name)
-   return {...x,icon:glyph(x,'timer'),group:4,machine:'Windows',source:T('Scheduler','Планировщик'),publisher:x.boot?T('At boot','При загрузке'):home,
-     delay:x.delay?.replace(/^PT(\d+)S$/,'$1 '+tr('s'))||'—',control:editable?sw('task:'+i,x.on,x.name)+ib('taskDelay:'+i,'time','Delay'):''}
+   const control=editable?sw('task:'+i,x.on,x.name)+ib('taskDelay:'+i,'time','Delay'):x.revision&&permission(16)?sw('adminTask:'+i,x.on,x.name):''
+   return {...x,action:'taskInfo:'+i,lockReason:accessNote(x),icon:glyph(x,'timer'),group:4,machine:'Windows',source:T('Scheduler','Планировщик'),publisher:x.boot?T('At boot','При загрузке'):home,
+     delay:x.delay?.replace(/^PT(\d+)S$/,'$1 '+tr('s'))||'—',control:control+(control&&x.restoreOn!=null?ib('restoreTask:'+i,'refresh',undoLabel()):'')}
  }))
  const filtering=!!(treeSearch()||sourceFilter||startupState)
  const svc=treeLeaves((winServices||[]).map(x=>{
@@ -1356,7 +2900,7 @@ function startupRows(){
  const child=branchItems('apps',categoryIcon('apps','appWindow'),T('Applications','Приложения'),apps,appTools,true)+
    branchItems('tasks',categoryIcon('timers','time'),T('Scheduled tasks','Задачи планировщика'),tasks)+
    branchItems('winservices',categoryIcon('svc','services'),tr('Services'),svc,ib('nativeWindows','settings',tr('Manage services')),false,winServices?'':'<div class="line">Loading…</div>')
- let result=branch('windows',logo('win',19),'Windows',apps.n+tasks.n+svc.n,queueLink(),child,true,true,T('Host','Основная ОС'))
+ let result=branch('windows',logo('win',19),'Windows',apps.n+tasks.n+svc.n,ib('quickAdd:-1','plus',tr('Add'))+queueLink(),child,true,true,T('Host','Основная ОС'))
  for(const [i,m] of machines.entries()){
    const key='os'+i,live=m.running,managed=m.managed
    const group=(id,kind,label,rows,actions='',expanded=false)=>branchItems(key+id,categoryIcon(id,kind),label,rows,actions,expanded)
@@ -1379,7 +2923,7 @@ function startupRows(){
    })
    const services=treeLeaves(list.filter(u=>u.group===5)),timers=treeLeaves(list.filter(u=>u.group===6))
    const hooks=treeLeaves(['cron','boot'].filter(k=>m.hooks?.[k]).map(k=>({name:m.hooks[k],machine:m.name,source:k==='cron'?'crontab':'wsl.conf',group:7,publisher:k==='cron'?m.hooks.period:'root',icon:categoryIcon('hooks','file'),label:T('Saved','Сохранено'),control:live?ib('hookEdit:'+i+':'+k,'edit',tr('Edit')):''})))
-   const extra=managed?ib('config:'+i,'settings',tr('Manage startup'))+(live?ib('hookEdit:'+i,'file',T('Startup script','Скрипт запуска')):''):I('lock',14)
+   const extra=managed?ib('quickAdd:'+i,'plus',tr('Add'))+ib('config:'+i,'settings',tr('Manage startup')):I('lock',14)
    const open=managed?policy.html()+group('svc','services',tr('Services'),services,live?ib('nativeLinux:'+i,'settings',tr('Manage services')):'')+
      group('timers','time',T('Timers','Таймеры'),timers)+group('hooks','file',tr('Scripts'),hooks,live?ib('hookEdit:'+i,'plus',T('Startup script','Скрипт запуска')):'')+
      (!live&&!filtering?hubLine(tr('Distribution stopped'),btn('power:'+i,tr('Start'),'action')):''):''
@@ -1390,7 +2934,7 @@ function startupRows(){
 function refreshApps(){
  const box=$('#appRows')
  if(!box)return
- if($('#overlay')?.children.length||box.querySelector('.bootMode:focus')){treePending=true;return}
+ if($('#overlay')?.children.length||holdHover()||box.querySelector('.bootMode:focus')){treePending=true;return}
  treePending=false
  const top=box.parentElement.scrollTop
  box.innerHTML=startupRows();localize(box)
@@ -1407,21 +2951,14 @@ const treeInfo=(x)=>{
 const scopeIndex=()=>machines.findIndex(m=>m.name===scope)
 function serviceWindow(){
  const header='<div class="dense service gridhead">'+sortButton('name','Service')+sortButton('id',scope?'Scope':'Name')+sortButton('pid','PID')+sortButton('state','Status')+sortButton('mode','Startup type')+sortButton('description',scope?'Unit':'Description',false,'auxcol')+'</div>'
- return grid(header,'serviceRows',serviceRows(),'<span id="svcCount">'+serviceCountText()+'</span><span class="push">'+esc(scope||'Windows')+' · '+tr('Select a name for details')+'</span>')
+ return grid(header,'serviceRows',serviceRows(),'<span id="svcCount">'+serviceCountText()+'</span><span class="push">'+esc(scope||'Windows')+' · '+T('Right-click for actions','ПКМ для действий')+'</span>')
 }
 const serviceCountText=()=>tr('Running')+' '+displayed.filter(x=>x.on).length+' / '+displayed.length
 let inspected=null
-function inspectUnit(i){
- const u=displayed[i]
- if(!u)return
- inspected={...u,machine:scope}
- showUnit()
- if(scope)post('inspectUnit',{machine:scope,unit:u.id})
-}
 function showUnit(entry={}){
  const x=inspected
  if(!x||entry.id&&(entry.id!==x.id||entry.machine!==x.machine||!$('#unitDetail')))return
- const pinned=machines[scopeIndex()]?.watch?.includes(x.id)
+ const pinned=machines.find(m=>m.name===x.machine)?.watch?.includes(x.id)
  let attrs=[['Environment',esc(x.machine||'Windows')],['Service',esc(x.id)],['Status',esc(x.state)],['Startup',esc(x.mode)+(x.delayed?' · '+T('Delayed','Отложенный'):'')],['PID',esc(entry.pid||x.pid||'—')]]
  if(!x.machine)attrs.push(['Executable',esc(x.exe||'—')],['Description',esc(x.description||'—')])
  if(x.machine)attrs.push(['Tasks',esc(entry.tasks||'—')],['Memory',mem(entry.memory)],['CPU time',num(entry.cpuTime)?entry.cpuTime.toFixed(2)+' s':'—'])
@@ -1449,9 +2986,9 @@ function serviceRows(){
  return displayed.map((x,j)=>{
    const user=scope&&x.id.startsWith('user/'),kind=scope&&x.id.endsWith('.timer')?'timer':user?'user':'service'
    const identifier=scope?tr(user?'User':'System'):x.id
-   const title=btn('inspectUnit:'+j,glyph(x,kind)+'<span class="cut">'+esc(x.name)+'</span>','namecell',tip(x.name+' · '+x.id))
-   const action=x.can?ib('unitAction:'+j,x.on?'stop':'play',x.on?'Stop':'Start','',15):''
-   return '<div class="dense service">'+title+cell(identifier,'muted')+cell(x.pid,'muted n')+'<div class="h cut">'+dot(x.on?'var(--good)':x.stateRaw==='failed'?'var(--red)':'#858589')+'<span class="cut">'+esc(x.state)+'</span></div>'+cell(x.mode,'shadeText')+cell(x.description,'auxcol muted')+action+'</div>'
+   const title='<div class="namecell h" '+tip(x.name+' · '+x.id)+'>'+glyph(x,kind)+'<span class="cut">'+esc(x.name)+'</span></div>'
+   const action=ib('svcMenu:'+j,'more',T('Actions','Действия'),'',15)
+   return '<div class="dense service" data-svcindex="'+j+'">'+title+cell(identifier,'muted')+cell(x.pid,'muted n')+'<div class="h cut">'+dot(x.on?'var(--good)':x.stateRaw==='failed'?'var(--red)':'#858589')+'<span class="cut">'+esc(x.state)+'</span></div>'+cell(x.mode,'shadeText')+cell(x.description,'auxcol muted')+action+'</div>'
  }).join('')||'<div class="empty">No matches</div>'
 }
 // Profile copies are drafts. No library action starts a process or edits a live policy.
@@ -1570,11 +3107,30 @@ function startupPage(){
  '<div class="line h wrap savebar">'+libraryButton()+btn('check','Check saved profile','action')+'<span class="grow">'+(p.revision!==m.revision?'Profile changed · Reload':'')+'</span>'+btn('resetPlan','Reload','action')+btn('savePlan','Save profile','action accent')+'</div>'+
  (hasProfile&&(!s.profileName||s.profileName===m.name)?'<div class="line h wrap"><h3 class="grow">Service profile</h3>'+['Start','Eco','Restart','Stop','Status'].map((t,j)=>btn('control:'+j,t,'action')).join('')+'</div>'+report.map(x=>'<div class="line logline">'+esc(x)+'</div>').join(''):'')
 }
+let tileImages=null
+function stripSample(){
+ const x=tileImages
+ if(!x||!x.strip)return '<small>'+T('Preparing preview…','Готовим предпросмотр…')+'</small>'
+ const targets=x.segments.map(([id,left,w,lane])=>btn('tile:'+id,'','',tip(layout.tiles[id]?.name||'')+
+    ' style="left:'+100*left/x.width+'%;width:'+100*w/x.width+'%;top:'+(lane===2?50:0)+'%;height:'+(lane?50:100)+'%"')).join('')
+ return '<div class="stripMock" style="background:'+(x.light?'#e7e7e7':'#1c1c1c')+'"><div style="width:'+x.width+'px"><img alt="'+T('Taskbar preview','Вид панели задач')+'" src="data:image/png;base64,'+x.strip+'">'+targets+'</div></div>'
+}
+function cardSample(){
+ const x=tileImages,d=layout.tiles?.[tile]
+ if(!d)return ''
+ const reason=!s.widget?T('Widget hidden','Виджет скрыт'):!(layout.mask&(1<<tile))?T('Tile hidden','Панелька скрыта'):
+   !layout.preview||!d.enabled?T('Hover preview off','Сводка отключена'):T('On hover','При наведении')
+ const img=x?.tile===tile&&x.card?'<img alt="'+esc(d.name)+'" width="'+x.cardWidth+'" src="data:image/png;base64,'+x.card+'">':''
+ return '<small>'+esc(d.name)+' · '+reason+'</small>'+img
+}
+function widgetSample(){
+ return '<div class="sampleBox"><div class="h"><b>'+T('Live preview','Предпросмотр')+'</b><small>'+T('Select a tile below','Нажмите на панельку')+'</small></div><div id="sampleStrip">'+stripSample()+'</div></div>'
+}
 function layoutPanel(){
  const l=layout,d=l.tiles?.[tile]
  if(!d)return '<div class="line">'+T('Tile settings unavailable','Настройки панелей недоступны')+'</div>'
  const pair=(label,key,opts,index)=>'<div class="h line"><span class="grow">'+label+'</span>'+select('layout.'+key,opts,index,label)+'</div>'
- return '<div class="tile-caption">'+T('Drag to reorder. Select a tile to edit its preview and quick actions.','Перетащите для изменения порядка. Выберите панельку, чтобы настроить сводку и быстрые действия.')+'</div><div class="tilegrid"><div>'+l.order.slice(0,6).map((idx,j)=>'<div class="h line tile '+(tile===idx?'active':'')+'" draggable="true" data-tile="'+j+'">'+I('grip',15)+btn('tile:'+idx,esc(l.tiles[idx].name),'grow','style="text-align:left"')+sw('layout.mask:'+idx,l.mask&(1<<idx),l.tiles[idx].name)+'</div>').join('')+'</div><div>'+
+ return widgetSample()+'<div class="tile-caption">'+T('Drag to reorder. Select a tile to edit its preview and quick actions.','Перетащите для изменения порядка. Выберите панельку, чтобы настроить сводку и быстрые действия.')+'</div><div class="tilegrid"><div>'+l.order.slice(0,6).map((idx,j)=>'<div class="h line tile '+(tile===idx?'active':'')+'" draggable="true" data-tile="'+j+'">'+I('grip',15)+btn('tile:'+idx,esc(l.tiles[idx].name),'grow','style="text-align:left"')+sw('layout.mask:'+idx,l.mask&(1<<idx),l.tiles[idx].name)+'</div>').join('')+'<div id="sampleCard">'+cardSample()+'</div></div><div>'+
  pair('Group','group',['—','1','2','3'],d.group)+toggleLine('Hover previews','','layout.enabled',d.enabled)+toggleLine('Expanded','','layout.expanded',d.expanded)+d.blocks.map((x,i)=>pair(tr('Content')+' '+(i+1),'block.'+i,l.blocks,x)).join('')+d.buttons.map((x,i)=>pair(tr('Quick action')+' '+(i+1),'button.'+i,l.actions.map(a=>a.label),l.actions.findIndex(a=>a.id===x))).join('')+'</div></div>'
 }
 function navigateTable(page,machine){
@@ -1900,7 +3456,8 @@ function permissionsPanel(){
  const scopes=[
    [1,'services',T('Service control','Управление службами'),T('Start or stop an eligible Windows service.','Запуск и остановка доступных служб Windows.')],
    [2,'time',T('Service startup','Автозапуск служб'),T('Automatic, delayed, manual or disabled.','Автоматический, отложенный, ручной или отключённый.')],
-   [4,'startup',T('Startup for all users','Автозагрузка для всех'),T('Switch existing Run and Run32 entries without editing commands.','Включение и отключение существующих записей Run и Run32 с сохранением команд.')],
+   [4,'startup',T('Startup for all users','Автозагрузка для всех'),T('Switch Run, Run32 and shared startup shortcuts.','Включение и отключение Run, Run32 и общих ярлыков автозагрузки.')],
+   [16,'time',T('Startup tasks','Задачи автозапуска'),T('Switch existing boot and logon tasks, including elevated tasks. No command editing.','Включать и отключать существующие задачи при загрузке и входе, включая задачи с повышенными правами. Команды сохраняются.')],
    [8,'bolt',T('Windows power plans','Схемы питания Windows'),T('Choose an existing system power plan.','Выбор существующей схемы питания.')]
  ]
  const ready=a.owned&&a.running&&a.compatible&&a.auto
@@ -1930,7 +3487,7 @@ function adminToggle(){
  if(!adminState.pending&&!adminState.starting)post('adminMode',{on:!adminState.active})
 }
 function adminApp(x){
- if(permission(4)&&x?.adminToggle)post('adminManual',{op:'startup',name:x.name,x86:x.sourceRaw==='HKLM · Run32',target:x.target,on:!x.on})
+ if(permission(4)&&x?.adminToggle)post('adminManual',{op:'startup',name:x.name,x86:x.sourceRaw==='HKLM · Run32',...(x.shared?{shared:true}:{}),target:x.target,on:!x.on})
 }
 function settings(){
  const sections=[
@@ -1962,13 +3519,13 @@ function settings(){
      optionSwitch('panel','Details pane','Show selected process','panel',s.panel),T('Processes','Процессы'))
  }
  if(category===2){
-   content=group(optionList('refresh','Refresh WSL list',T('Scan for running and installed distributions','Проверять установленные и работающие дистрибутивы'),'layout.scan',[15,30,60,120].map(v=>v+T(' s',' с')),layout.scan??0)+
+   content=group(componentPanel(),'WSL · Docker Desktop')+group(optionList('refresh','Refresh WSL list',T('Scan for running and installed distributions','Проверять установленные и работающие дистрибутивы'),'layout.scan',[15,30,60,120].map(v=>v+T(' s',' с')),layout.scan??0)+
      option('wsl',T('Distributions','Дистрибутивы'),T('Storage, updates and maintenance','Хранилище, обновления и обслуживание'),jump('page:2',T('Open','Открыть'))))+
      group(option('startup',T('Startup and recovery','Запуск и восстановление'),T('Delay, keep running, services and timers','Задержка, поддержание работы, службы и таймеры'),jump('config:'+s.d,tr('Startup')))+
        option('services',tr('Services'),T('Windows and each distribution','Windows и отдельные дистрибутивы'),jump('manage:5',T('Open','Открыть'))),tr('Automations'))
  }
  if(category===3){
-   content=group(optionSwitch('appWindow','Taskbar widget',T('Display selected metrics on the Windows taskbar','Показывать выбранные показатели на панели задач Windows'),'widget',s.widget)+
+   content=group(widgetSample()+optionSwitch('appWindow','Taskbar widget',T('Display selected metrics on the Windows taskbar','Показывать выбранные показатели на панели задач Windows'),'widget',s.widget)+
      optionSwitch('eye','Hide in full screen',T('Avoid covering games and presentations','Не перекрывать игры и презентации'),'layout.fullscreen',layout.fullscreen)+
      option('panel',T('Tiles and actions','Панельки и действия'),T('Order, grouping, content and shortcuts','Порядок, группы, содержимое и быстрые кнопки'),jump('category:4',T('Customize','Настроить'))))+
    group(optionSwitch('panel','Hover previews',T('Show a summary when the pointer rests on a tile','Краткая сводка при наведении на панельку'),'layout.preview',layout.preview)+
@@ -2261,13 +3818,14 @@ function render(){
  hover=false
  const p=s.page
  R.innerHTML='<header class="top"><div class="brand h">'+logo('pulse',24)+'<b>WSL Pulse</b></div>'+(p===1?'<label class="search h">'+I('search',15)+'<input type="search" aria-label="Search processes" placeholder="Search name, PID or service" value="'+esc(query)+'"></label>':tableHeader(p))+'<div class="frame">'+adminButton()+btn('frame:pin',I('pin',17),'',tip('Always on top')+' aria-pressed="'+windowPinned+'"')+[['min','Minimize'],['max','Maximize or restore'],['close','Close']].map(([k,t])=>btn('frame:'+k,I(k,16),'',tip(t))).join('')+'</div></header><nav class="h nav">'+[0,1,2,5,6,3,8,9,4,7].map(i=>(i===4?'<span class="sep"></span>':'')+ib('page:'+i,icons[i],pages[i],i===p?'current':'',19)).join('')+'<span class="push"></span>'+(p===1?ib('tree','tree','Group processes',s.tree)+ib('flat','list','Flat list',!s.tree)+'<span class="sep"></span>'+ib('panel','panel','Details pane',s.panel):tableTools(p))+'</nav><div id="main">'+content()+'</div><footer class="h status">'+footer()+'</footer><div id="overlay"></div><div id="notice" role="status"></div>'
- localize(R);sendView()
+ localize(R);sendView();labVisit();wbBoot()
  hover=!!$('.list')?.matches(':hover')
  if(hover&&$('#sortnote'))$('#sortnote').textContent=tr('Sorting paused')
 }
 
 function repaint(force=false){
  if(!$('#main')||$('#overlay').children.length||drag)return
+ if(!force&&s.page===2&&[4,11].includes(s.sub)&&$('.wbPage')&&machines[s.d]?.running===!!($('#wbFiles')||$('#termBox')))return
  const main=$('#main'),before=main.scrollTop,list=$('.list'),scroll=list?.scrollTop||0
  if(s.page===1&&list&&hover&&!force&&list.querySelector('[data-row]')){
    all('[data-row]').forEach(n=>{
@@ -2282,11 +3840,26 @@ function repaint(force=false){
    return
  }
  if(!force&&s.page===1&&$('.pane')?.matches(':hover')){all('.metric').forEach((el,i)=>{el.innerHTML=metric(i);localize(el)});return}
+ if(!force&&[2,5,6].includes(s.page)&&holdHover()){
+   const graphs=$('.lab .readings')
+   if(graphs&&!graphs.contains(hintAnchor)&&machines[s.d]?.managed)graphs.outerHTML=dSummary(s.d)
+   return
+ }
+ if(!force&&s.page===2&&(s.sub===10||s.sub===3)&&main.querySelector('[data-labedited]'))return
  if(!force&&s.page>=2&&main.querySelector('input:focus:not([type=checkbox]),select:focus'))return
- main.innerHTML=content();localize(main);main.scrollTop=before
+ // Live samples should not replace the hardware buttons under the pointer.
+ if(s.page===0&&!force&&$('.overviewForm')){
+   const form=$('.overviewForm')
+   form.firstElementChild.outerHTML=graphs()
+   form.lastElementChild.outerHTML=distOverview()
+   localize(form.firstElementChild);localize(form.lastElementChild)
+   main.scrollTop=before;return
+ }
+ main.innerHTML=content();localize(main);main.scrollTop=before;wbBoot()
  if($('.list'))$('.list').scrollTop=scroll
 }
 function configure(c){
+ const langChanged=s.lang!==c.lang,layoutChanged=JSON.stringify(layout)!==JSON.stringify(c.layout||{})
  const oldFlow=JSON.stringify([flow,parked])
  flow=c.flow||{steps:[]};parked=c.parked||[]
  if(seqDirty&&JSON.stringify(flow.steps)===JSON.stringify(seqDirty))seqDirty=seqOld=null
@@ -2307,7 +3880,14 @@ function configure(c){
  machines=c.machines;dist=machines.map(m=>esc(m.name));ds=machines.map(m=>iconFor(m.name));did=machines.map((_,i)=>'d'+i)
  s.d=Math.max(0,machines.findIndex(m=>m.name===(prev||c.selected)))
  s.running=machines.map(m=>m.running);s.keep=machines.map(m=>m.keep);s.autostart=machines.map(m=>m.start)
- for(const m of machines)if(!m.running)linux.delete(m.name)
+ for(const m of machines)if(!m.running){
+    linux.delete(m.name);trajectory.delete(m.name)
+    for(const tab of fileTabs.get(m.name)?.all||[]){
+       tab.pages.clear();tab.requested='';tab.queue=[];tab.open=new Set([tab.anchor]);tab.pane='tree'
+    }
+    inspector.delete(labKey('cache',m.name))
+    for(const op of ['health','net','io','journal','allLogs','config','hosts','files','folder','packages','disk'])inspector.delete(labKey(op,m.name))
+ }
  services=machines.map((m,i)=>[...new Set([...(m.plan||[]).map(u=>u.id),...(info(i).units||[]).map(u=>u.id)])])
  }
  if(recipe&&recipeBase!==JSON.stringify(c.rules)){
@@ -2323,16 +3903,53 @@ function configure(c){
  if(oldRules!==JSON.stringify(s.rules)){draft=null;s.ri=s.rules[s.ri]&&!s.rules[s.ri].graph?s.ri:s.rules.findIndex(r=>!r.graph)}
  rebuild()
  if(!initialized)return
+ if(s.page===2)labVisit()
  if(draft?.windows)draft.d=machines.length
  if(draft&&!draft.windows&&!draft.machine&&machines.length){draft.machine=raw(s.d);draft.d=s.d}
  if(old!==machines.map(x=>x.name).join('|')||oldRules!==JSON.stringify(s.rules)){render();return}
  if(s.page===6&&startupChanged){refreshApps();post('sources')}
  else if(s.page===6&&(flowChanged||previousStartup!==JSON.stringify(machines)))refreshApps()
- if(s.page===4||s.page===3&&s.auto!==0&&s.auto!==5||s.page===2&&!storePage||s.page===0)repaint()
+ const preserveTiles=s.page===4&&category===4&&!layoutChanged&&!langChanged
+ if((s.page===4&&!preserveTiles)||s.page===3&&s.auto!==0&&s.auto!==5||s.page===2&&!storePage||s.page===0)repaint(langChanged)
  if($('.status')&&!$('.status').matches(':hover')){$('.status').innerHTML=footer();localize($('.status'))}
 }
 window.chrome.webview.addEventListener('message',({data:j})=>{
- if(j.equipment){hardware=j.equipment;if(s.page===0)repaint();return}
+ if(j.equipment){
+   if(JSON.stringify(hardware)!==JSON.stringify(j.equipment)){
+     hardware=j.equipment
+     if(s.page===0)repaint(true)
+   }
+   return
+ }
+ if(j.console){vtMessage(j.console);return}
+ if(j.places){
+   const tab=fileTabs.get(j.machine)
+   if(tab&&JSON.stringify(tab.places)!==JSON.stringify(j.places)){
+     tab.places=j.places
+     if(raw(s.d)===j.machine&&$('.wbPlaces'))$('.wbPlaces').outerHTML=wbPlaces(initExplorer())
+   }
+   return
+ }
+ if(j.workspace){labReceive(j.workspace);return}
+ if(j.components){
+   components=j.components.checking?{...components,checking:true}:{...j.components,checked:true}
+   if(s.page===4&&category===2||s.page===2&&[8,9].includes(s.sub))repaint(true)
+   return
+ }
+ if(j.firstRun){installation=j.firstRun;if(s.page===2&&(setupOpen||s.sub===9)||s.page===4&&category===2)repaint(true);return}
+ if(j.tileImages){
+   if(j.tileImages.tile===tile){
+     tileImages=j.tileImages
+     const strip=$('#sampleStrip'),card=$('#sampleCard')
+     if(strip){
+       const src=strip.querySelector('img')
+       if(src&&strip.dataset.key===JSON.stringify([tileImages.segments,tileImages.light]))src.src='data:image/png;base64,'+tileImages.strip
+       else{strip.innerHTML=stripSample();strip.dataset.key=JSON.stringify([tileImages.segments,tileImages.light])}
+     }
+     if(card)card.innerHTML=cardSample()
+   }
+   return
+ }
  if(j.graphCache){receiveCache(j.graphCache);return}
  if(j.timeline){insights=j.timeline;if(s.page===9&&insightOpen)repaint(true);return}
  if(j.awakeSettings){s.page=4;category=6;render();return}
@@ -2363,7 +3980,12 @@ window.chrome.webview.addEventListener('message',({data:j})=>{
    return
  }
  if(j.exports)archives=j.exports
- if(j.center){hub=j.center;if(initialized&&s.page===2)repaint(true)}
+ if(j.center){
+   const updated=hub.active==='update'&&!j.center.active
+   hub=j.center
+   if(updated)post('firstRun',{op:'versions'})
+   if(initialized&&s.page===4&&category===2)repaint(true)
+   if(!hub.active&&s.page===2&&s.sub===6&&hub.result?.machine===raw(s.d)){if(hub.result.op==='packages'){Object.assign(labPrefs(),{tab:1,sort:-1,limit:70})}else if(hub.result.op==='upgrade'&&hub.result.ok)labFetch('packages')}if(hub.result?.backup)inspector.delete(labKey('copies',hub.result.machine));if(initialized&&s.page===2)repaint(true)}
  if(j.init){
    appVersion=j.version||'';webRuntime=j.webRuntime||''
    for(const k of ['home','density','chart'])if(Number.isInteger(j.init[k])&&j.init[k]>=0&&j.init[k]<=(k==='home'?3:2))s[k]=j.init[k]
@@ -2434,10 +4056,11 @@ function close(){
  const changed=picker?.key==='plan'
  picker=null;$('#overlay').innerHTML=''
  if(treePending&&s.page===6)refreshApps()
+ if(delayedPaint)hideHint()
  if(changed)repaint(true)
 }
 function refreshRows(){
- const rows=$('#serviceRows');if(!rows)return
+ const rows=$('#serviceRows');if(!rows||$('#overlay')?.children.length||holdHover())return
  rows.innerHTML=serviceRows();localize(rows);$('#svcCount').textContent=serviceCountText()
 }
 function pop(html,e){
@@ -2586,6 +4209,9 @@ function setting(k,i,value){
 }
 function handle(a,e){
  const [k,v,j]=a.split(':'),i=+v
+ if(k.startsWith('wb'))return wbAction(k,i,e)
+ if(k.startsWith('vt'))return vtAction(k,i)
+ if(k.startsWith('lab'))return labAction(k,v,j,e)
  if(k==='adminMode')return adminToggle()
  if(k==='privilege')return post('permissions',{op:v})
  if(k==='powerPlan'){
@@ -2633,6 +4259,27 @@ function handle(a,e){
  }
  if(k.startsWith('lib'))return libraryAction(k,i)
  if(k.startsWith('seq')||['nativeNew','nativeEdit','nativeSave','hookEdit','hookSave','hookDelete','nativeLinux','nativeWindows','serviceMode','nativeUnit','moveUnit','nativeApp','pauseApp','unpark','taskMode','taskDelay','delaySave','deferService'].includes(k))return flowAction(k,v,i,j)
+ if(k==='pathNext'){
+    const field=$('#hfmanualPath'),path=field.value.trim().replace(/^"(.+)"$/,'$1')
+    if(!path)return field.focus()
+    return pickedApp(path,'startup')
+ }
+ if(k==='quickAdd')return quickStartup(i)
+ if(k==='quick')return quickAction(v)
+ if(k==='componentCheck')return post('firstRun',{op:'versions'})
+ if(k==='componentDocker')return post('firstRun',{op:'updateDocker'})
+ if(k==='startSetup'){
+   setupOpen=true;storePage=false;s.page=2;render();post('firstRun',{op:'check'});return
+ }
+ if(k==='setupList'){post('center',{op:'list'});return}
+ if(k==='install'){
+   if(v==='distribution'){
+     const id=$('#setupChoice')?.value
+     if(id)post('firstRun',{op:v,id})
+   }else post('firstRun',{op:v})
+   return
+ }
+ if(k==='distro'||k==='openStore'||k==='page'&&i!==2)setupOpen=false
  if(k==='distro'){storePage=false;serviceSearch=''}
  if(k==='sub'&&i===0)storePage=false
  if(k==='hub')return hubAction(v,j??'')
@@ -2671,18 +4318,42 @@ function handle(a,e){
    close();post('center',{op:'feeds',feeds:[...hub.feeds,{url:p.url,on:true}]});return
  }
  if(k==='answer'){if(i!==awaiting)return;awaiting=0;close();post('answer',{serial:i,yes:true});return}
+ if(k==='restoreApp'){
+   const x=listedApps[i];if(x.restoreOn!==!x.on)return
+   return x.adminToggle?adminApp(x):handle('appApproval:'+i,e)
+ }
+ if(k==='archiveLink'){
+   const x=listedApps[i];close();return post('flow',{op:'archiveLink',name:x.name,target:x.missing})
+ }
+ if(k==='taskInfo'){
+   const x=sources.tasks[i]
+   return dialog(x.name,'<div class="pad">'+facts([['Status',esc(stateLabel(x))],['Executable',esc(x.image||'—')],[T('Triggers','Триггеры'),x.triggers||1],['Delay',esc(x.delay||'—')]])+'</div>'+(!x.editable?hubLine(esc(accessNote(x)||T('Manual confirmation','С подтверждением'))):''),x.revision&&!permission(16)?btn('openRights',permissionsTitle(),'action'):'')
+ }
+ if(k==='openRights'){close();s.page=4;category=7;render();post('permissions',{op:'refresh'});return}
+ if(k==='restoreTask'||k==='adminTask'){
+   const x=sources.tasks[i];if(!x||k==='restoreTask'&&x.restoreOn!==!x.on)return
+   if(x.editable)return flowAction('taskMode',i,i)
+   if(permission(16)&&x.revision)post('adminManual',{op:'task',name:x.name,on:!x.on,revision:x.revision})
+   return
+ }
  if(k==='appInfo'){
    const x=listedApps[i]
    if(!x)return
    if(x.group===1&&!x.pulse)return editApp(x.j)
+   if(x.missing)return dialog(x.name,hubLine(accessNote(x),'',esc(x.missing)),btn('archiveLink:'+i,T('Move to backup','Убрать в резерв'),'action')+btn('nativeEdit:'+i,T('Repair path','Исправить путь'),'action accent'))
    if(x.editable)return dialog(x.name,hubLine(x.icon+' '+esc(x.state),esc(x.source),esc(x.target)),btn('nativeEdit:'+i,tr('Edit'),'action')+btn('appApproval:'+i,T('Disable','Отключить'),'action')+btn('nativeApp:'+i,T('Transfer to Pulse','Передать в Pulse'),'action accent'))
-   return dialog(x.name,'<div class="pad" style="overflow-wrap:anywhere">'+facts([['Source',esc(tr(x.source))],['Publisher',esc(x.publisher||'—')],['Executable',esc(x.exe||'—')],['Status',esc(x.state)]])+'</div>',permission(4)&&x.adminToggle?btn('machineRun:'+i,x.on?T('Disable','Отключить'):T('Enable','Включить'),'action accent'):x.canToggle?btn('appApproval:'+i,x.on?T('Disable','Отключить'):T('Enable','Включить'),'action accent'):I('lock',14)+tr('Read only'))
+   return dialog(x.name,'<div class="pad" style="overflow-wrap:anywhere">'+facts([['Source',esc(tr(x.source))],['Publisher',esc(x.publisher||'—')],['Executable',esc(x.exe||'—')],['Status',esc(x.state)]])+'</div>',permission(4)&&x.adminToggle?btn('machineRun:'+i,x.on?T('Disable','Отключить'):T('Enable','Включить'),'action accent'):x.canToggle?btn('appApproval:'+i,x.on?T('Disable','Отключить'):T('Enable','Включить'),'action accent'):esc(accessNote(x))+(x.adminToggle?btn('openRights',permissionsTitle(),'action'):''))
  }
  if(k==='appApproval'){const x=listedApps[i];close();return post('flow',{op:'approval',name:x.name,target:x.target,link:x.sourceRaw==='Startup',enable:!x.on})}
  if(k==='aSort'){reverseApps=appSort===v?!reverseApps:false;appSort=v;repaint(true);return}
  if(k==='frame')return post('frame',{action:v})
  if(k==='choose'){
    const x=picker.list[i],key=picker.key
+   if(key==='quickUnit'){
+      if(!x||!machines.some(m=>m.name===picker.machine&&m.running&&m.managed&&!m.paused))return close()
+      const machine=picker.machine;close()
+      return post('flow',{op:'unit',unit:x.id,machine,enable:true,transfer:false})
+   }
    if(picker.apps)return pickedApp(x.path,key)
    if(key==='plan'){
      if(picker.machine!==raw(s.d)||!profileDraft())return close()
@@ -2702,7 +4373,7 @@ function handle(a,e){
  if(k==='awakePreset'){
    const d=awakeEdit(i);d.h=Math.floor(+j/60);d.m=+j%60;repaint(true);return
  }
- if(k==='category'){category=i;if(i===7)post('permissions',{op:'refresh'});if(i===6)post('awake',{op:'read'});if(i===5)agentAction('agentRead');$('#main').scrollTop=0;repaint(true);return}
+ if(k==='category'){category=i;sendView();if(i===7)post('permissions',{op:'refresh'});if(i===6)post('awake',{op:'read'});if(i===5)agentAction('agentRead');$('#main').scrollTop=0;repaint(true);return}
  if(k==='page'&&(i===5||i===6))return navigateTable(i)
  if(k==='config')return goStartup(i)
  if(k==='saveApp'){
@@ -2714,18 +4385,14 @@ function handle(a,e){
  if(k==='removeNow'){post('startup',{index:i,old:startup[i]});close();return}
  if(k==='editApp')return editApp(i)
  if(k==='check')return post('check',{machine:raw(s.d)})
- if(k==='inspectUnit')return inspectUnit(i)
+ if(k==='svcMenu')return unitMenu(displayed[i],scope,e)
  if(k==='unitDo'||k==='pinUnit'){
    const x=inspected;close()
    return post(k==='pinUnit'?k:x.machine?'unit':'winUnit',{machine:x.machine,unit:x.id,start:!x.on,restart:v==='restart'})
  }
- if(k==='unitAction'){
-    const u=displayed[i]
-    post(scope?'unit':'winUnit',{machine:scope,unit:u.id,start:!u.on});return
- }
  if(k==='sSort'){descending=serviceSort===v?!descending:false;serviceSort=v;repaint(true);return}
  if(k==='refreshServices')return post('refreshServices')
- if(k==='tile'){tile=i;repaint(true);return}
+ if(k==='tile'){tile=i;if(category===3)category=4;sendView();repaint(true);return}
  if(k==='dropUnit'){profileDraft().plan.splice(i,1);repaint(true);return}
  if(k==='resetPlan'){drafts.delete(raw(s.d));repaint(true);return}
  if(k==='savePlan'){
@@ -2784,7 +4451,7 @@ function handle(a,e){
  }
  if(k==='sort'||k==='top'){s.rev=k==='sort'&&s.sort===v?!s.rev:v!=='name';s.sort=v;s.page=1}
  if(k==='services')return navigateTable(5,raw(i))
- if(k==='distro'){s.d=i;s.page=2;s.sub=0;query='';s.filters={};serviceSearch=''}
+ if(k==='distro'){s.d=i;s.page=2;s.sub=machines[i]?.name.toLowerCase()==='docker-desktop'?9:0;query='';s.filters={};serviceSearch=''}
  if(k==='sub'||k==='auto')s[k]=i
 
  if(k==='start'||k==='keep')return setting(k,i,!(k==='start'?s.autostart:s.keep)[i])
@@ -2818,7 +4485,7 @@ function handle(a,e){
 }
 R.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]')
- if(b){handle(b.dataset.a,e);return}
+ if(b){if(b.closest('.menu')&&s.page===2&&/^(inspect|labDocker):/.test(b.dataset.a))close();handle(b.dataset.a,e);return}
  if(e.target.closest('.menu,.dialog'))return
  if($('#overlay').children.length){close();R.style.minHeight='';return}
  const row=e.target.closest('[data-row]'),dr=e.target.closest('[data-dist]')
@@ -2826,6 +4493,14 @@ R.addEventListener('click',e=>{
  else if(dr)handle('distro:'+dr.dataset.dist,e)
 })
 R.addEventListener('contextmenu',e=>{
+ const service=e.target.closest('[data-svcindex]'),entry=e.target.closest('[data-labindex]'),folder=e.target.closest('[data-folder]')
+ if(service){e.preventDefault();return unitMenu(displayed[+service.dataset.svcindex],scope,e)}
+ const cache=e.target.closest('[data-cache]')
+ if(cache){e.preventDefault();return cacheMenu(cache.dataset.cache,e)}
+ if(folder){e.preventDefault();return folderMenu(folder.dataset.folder,e)}
+ const proc=e.target.closest('[data-labrow]')
+ if(proc){e.preventDefault();pm(proc.dataset.labrow,e);return}
+ if(entry){e.preventDefault();return labMenu(labRows[+entry.dataset.labindex],e)}
  let row=e.target.closest('[data-row]'),dr=e.target.closest('[data-dist]'),head=e.target.closest('.head>div')
  if(!row&&!dr&&!head)return
  e.preventDefault()
@@ -2860,13 +4535,20 @@ R.addEventListener('input',e=>{
    recipe[key]=key==='limit'?f.valueAsNumber:f.value;return
  }
  if(f.id==='planDelay'){profileDraft().delay=f.valueAsNumber;return}
- if(f.dataset.input==='serviceSearch'){serviceSearch=f.value;$('#unitrows').innerHTML=unitRows();localize($('#unitrows'));return}
+ if((f.id||f.dataset.field||'').startsWith('labSetting')){f.dataset.labedited='1';return}
+ if(f.id==='labQuery'){
+    if($('#wbScroll')){const p=initExplorer();p.q=f.value;p.top=p.floor=0;wbTree();return}
+    const p=labPrefs(),cursor=f.selectionStart;p.q=f.value;p.limit=70
+    repaint(true);const box=$('#labQuery');if(box){box.focus({preventScroll:true});box.setSelectionRange(cursor,cursor)}return
+ }
  if(f.type==='search'){query=f.value;repaint(true)}
  if(f.dataset.input){getDraft()[f.dataset.input]=f.type==='number'?f.valueAsNumber:f.value;all('[data-input]').filter(n=>n!==f&&n.dataset.input===f.dataset.input).forEach(n=>n.value=f.value);if($('#result'))$('#result').innerHTML=''}
 })
 
 R.addEventListener('change',e=>{
  const f=e.target,k=f.dataset.field
+ if(k==='wbOS'){s.d=+f.value;return render()}
+ if(k==='vtShell'){termState().shell=+f.value;return}
  if(f.id==='logSearch'||f.id==='logSource')return
  if(k?.startsWith('bootMode')){
    const x=treeRows[+k.slice(8)],index=+f.value
@@ -2904,12 +4586,19 @@ R.addEventListener('change',e=>{
     return
  }
  if(k==='hookType')return hookEditor(machines.findIndex(m=>m.name===hookMachine),!!+f.value)
- if(k==='nativeLink'||k==='hookPeriod')return
+ if(k==='nativeLink'||k==='hookPeriod'||k==='quickMethod')return
+ if(k==='quickMachine'){
+    const selected=machines.filter(m=>m.managed)[+f.value-1]
+    return quickStartup(selected?machines.indexOf(selected):-1)
+ }
  if(k==='source'){picker.filter=+f.value;choices();return}
  if(k==='scope'){scope=raw(+f.value-1);filterText='';stateFilter=0;render();post('refreshServices');return}
  if(k==='stateFilter'){stateFilter=+f.value;refreshRows();$('.tablearea').scrollTop=0;return}
  if(k==='sourceFilter'||k==='startupState'){if(k==='sourceFilter')sourceFilter=+f.value;else startupState=+f.value;treeState.clear();refreshApps();$('.tablearea').scrollTop=0;return}
  if(k==='pauseMode'||k==='bootDelay'||f.dataset.switch==='activeApp')return
+ if(k==='labFilter'){labPrefs().filter=+f.value;labPrefs().limit=70;repaint(true);return}
+ if(k?.startsWith('labSetting'))return
+ if(f.id==='setupChoice'){setupChoice=f.value;return}
  if(k?.startsWith('layout.')){
    const [,field,pos]=k.split('.')
    updateLayout(field,tile,field==='button'?layout.actions[+f.value].id:+f.value,+(pos||0));f.blur();return
@@ -2942,6 +4631,7 @@ R.addEventListener('change',e=>{
      const mask=adminState.mask??15
      f.checked=!checked;return post('permissions',{op:'scope',mask:checked?mask|+idx:mask&~+idx})
    }
+   if(key==='adminTask'){f.checked=!checked;return handle('adminTask:'+idx,e)}
    if(key==='machineRun'){f.checked=!checked;return adminApp(listedApps[+idx])}
    if(key==='native'||key==='task'||key==='unitBoot'){
       f.checked=!checked
@@ -2988,11 +4678,22 @@ function localize(el){
  el.querySelectorAll('[data-tooltip],[aria-label],[placeholder]').forEach(n=>['aria-label','data-tooltip','placeholder'].forEach(k=>{if(n.hasAttribute(k))n.setAttribute(k,tr(n.getAttribute(k)))}))
 }
 
-let waitHint
-function hideHint(){clearTimeout(waitHint);$('#hint')?.remove()}
+let waitHint,hintAnchor,delayedPaint=false
+function holdHover(){
+ if(!hintAnchor?.isConnected||!hintAnchor.matches(':hover')||!hintAnchor.closest('#main'))return false
+ delayedPaint=true
+ return true
+}
+function hideHint(){
+ clearTimeout(waitHint);$('#hint')?.remove();hintAnchor=null
+ if(delayedPaint)requestAnimationFrame(()=>{
+    if(!delayedPaint||hintAnchor||$('#overlay')?.children.length)return
+    delayedPaint=false;repaint()
+ })
+}
 R.addEventListener('pointerover',e=>{
- const b=e.target.closest('[data-tooltip]');if(!b)return
- hideHint()
+ const b=e.target.closest('[data-tooltip]');if(!b||b.contains(e.relatedTarget))return
+ hideHint();hintAnchor=b
  waitHint=setTimeout(()=>{
    if(!b.isConnected||!b.matches(':hover'))return
    const el=document.createElement('div');el.id='hint';el.textContent=b.dataset.tooltip;R.append(el)
@@ -3001,7 +4702,12 @@ R.addEventListener('pointerover',e=>{
    el.style.top=(rect.bottom+el.offsetHeight+6<R.clientHeight?rect.bottom+4:rect.top-el.offsetHeight-3)+'px'
  },420)
 })
-R.addEventListener('pointerout',hideHint);R.addEventListener('pointerdown',hideHint)
+R.addEventListener('pointerout',e=>{
+ const b=e.target.closest('[data-tooltip]')
+ if(!b||!b.contains(e.relatedTarget))hideHint()
+})
+R.addEventListener('scroll',hideHint,true)
+R.addEventListener('pointerdown',()=>{delayedPaint=false;hideHint()})
 post('ready')
 })()
 </script></body></html>

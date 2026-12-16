@@ -1,22 +1,22 @@
 // Fixed, interactive operations shared by both privileged backends.
-enum class Action : DWORD { Start, Stop, Auto, Delayed, Manual, Disable, RunOn, RunOff, Scheme };
+enum class Action : DWORD { Start, Stop, Auto, Delayed, Manual, Disable, RunOn, RunOff, Scheme, LinkOn, LinkOff, TaskOn, TaskOff };
 struct Request {
     Action action{};
     DWORD previous{},delayed{},x86{},ru{};
     HWND owner{};
     wchar_t name[256]{},target[1024]{};
 };
-bool startupAction(Action a){return a==Action::RunOn||a==Action::RunOff;}
+bool startupAction(Action a){return a==Action::RunOn||a==Action::RunOff||a>=Action::LinkOn;}
 constexpr wchar_t serviceId[]=L"WslPulsePrivileged";
 constexpr wchar_t endpoint[]=L"\\\\.\\pipe\\WSLPulse-Manual-v1";
 constexpr wchar_t preference[]=L"PersistentAdmin.v1";
 constexpr wchar_t scopeKey[]=L"AdminScope.v1";
-constexpr DWORD maskAll=15;
-enum Scope : DWORD { Services=1, ServiceBoot=2, MachineRun=4, Power=8 };
+constexpr DWORD maskAll=31;
+enum Scope : DWORD { Services=1, ServiceBoot=2, MachineRun=4, Power=8, Scheduled=16 };
 DWORD scopeFor(Action a){
-    return a<=Action::Stop?Services:a<=Action::Disable?ServiceBoot:a<=Action::RunOff?MachineRun:Power;
+    return a<=Action::Stop?Services:a<=Action::Disable?ServiceBoot:a==Action::Scheme?Power:a>=Action::TaskOn?Scheduled:MachineRun;
 }
-bool permitted(DWORD mask,Action a){return mask<=maskAll&&a<=Action::Scheme&&(mask&scopeFor(a))!=0;}
+bool permitted(DWORD mask,Action a){return mask<=maskAll&&a<=Action::TaskOff&&(mask&scopeFor(a))!=0;}
 wstring guidText(const GUID& guid){
     wchar_t text[48]{};StringFromGUID2(guid,text,48);return text;
 }
@@ -40,17 +40,18 @@ std::vector<Scheme> plans(){
 }
 bool confirm(const Request&,const wstring&,HANDLE);
 bool valid(const Request& r){
-    if(r.action>Action::Scheme||r.name[255]||r.target[1023]||r.x86>1||r.delayed>1||r.ru>1)return false;
+    if(r.action>Action::TaskOff||r.name[255]||r.target[1023]||r.x86>1||r.delayed>1||r.ru>1)return false;
     wstring n=r.name;
     if(n.empty()||n.find_first_of(L"/\\")!=wstring::npos)return false;
     for(auto c:n)if(c<32||(c>=0x202a&&c<=0x202e)||(c>=0x2066&&c<=0x2069))return false;
     if(r.action==Action::Scheme)return !r.x86&&!r.previous&&!r.delayed&&n.size()==38&&wcslen(r.target)==38;
+    if(r.action>=Action::LinkOn&&r.x86)return false;
     if(startupAction(r.action))return n.size()<180&&n.find_first_of(L":*?\"<>|")==wstring::npos&&r.target[0]&&r.previous==0&&!r.delayed;
     return !r.x86&&!r.target[0]&&r.previous>=2&&r.previous<=4;
 }
 wstring caption(Action a,bool ru){
-    const wchar_t* en[]={L"Start service",L"Stop service",L"Automatic start",L"Delayed automatic start",L"Manual start",L"Disable service",L"Enable at sign-in for all users",L"Disable at sign-in for all users",L"Switch Windows power plan"};
-    const wchar_t* names[]={L"Запустить службу",L"Остановить службу",L"Автоматический запуск",L"Отложенный запуск",L"Ручной запуск",L"Отключить службу",L"Включить при входе для всех пользователей",L"Отключить при входе для всех пользователей",L"Сменить схему питания Windows"};
+    const wchar_t* en[]={L"Start service",L"Stop service",L"Automatic start",L"Delayed automatic start",L"Manual start",L"Disable service",L"Enable at sign-in for all users",L"Disable at sign-in for all users",L"Switch Windows power plan",L"Enable shared shortcut",L"Disable shared shortcut",L"Enable startup task",L"Disable startup task"};
+    const wchar_t* names[]={L"Запустить службу",L"Остановить службу",L"Автоматический запуск",L"Отложенный запуск",L"Ручной запуск",L"Отключить службу",L"Включить при входе для всех пользователей",L"Отключить при входе для всех пользователей",L"Сменить схему питания Windows",L"Включить общий ярлык",L"Отключить общий ярлык",L"Включить задачу планировщика",L"Отключить задачу планировщика"};
     return (ru?names:en)[size_t(a)];
 }
 bool protectedName(const wstring& id){
@@ -71,20 +72,39 @@ DWORD execute(const Request& r,HANDLE parent){
         }
         return ERROR_INVALID_PARAMETER;
     }
+    if(a==Action::TaskOn||a==Action::TaskOff){
+        struct Com {
+            HRESULT hr=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
+            ~Com(){if(SUCCEEDED(hr))CoUninitialize();}
+        } com;
+        if(FAILED(com.hr)&&com.hr!=RPC_E_CHANGED_MODE)return ERROR_NOT_READY;
+        bool on=a==Action::TaskOn;
+        auto t=flow::existingTask(r.name);
+        if(t.revision!=r.target||t.enabled==on)return ERROR_REVISION_MISMATCH;
+        if(!confirm(r,t.image,parent))return ERROR_CANCELLED;
+        t=flow::existingTask(r.name);
+        if(t.revision!=r.target||t.enabled==on)return ERROR_REVISION_MISMATCH;
+        auto hr=t.task->put_Enabled(on?VARIANT_TRUE:VARIANT_FALSE);
+        if(FAILED(hr))return HRESULT_CODE(hr);
+        VARIANT_BOOL status{};
+        return SUCCEEDED(t.task->get_Enabled(&status))&&((status==VARIANT_TRUE)==on)?0:ERROR_WRITE_FAULT;
+    }
     if(startupAction(a)){
-        bool on=a==Action::RunOn;
+        bool link=a==Action::LinkOn||a==Action::LinkOff;
+        bool on=a==Action::RunOn||a==Action::LinkOn;
+        auto value=wstring(r.name)+(link?L".lnk":L"");
         auto matches=[&]{
-            auto old=flow::readApproval(HKEY_LOCAL_MACHINE,r.name,false,r.x86!=0);
-            return old.writable()&&old.on()!=on&&flow::machineApp(r.name,r.x86!=0)==r.target;
+            auto old=flow::readApproval(HKEY_LOCAL_MACHINE,value,link,r.x86!=0);
+            return old.writable()&&old.on()!=on&&(link?flow::commonLink(r.name):flow::machineApp(r.name,r.x86!=0))==r.target;
         };
         if(!matches())return ERROR_REVISION_MISMATCH;
-        if(!confirm(r,wstring(r.x86?L"HKLM · Run32\n":L"HKLM · Run\n")+r.target,parent))return ERROR_CANCELLED;
+        if(!confirm(r,wstring(link?L"StartupFolder\n":r.x86?L"HKLM · Run32\n":L"HKLM · Run\n")+r.target,parent))return ERROR_CANCELLED;
         if(!matches())return ERROR_REVISION_MISMATCH;
         std::array<BYTE,12> bytes{};bytes[0]=on?2:3;
         if(!on){FILETIME t{};GetSystemTimeAsFileTime(&t);memcpy(bytes.data()+4,&t,sizeof(t));}
-        auto rc=RegSetKeyValueW(HKEY_LOCAL_MACHINE,flow::approvalPath(false,r.x86!=0).c_str(),r.name,REG_BINARY,bytes.data(),DWORD(bytes.size()));
+        auto rc=RegSetKeyValueW(HKEY_LOCAL_MACHINE,flow::approvalPath(link,r.x86!=0).c_str(),value.c_str(),REG_BINARY,bytes.data(),DWORD(bytes.size()));
         if(rc)return rc;
-        return flow::readApproval(HKEY_LOCAL_MACHINE,r.name,false,r.x86!=0).bytes==bytes?0:ERROR_WRITE_FAULT;
+        return flow::readApproval(HKEY_LOCAL_MACHINE,value,link,r.x86!=0).bytes==bytes?0:ERROR_WRITE_FAULT;
     }
     if(protectedName(r.name))return ERROR_ACCESS_DENIED;
     ServiceHandle scm{OpenSCManagerW(nullptr,nullptr,SC_MANAGER_CONNECT)};

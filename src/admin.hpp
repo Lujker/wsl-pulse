@@ -163,10 +163,27 @@ void manual(const J& j){
         int mode=j.at("mode");require(mode>=2&&mode<=4);
         for(auto& row:nativeServices)if(row["id"]==j.at("name")&&row["mode"]==j.at("old"))
             return service(row,mode==4?Action::Disable:mode==3?Action::Manual:j.value("delayed",false)?Action::Delayed:Action::Auto);
+    }else if(j.at("op")=="task"){
+        auto name=wide(j.at("name"));require(flow::simpleName(name));
+        auto task=flow::existingTask(name);
+        bool on=j.at("on");
+        require(!task.revision.empty()&&j.at("revision")==utf(task.revision)&&on!=task.enabled);
+        Request r{};r.action=on?Action::TaskOn:Action::TaskOff;
+        wcscpy_s(r.name,name.c_str());wcscpy_s(r.target,task.revision.c_str());
+        flow::checkpoint("Task",name,!on,task.image);return submit(r);
     }else if(j.at("op")=="startup"){
         Request r{};r.action=j.at("on").get<bool>()?Action::RunOn:Action::RunOff;r.x86=j.at("x86").get<bool>();
-        auto name=wide(j.at("name"));auto path=flow::machineApp(name,r.x86!=0);
+        auto name=wide(j.at("name"));bool link=j.value("shared",false),on=j.at("on");
+        require(flow::simpleName(name));
+        if(link){
+            require(!r.x86&&flow::readApproval(HKEY_CURRENT_USER,name+L".lnk",true).state==flow::Approval::State::Default);
+            r.action=on?Action::LinkOn:Action::LinkOff;
+        }
+        auto path=link?flow::commonLink(name):flow::machineApp(name,r.x86!=0);
         require(!path.empty()&&path.size()<1024&&j.at("target")==utf(path));
+        auto old=flow::readApproval(HKEY_LOCAL_MACHINE,name+(link?L".lnk":L""),link,r.x86!=0);
+        require(old.writable()&&old.on()!=on);
+        flow::checkpoint(link?"Common startup":r.x86?"HKLM · Run32":"HKLM · Run",name,!on,path);
         wcscpy_s(r.name,name.c_str());wcscpy_s(r.target,path.c_str());return submit(r);
     }
     notice(tr(L"Refresh the list",L"Обновите список"));

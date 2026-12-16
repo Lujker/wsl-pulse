@@ -219,6 +219,36 @@ wstring shortcutPath(const wstring& name,bool moved){
     return (base/(name+L".lnk")).wstring();
 }
 #include "approval.hpp"
+#include "startup_guard.hpp"
+constexpr wchar_t undoKey[]=L"StartupUndo.v1";
+// Save the initial state, never command arguments. Restoration uses normal
+// validation, permission checks and a fresh user confirmation.
+void checkpoint(const string& kind,const wstring& name,bool on,const wstring& identity){
+    J saved=load(undoKey,J::array());
+    if(!saved.is_array())saved=J::array();
+    auto keyName=kind+"/"+utf(name);
+    auto hash=utf(digest(identity));
+    for(auto& row:saved)if(row.is_object()&&row.value("key","")==keyName&&row.value("hash","")==hash)return;
+    if(saved.size()>=256)saved.erase(saved.begin());
+    saved.push_back({{"key",keyName},{"on",on},{"hash",hash}});
+    storeText(undoKey,dump(saved));require(load(undoKey,J::array())==saved);
+}
+void annotate(J& row,const J& saved,const string& kind,const wstring& name,const wstring& identity){
+    auto id=kind+"/"+utf(name);
+    for(auto& old:saved)if(old.is_object()&&old.value("key","")==id&&old.value("hash","")==utf(digest(identity))&&old.contains("on")&&old.at("on").is_boolean()&&old.at("on")!=row.at("on")){
+        row["restoreOn"]=old.at("on");return;
+    }
+}
+wstring missingLink(const wstring& name){
+    if(!simpleName(name)||guarded(name))return {};
+    auto file=shortcutPath(name,false);
+    if(!center::localPath(file))return {};
+    auto target=shortcutExe(file);
+    if(!center::localPath(target)||!target.ends_with(L".exe")||guarded(target)||
+       GetFileAttributesW(target.c_str())!=INVALID_FILE_ATTRIBUTES)return {};
+    auto code=GetLastError();
+    return code==ERROR_FILE_NOT_FOUND||code==ERROR_PATH_NOT_FOUND?target:L"";
+}
 bool toggledOff(const wstring& name,bool link){
     return !readApproval(HKEY_CURRENT_USER,name+(link?L".lnk":L""),link).on();
 }
@@ -245,7 +275,7 @@ wstring machineApp(const wstring& name,bool x86){
     DWORD flags=RRF_RT_REG_SZ|RRF_RT_REG_EXPAND_SZ|RRF_NOEXPAND|(x86?RRF_SUBKEY_WOW6432KEY:0);
     if(RegGetValueW(HKEY_LOCAL_MACHINE,runKey,name.c_str(),flags,nullptr,cmd,&len))return {};
     auto path=executableOf(cmd);
-    return mayToggle(name,path)?path:L"";
+    return (mayToggle(name,path)||vendorEntry(name,path))?path:L"";
 }
 bool writeApproval(const wstring& name,bool link,const wstring& expected,bool enable){
     auto value=name+(link?L".lnk":L"");
@@ -307,26 +337,45 @@ bool editableTask(ITaskDefinition* def,ComPtr<ILogonTrigger>& trigger){
 }
 J sources(const J& managed){
     auto list=appCatalog(true,managed);Apartment apt;
+    auto saved=load(undoKey,J::array());
     for(auto& row:list["external"]){
         bool link=row.at("source")=="Startup"||row.at("source")=="Common startup";
         bool mine=row.at("source")=="Startup"||row.at("source")=="HKCU · Run";
         auto name=wide(row.at("name"));
         auto keyName=link?wide(row.at("file")):name;
+        auto src=row.at("source").get<string>();
+        row["reason"]="path";
         auto approval=readApproval(mine?HKEY_CURRENT_USER:HKEY_LOCAL_MACHINE,keyName,link,row.at("source")=="HKLM · Run32");
         if(!mine){
             auto personal=readApproval(HKEY_CURRENT_USER,keyName,link,row.at("source")=="HKLM · Run32");
-            if(personal.state!=Approval::State::Default)approval=personal;
+            if(personal.state!=Approval::State::Default){approval=personal;row["reason"]="override";}
         }
         if(approval.known())row["on"]=approval.on();
         row["default"]=approval.state==Approval::State::Default;
+        if(guarded(name)||guarded(wide(row.value("exe","")))){row["reason"]="protected";continue;}
+        if(!approval.writable()){row["reason"]="format";continue;}
+        if(row["reason"]=="override")continue;
+        if(link&&keyName!=name+L".lnk"){row["reason"]="format";continue;}
+        if(link&&mine){
+            auto missing=missingLink(name);
+            if(!missing.empty()){row["missing"]=utf(missing);row["reason"]="missing";continue;}
+        }
+        if(link&&!mine){
+            auto shared=commonLink(name);
+            if(!shared.empty()){
+                row["adminToggle"]=true;row["shared"]=true;row["target"]=utf(shared);
+                annotate(row,saved,src,name,shared);
+            }
+            continue;
+        }
         if(!mine&&!link&&approval.writable()&&(row.at("source")=="HKLM · Run"||row.at("source")=="HKLM · Run32")){
             auto path=machineApp(name,row.at("source")=="HKLM · Run32");
-            if(!path.empty()){row["adminToggle"]=true;row["target"]=utf(path);}
+            if(!path.empty()){row["adminToggle"]=true;row["target"]=utf(path);annotate(row,saved,src,name,path);}
         }
         if(!mine||!approval.writable()||(link&&_wcsicmp(keyName.c_str(),(name+L".lnk").c_str())))continue;
         auto path=nativeTarget(name,link);
         if(!mayToggle(name,path))continue;
-        row["target"]=utf(path);row["canToggle"]=true;
+        row["target"]=utf(path);row["canToggle"]=true;annotate(row,saved,src,name,path);
         if(approval.on()&&!snapshotOf(name,link).is_null())row["editable"]=true;
     }
     J entries=J::array();
@@ -353,7 +402,18 @@ J sources(const J& managed){
                         if(!path.empty())png=appIcon(path);
                     }
                     entries.push_back({{"png",png},{"name",utf(title.GetBSTR())},{"on",on==VARIANT_TRUE},{"editable",editable},
-                        {"delay",delay.length()?utf(delay.GetBSTR()):""},{"boot",type==TASK_TRIGGER_BOOT}});break;
+                        {"delay",delay.length()?utf(delay.GetBSTR()):""},{"boot",type==TASK_TRIGGER_BOOT},{"triggers",count}});
+                    auto& row=entries.back();
+                    auto name=wstring(title.GetBSTR());
+                    if(!editable&&simpleName(name)){
+                        auto taskData=existingTask(name);
+                        if(!taskData.revision.empty()){
+                            row["revision"]=utf(taskData.revision);
+                            row["image"]=utf(taskData.image);
+                            annotate(row,saved,"Task",name,taskData.image);
+                        }
+                    }else if(editable)annotate(row,saved,"Task",name,name);
+                    break;
                 }
             }
         }
@@ -377,8 +437,8 @@ bool saveParked(const J& list){
     parked=list;return true;
 }
 // Pass static resource text as one literal argv element, never through a command shell.
-wstring hookProgram(){
-    auto module=GetModuleHandleW(nullptr);auto resource=FindResourceW(module,MAKEINTRESOURCEW(102),RT_RCDATA);
+wstring hookProgram(int id=102){
+    auto module=GetModuleHandleW(nullptr);auto resource=FindResourceW(module,MAKEINTRESOURCEW(id),RT_RCDATA);
     auto bytes=LockResource(LoadResource(module,resource));require(bytes!=nullptr);
     auto code=wide(string(static_cast<const char*>(bytes),SizeofResource(module,resource)));
     wstring quoted=L"\"";size_t slashes=0;
@@ -427,12 +487,18 @@ void nativeWrite(const J& j){
     for(auto& row:parked)require(row["id"]!=string(link?"Startup/":"Run/")+utf(name));
     J snap;
     if(!prev.empty()){
-        snap=snapshotOf(name,link);require(!snap.is_null()&&snap.at("path")==utf(prev));
+        snap=snapshotOf(name,link);
+        if(link&&missingLink(name)==prev){
+            auto hash=center::hashFile(shortcutPath(name,false));require(!hash.empty());
+            snap={{"broken",utf(hash)},{"path",utf(prev)}};
+        }
+        require(!snap.is_null()&&snap.at("path")==utf(prev));
     }
     if(!approve((link?L"Startup · ":L"HKCU · Run · ")+name+L"\n"+prev+L"\n→ "+path))return;
     if(link){
         auto file=shortcutPath(name,false);require(center::localPath(file));
         if(prev.empty())require(!std::filesystem::exists(file));
+        else if(snap.contains("broken"))require(missingLink(name)==prev&&snap.at("broken")==utf(center::hashFile(file)));
         else require(snapshotOf(name,true)==snap);
         ComPtr<IShellLinkW> shortcut;ComPtr<IPersistFile> persist;
         require(SUCCEEDED(CoCreateInstance(CLSID_ShellLink,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&shortcut)))&&SUCCEEDED(shortcut.As(&persist)));
@@ -442,7 +508,10 @@ void nativeWrite(const J& j){
         else{
             auto alternate=file+L".pulse-edit.lnk";require(!std::filesystem::exists(alternate));
             require(SUCCEEDED(persist->Save(alternate.c_str(),TRUE)));
-            if(!ReplaceFileW(file.c_str(),alternate.c_str(),nullptr,0,nullptr,nullptr)){DeleteFileW(alternate.c_str());require(false);}
+            auto backup=shortcutPath(name,true)+L".before-edit";
+            require(center::localPath(backup));
+            std::filesystem::create_directories(std::filesystem::path(backup).parent_path());
+            if(!ReplaceFileW(file.c_str(),alternate.c_str(),backup.c_str(),0,nullptr,nullptr)){DeleteFileW(alternate.c_str());require(false);}
         }
     }else{
         DWORD bytes{};
@@ -459,10 +528,26 @@ void change(const J& j){
     if(op=="save"){save(j);return;}
     if(op=="hook"){applyHook(j);return;}
     if(op=="native"){nativeWrite(j);return;}
+    if(op=="archiveLink"){
+        auto name=wide(j.at("name"));auto target=missingLink(name);
+        require(!target.empty()&&j.at("target")==utf(target)&&parked.size()<64);
+        auto file=shortcutPath(name,false),dest=shortcutPath(name,true);
+        require(center::localPath(dest)&&!std::filesystem::exists(dest));
+        auto hash=center::hashFile(file);require(!hash.empty());
+        if(!approve(tr(L"Move broken shortcut to backup?",L"Переместить повреждённый ярлык в резервные копии?")+wstring(L"\n")+file+L"\n"+target))return;
+        auto stash=parked;
+        stash.push_back({{"id","Startup/"+utf(name)},{"original",{{"name",utf(name)},{"link",true},{"path",utf(target)},{"raw",utf(hash)}}}});
+        std::filesystem::create_directories(std::filesystem::path(dest).parent_path());
+        require(missingLink(name)==target&&saveParked(stash));
+        auto old=stash;old.erase(old.end()-1);
+        if(!MoveFileW(file.c_str(),dest.c_str())){saveParked(old);require(false);}
+        record(L"Windows",name+L" · backup");refresh();return;
+    }
     if(op=="approval"){
         auto name=wide(j.at("name")),path=wide(j.at("target"));bool link=j.at("link"),enable=j.at("enable");
         require(mayToggle(name,path)&&sameWindowsPath(nativeTarget(name,link),path));
         if(!approve((enable?tr(L"Enable at Windows sign-in?",L"Включить при входе в Windows?"):tr(L"Disable at Windows sign-in?",L"Отключить при входе в Windows?"))+wstring(L"\n")+name+L"\n"+path))return;
+        checkpoint(link?"Startup":"HKCU · Run",name,!enable,path);
         require(writeApproval(name,link,path,enable));
         record(L"Windows",tr(L"Startup updated",L"Автозапуск обновлён"));refresh();return;
     }
@@ -571,6 +656,7 @@ void change(const J& j){
             refresh();scanScheduler();return;
         }
         if(!approve(name+L"\n"+(enable?tr(L"Enable task?",L"Включить задачу?"):tr(L"Disable task?",L"Отключить задачу?"))))return;
+        checkpoint("Task",name,!enable,name);
         require(SUCCEEDED(entry->put_Enabled(enable?VARIANT_TRUE:VARIANT_FALSE)));refresh();scanScheduler();
     }else require(false);
     record(L"Pulse",tr(L"Startup updated",L"Автозапуск обновлён"));

@@ -29,4 +29,11 @@ END
 
 101 RCDATA "src\\dashboard.html"
 102 RCDATA "src\\linux_hooks.py"
+104 RCDATA "src\\linux_inspect.py"
+105 RCDATA "src\\linux_storage.py"
+106 RCDATA "build\\xterm\\package\\lib\\xterm.js"
+107 RCDATA "build\\addon-fit\\package\\lib\\addon-fit.js"
+108 RCDATA "build\\xterm\\package\\css\\xterm.css"
+109 RCDATA "build\\xterm\\package\\LICENSE"
+110 RCDATA "build\\addon-fit\\package\\LICENSE"
 103 RCDATA "build\\WslPulseService.exe"
