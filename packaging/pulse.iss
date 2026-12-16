@@ -51,7 +51,7 @@ Name: "login"; Description: "{cm:Login}"; Flags: unchecked
 Source: "..\build\WslPulse.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\WSL Pulse"; Filename: "{app}\WslPulse.exe"; Parameters: "--widget"
+Name: "{userprograms}\WSL Pulse"; Filename: "{app}\WslPulse.exe"; Parameters: "--widget"; AppUserModelID: "WSLPulse.Desktop.Monitor"; AppUserModelToastActivatorCLSID: "CC512A59-0496-4FBC-B198-5ED1F445F91A"
 Name: "{userdesktop}\WSL Pulse"; Filename: "{app}\WslPulse.exe"; Parameters: "--widget"; Tasks: desktopicon
 Name: "{userstartup}\WSL Pulse"; Filename: "{app}\WslPulse.exe"; Parameters: "--login --widget"; Tasks: login
 

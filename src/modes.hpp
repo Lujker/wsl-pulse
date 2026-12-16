@@ -13,7 +13,9 @@ string uid(const wstring& m,const wstring& id){return token("u",J::array({utf(m)
 string entry(const string& kind,const J& row){
     if(kind=="q")return token(kind,J::array({row.at("kind"),row.at("machine"),row.at("name"),row.at("args")}));
     if(kind=="a")return token(kind,row.at("path"));
-    auto copy=row;copy.erase("on");return token(kind,copy);
+    auto copy=row;copy.erase("on");copy.erase("beforeQueue");
+    if(copy.contains("graph"))copy.erase("board"); // Layout must not alter profile exclusions.
+    return token(kind,copy);
 }
 J defaults(){
     J profiles=J::array();
@@ -145,6 +147,19 @@ J targets(){
 void publish(){
     if(view==4||view==8||view==9)send({{"modes",data},{"targets",targets()},{"unavailable",unavailable}});
 }
+// Keep only aggregate RAM usage in memory. A missing sample breaks continuity.
+struct MemoryTrace {
+    std::deque<std::pair<ULONGLONG,int>> points;
+    void append(ULONGLONG now,int ram){
+        while(!points.empty()&&(points.size()>=301||now-points.front().first>900000))points.pop_front();
+        points.emplace_back(now,ram);
+    }
+    J snapshot(ULONGLONG now) const {
+        J result=J::array();
+        for(auto [at,ram]:points)if(now-at<=900000)result.push_back(J::array({now-at,ram}));
+        return result;
+    }
+} memoryTrace;
 void status(){
     J top=J::array();
     if(view==9){
@@ -156,7 +171,7 @@ void status(){
     }
     send({{"modeStatus",{{"active",active()},{"title",utf(title(active()))},{"alarm",alarm},{"measured",measured},
         {"delta",changeMiB},{"measuring",measureUntil!=0},{"memory",sample.memory},{"cpu",sample.cpu},
-        {"total",sample.total/1048576},{"free",sample.available/1048576},{"top",top},{"vm",sample.vm.value_or(0)/1048576},{"rev",data.at("rev")},{"returnTo",returnTo},{"refresh",selectedMode().at("refresh")},{"temporary",temporary>=0}}}});
+        {"total",sample.total/1048576},{"free",sample.available/1048576},{"recentRam",view==9?memoryTrace.snapshot(GetTickCount64()):J::array()},{"top",top},{"vm",sample.vm.value_or(0)/1048576},{"rev",data.at("rev")},{"returnTo",returnTo},{"refresh",selectedMode().at("refresh")},{"temporary",temporary>=0}}}});
 }
 void persist(J updated){
     require(!IsUserAnAdmin()&&updated.at("rev")==data.at("rev")&&rawState==stored(storage));
@@ -216,10 +231,11 @@ void handle(const J& j){
 }
 struct PressureWindow {
     ULONGLONG since{},last{};
+    int limit{},duration{};
     bool high{};
     bool observe(ULONGLONG now,int ram,int threshold,int seconds){
-        if(now-last>15000){since=0;high=false;}
-        last=now;
+        if(now-last>15000||limit!=threshold||duration!=seconds||ram<0){since=0;high=false;}
+        limit=threshold;duration=seconds;last=now;
         if(ram<threshold){since=0;if(ram<threshold-4)high=false;}
         else if(!since)since=now;
         else if(now-since>=1000ull*seconds)high=true;
@@ -253,6 +269,7 @@ void pollModes(ULONGLONG now){
     if(measureUntil&&now>=measureUntil&&sample.memory>=0){
         changeMiB=static_cast<long long>(sample.available/1048576)-beforeMiB;measured=true;measureUntil=0;
     }
+    memoryTrace.append(now,sample.memory);
     const bool high=pressureWindow.observe(now,sample.memory,data["threshold"],data["duration"]);
     if(!high){alarm=false;muted=false;}
     if(active()==4)alarm=false;

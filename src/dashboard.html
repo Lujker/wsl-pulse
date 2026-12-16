@@ -109,15 +109,8 @@
 #wpulse .subnav{display:flex;gap:6px;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid var(--line)}
 #wpulse .subnav button{padding:8px 10px;color:var(--sub);position:relative}
 #wpulse .subnav .current{color:var(--fg)}
-#wpulse .editor{display:grid;grid-template-columns:28% minmax(0,1fr)}
-#wpulse .library{border-right:1px solid var(--line);padding:8px}
 #wpulse .rule{padding:12px 9px;border-radius:6px}
 #wpulse .rule button{display:block;text-align:left;overflow-wrap:anywhere}
-#wpulse .step{background:#303032;border:1px solid #414145;border-radius:8px;padding:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-#wpulse .step .tag{font-weight:600;min-width:92px;color:var(--c)}
-#wpulse .step .field{background:#262628;flex:1 1 140px}
-#wpulse .step .short{max-width:110px}
-#wpulse .connector{height:24px;padding-left:20px;display:flex;align-items:center;color:#95959d}
 #wpulse .tip{color:var(--good)}
 #wpulse .empty{color:var(--sub);padding:30px 12px;text-align:center}
 #wpulse .inspection{position:relative;isolation:isolate;height:126px;margin:15px 0;background:#242425;border-radius:5px;overflow:hidden}
@@ -137,12 +130,10 @@
 #wpulse .drow{grid-template-columns:minmax(0,1fr) 95px 66px 85px 65px 28px}
 #wpulse .drow>:nth-child(6),#wpulse .extra{display:none}
 #wpulse .metric small{font-size:11px}
-#wpulse .editor{grid-template-columns:31% minmax(0,1fr)}
 }
 @container wp (max-width:640px){
-#wpulse .body,#wpulse .editor{display:flex;flex-direction:column}
+#wpulse .body{display:flex;flex-direction:column}
 #wpulse .pane{border-left:none;border-top:1px solid var(--line)}
-#wpulse .library{border-right:0;border-bottom:1px solid var(--line)}
 #wpulse .drow{grid-template-columns:minmax(0,1fr) 92px 78px 28px}
 #wpulse .drow>:is(:nth-child(3),:nth-child(5)),#wpulse .limit{display:none}
 #wpulse .single .pr{grid-template-columns:minmax(0,1fr) 64px 81px 26px}
@@ -176,8 +167,6 @@
 #wpulse .nav .ib{width:31px}
 #wpulse .top{gap:6px}
 #wpulse .search{gap:4px;padding:0 5px}
-#wpulse .step .tag{width:100%}
-#wpulse .step .field{flex-basis:100%}
 #wpulse .metric .h{gap:4px}
 }
 @media(pointer:coarse){#wpulse .pr:not(.head),#wpulse .line{min-height:44px}#wpulse input.field{font-size:16px}}
@@ -199,7 +188,6 @@ html,body{background:#1e1e1f;height:100%;margin:0;overflow:hidden}
 #wpulse .machinebox{display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:18px}
 #wpulse .logline{overflow-wrap:anywhere;white-space:pre-wrap}
 #wpulse .pr .val{overflow:hidden;text-overflow:ellipsis}
-#wpulse .step input{max-width:100%}
 #wpulse .proc img{flex:none}
 #wpulse .line .grow{overflow-wrap:anywhere}
 @container wp (max-width:640px){#wpulse #main:has(.body){overflow:auto}#wpulse .body{flex:none}#wpulse .list{max-height:410px}}
@@ -295,7 +283,6 @@ html,body{background:#1e1e1f;height:100%;margin:0;overflow:hidden}
 #wpulse .tilegrid>div+div{border-left:1px solid var(--line)}
 #wpulse input.num{width:85px}
 #wpulse .metric .num{white-space:nowrap}
-#wpulse .step>.action{min-width:0;max-width:45%}
 #wpulse .line .field{max-width:100%}
 #wpulse .line .action{flex-shrink:0}
 #wpulse .line .grow{min-width:0}
@@ -326,7 +313,7 @@ html,body{background:#1e1e1f;height:100%;margin:0;overflow:hidden}
 #wpulse .center aside .current{background:#333e44;box-shadow:inset 3px 0 var(--accent)}
 #wpulse .center aside svg{flex:none}
 #wpulse .center small,#wpulse .stage small{color:var(--sub)}
-#wpulse .center :is(section,.grow,.box),#wpulse .flow .grow{min-width:0;overflow-wrap:anywhere}
+#wpulse .center :is(section,.grow,.box){min-width:0;overflow-wrap:anywhere}
 #wpulse .center .subnav{gap:1px;padding:3px}
 #wpulse .center .subnav button{padding:7px}
 #wpulse .readings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line)}
@@ -337,14 +324,9 @@ html,body{background:#1e1e1f;height:100%;margin:0;overflow:hidden}
 #wpulse .opform :is(input,select){width:100%;padding:7px}
 #wpulse .center .action{flex-shrink:0}
 #wpulse .stage{margin:5px 0;overflow-wrap:anywhere}
-#wpulse .flow{display:flex;align-items:center;gap:9px;padding:9px 12px;border-bottom:1px solid var(--line)}
-#wpulse .flow[draggable]{cursor:grab}
-#wpulse .flow time{color:var(--accent);width:46px}
-#wpulse .stepzone{width:125px;overflow-wrap:anywhere}
-#wpulse .stepnum{width:64px;padding:4px}
 #wpulse .meter{height:5px;background:#414144;border-radius:4px;margin:12px 0}
 #wpulse .meter div{height:100%;background:#ffcb6b;border-radius:4px}
-@container wp (max-width:825px){#wpulse .center{grid-template-columns:minmax(0,1fr)}#wpulse .center aside{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}#wpulse .stepzone{width:85px}#wpulse .flow{flex-wrap:wrap}}
+@container wp (max-width:825px){#wpulse .center{grid-template-columns:minmax(0,1fr)}#wpulse .center aside{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}}
 #wpulse .treebar{min-height:34px;background:#2c2d30;padding:0 10px 0 7px;border-bottom:1px solid var(--line);gap:8px}
 #wpulse .treebar.os{background:#323337;min-height:40px}
 #wpulse .treebar .treeLabel{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;max-width:65%;padding:5px}
@@ -493,33 +475,16 @@ html,body{background:#1e1e1f;height:100%;margin:0;overflow:hidden}
 #wpulse .historyPlot{padding:10px 16px}
 #wpulse .historyPlot svg{height:150px;width:100%;margin:12px 0}
 #wpulse .about>.subnav{margin-bottom:20px;padding:0 0 4px}
-#wpulse .chainGrid{display:grid;grid-template-columns:215px minmax(0,1fr);max-width:1080px;margin:auto}
-#wpulse .chainGrid aside{padding:10px;border-right:1px solid var(--line);min-width:0}
-#wpulse .chainGrid h3{margin:12px 8px 7px;font-size:12px;color:var(--sub)}
 #wpulse .chainPick{width:100%;padding:7px;gap:8px;justify-content:flex-start;text-align:left;overflow-wrap:anywhere}
 #wpulse .chainPick svg{color:var(--accent)}
-#wpulse .chainArea{min-width:0;padding:16px 22px 24px;background:#202021}
-#wpulse .chainBar{margin:0 0 12px}
 #wpulse #chainName{min-width:100px;flex:1}
-#wpulse .chainNode{border-radius:7px;border:1px solid #444446;padding:11px 14px;background:#29292b;overflow-wrap:anywhere;cursor:grab}
-#wpulse .chainNode.first{border-left:3px solid var(--accent);cursor:auto}
-#wpulse .chainLink{height:25px;padding:4px 0 4px 29px;color:var(--sub)}
-#wpulse .nodeNum{color:var(--accent);background:#263b44;border-radius:6px;padding:4px 8px}
-#wpulse .chainNode small{display:block;margin-top:3px}
-#wpulse .chainNode input{max-width:48%}
-#wpulse .nodeDetail{border-top:1px solid var(--line);padding-top:8px;margin-top:9px;color:var(--sub);font-size:11.5px}
-#wpulse .chainResult{display:block;margin-top:16px}
 #wpulse .componentJSON{width:100%;height:275px;resize:vertical;font:12px/1.5 Consolas,monospace;padding:12px;background:var(--base);color:var(--fg);border:1px solid var(--line)}
 @container wp (max-width:780px){
- #wpulse .chainGrid{grid-template-columns:158px minmax(0,1fr)}
- #wpulse .chainArea{padding:11px}
  #wpulse .chainPick{font-size:12px}
- #wpulse .chainNode{padding:8px}
 }
 #wpulse #main>.center{width:min(100%,1080px);margin:0 auto 18px}
-#wpulse #main>.singleForm,#wpulse #main>.scenarios{width:min(100%,870px);margin:0 auto 18px}
+#wpulse #main>.singleForm{width:min(100%,870px);margin:0 auto 18px}
 #wpulse #main>.overviewForm{width:min(100%,1120px);margin:0 auto}
-#wpulse .scenarios .editor,#wpulse .scenarios .chainGrid{grid-template-columns:235px minmax(0,1fr)}
 #wpulse .scenarioList{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
 #wpulse .scenarioList .action{justify-content:flex-start;padding:8px 10px}
 #wpulse .scenarioList .rule button{display:flex;align-items:center;gap:7px;min-width:0}
@@ -527,12 +492,9 @@ html,body{background:#1e1e1f;height:100%;margin:0;overflow:hidden}
 #wpulse .scenarioList h3,#wpulse .templates h3{margin:12px 0 5px}
 #wpulse .templates button{padding:10px;width:100%;display:flex;align-items:center;gap:12px}
 #wpulse .templates button:hover{background:#ffffff0b}
-#wpulse .scenarios .chainGrid aside{display:block}
 @container wp (max-width:780px){
- #wpulse .scenarios .chainGrid,#wpulse .scenarios .editor{display:block}
  #wpulse .scenarioList{grid-template-columns:repeat(2,minmax(0,1fr))}
  #wpulse .scenarioList h3{grid-column:1/-1}
- #wpulse .scenarios .chainGrid aside{max-height:215px;overflow:auto}
 }
 #wpulse .dialog:has(#perf){width:min(880px,100%);background:var(--panel,#242425);padding:16px 21px}
 #wpulse .perfTools{margin:12px 0}
@@ -576,6 +538,9 @@ html,body{background:#1e1e1f;height:100%;margin:0;overflow:hidden}
 #wpulse .peakDetail{font-size:12px;padding:10px 0 0;line-height:1.75;overflow-wrap:anywhere}
 #wpulse .topList button{text-align:left;min-width:0;padding:6px;border-radius:4px;gap:10px}
 #wpulse .topList button:hover{background:#ffffff0e}
+#wpulse #policyPreview{padding:12px 15px;border-top:1px solid var(--line);font-size:12px;font-variant-numeric:tabular-nums}
+#wpulse #policyPreview small{display:block;color:var(--sub);margin-top:5px;font-size:12px}
+#wpulse #policyPreview .optGraph{height:110px;background:#0002;border-radius:4px}
 #wpulse .optGraph{width:100%;height:84px;display:block;margin:10px 0}
 #wpulse .health{padding:10px 16px 0;font-size:12px}
 #wpulse .health .h{gap:9px}
@@ -763,7 +728,144 @@ html,body{background:#1e1e1f;height:100%;margin:0;overflow:hidden}
 @container wp (max-width:855px){#wpulse .wbColumns{grid-template-columns:minmax(0,1fr) 76px 70px 82px 26px;gap:6px;padding-inline:5px}#wpulse .wbSize .meter{display:none}#wpulse .wbBody{grid-template-columns:136px minmax(0,1fr)}#wpulse .wbPlaces{padding-inline:4px}}
 @container wp (max-width:705px){#wpulse .wbColumns{grid-template-columns:minmax(0,1fr) 73px 84px 27px}#wpulse .wbOwn,#wpulse .wbHead .wbOwn{display:none}#wpulse .wbPage .labNav button{padding-inline:5px;gap:4px}#wpulse .wbTools button{padding:4px 6px}}
 @media(prefers-reduced-motion:reduce){#wpulse .wbArrow svg{transition:none}}
+/* Compact workflow canvas. All coordinates and link geometry use board units. */
+#wpulse #main>.boardForm{width:100%;margin:0;height:100%;display:flex;flex-direction:column;min-height:380px;overflow:hidden}
+#wpulse .bpToolbar,#wpulse .bpFoot{display:flex;align-items:center;gap:6px;padding:7px 10px;flex-wrap:wrap}
+#wpulse .bpToolbar{border-bottom:1px solid var(--line);background:#29292c}
+#wpulse .bpToolbar #chainName{border-color:transparent;background:#1f1f22;max-width:320px;flex:1}
+#wpulse .bpToolbar .action{padding:5px 10px;min-height:29px;display:inline-flex;gap:6px;align-items:center}
+#wpulse .bpToolbar .ib,#wpulse .bpFoot .ib{width:27px;height:27px;min-width:27px;min-height:27px}
+#wpulse .bpBody{display:flex;min-height:0;flex:1;position:relative}
+#wpulse .bpShelf{width:194px;flex:none;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding:10px 9px;border-right:1px solid var(--line);background:#242426;z-index:2}
+#wpulse .bpShelf h3{margin:7px 6px 4px;font-size:12px;color:var(--sub);font-weight:500}
+#wpulse .bpShelf .scenarioList{grid-template-columns:1fr;border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+#wpulse .bpShelf .scenarioList .action{padding:6px 7px}
+#wpulse .bpShelf .bpGroup{margin:11px 6px 4px;font-size:12px;color:var(--sub)}
+#wpulse .bpShelf .field{width:100%;margin-bottom:6px;font-size:12px}
+#wpulse .bpPick{display:flex;width:100%;min-height:33px;padding:6px 7px;align-items:center;gap:9px;text-align:left;border-radius:4px;font-size:12px;cursor:grab}
+#wpulse .bpPick:hover{background:#ffffff0c}
+#wpulse .bpPick svg,#wpulse .bpPick .bpPlus{color:var(--ink);flex:none}
+#wpulse .bpPick .bpPlus{opacity:0;margin-left:auto}
+#wpulse .bpPick:hover .bpPlus{opacity:1}
+#wpulse .boardEmpty{position:absolute;bottom:40px;left:8px;right:8px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#wpulse .boardEmpty .action{background:#27292e;display:flex;gap:7px;align-items:center;font-size:12px;padding:6px 10px}
+#wpulse .boardEmpty .action:hover{background:#343941}
+#wpulse .boardEmpty svg{color:#8ed1ef}
+@media(max-height:630px){#wpulse .boardEmpty{display:none}}
+#wpulse .boardTabs{align-items:center}
+#wpulse .boardTabs .boardTools{gap:4px;flex-wrap:wrap}
+#wpulse .boardTabs .boardTools button{padding:5px 8px;min-height:28px;display:inline-flex;gap:6px;align-items:center;color:var(--fg)}
+#wpulse .boardTabs .boardTools .ib{width:29px;height:29px;min-width:28px;padding:4px}
+#wpulse .boardTools [aria-pressed=true]{color:var(--accent);background:#66cfff20}
+#wpulse .boardMenu .scenarioList{grid-template-columns:1fr}
+#wpulse .boardMenu .rule{padding:5px 6px}
+#wpulse .boardMenu .rule button{padding:4px}
+#wpulse .boardMenu .rule.sel{background:#ffffff09}
+#wpulse .routeCanvas{background:#191a1d radial-gradient(circle,#3c3e45 1px,transparent 1.4px) 0 0/24px 24px;flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+#wpulse .routeGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(224px,100%),1fr));position:relative;gap:40px 48px;padding:32px;align-content:start}
+#wpulse .routeGrid .bpWires{width:100%;height:100%}
+#wpulse .routeGrid .routeNode{position:relative;width:100%;height:auto;min-width:0;cursor:default}
+#wpulse .routeGrid .routeNode[draggable]{cursor:grab}
+#wpulse .routeNode[data-muted=true]{background:#222327;--ink:#9596a0!important}
+#wpulse .routeNode[data-muted=true] .routeContent b{text-decoration:line-through;color:var(--sub)}
+#wpulse .routeNode:not(:first-of-type):before,#wpulse .routeNode:not(:last-of-type):after{position:absolute;content:"";top:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:#75deb7;box-shadow:0 0 0 2px #1c1c20;right:-6px}
+#wpulse .routeNode:not(:first-of-type):before{left:-6px;right:auto;background:#d6dbe2}
+#wpulse .routeCanvas+.bpFoot .bpStop{white-space:normal;overflow-wrap:anywhere;line-height:16px}
+#wpulse .routeNode .lanePort{position:absolute;z-index:2;min-height:0;left:-9px;top:calc(50% - 8px);height:16px;width:16px;padding:0;border:2px solid #222328;background:#d6dbe2;border-radius:50%;cursor:crosshair;touch-action:none}
+#wpulse .routeNode .lanePort.out{left:auto;right:-9px;background:#73d9b3}
+#wpulse .routeNode:last-child .lanePort.out{background:#1e2125;border-color:#73d9b3}
+#wpulse .routeNode .lanePort:hover{box-shadow:0 0 12px #73d9b3}
+#wpulse .routeNode:has(.lanePort):before,#wpulse .routeNode:has(.lanePort):after{display:none}
+#wpulse .routeContent{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px;min-height:104px;justify-content:center}
+#wpulse .routeContent small{color:var(--sub);overflow-wrap:anywhere}
+#wpulse .routeContent .field,#wpulse .routeContent .action{max-width:100%;min-width:0;font-size:12px}
+#wpulse .routeContent .action{padding:6px 8px;min-height:29px}
+#wpulse .routeContent input[type=number]{width:75px}
+#wpulse .routeContent .h{min-width:0}
+#wpulse .routeContent button.pick span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wpulse .routePalette{display:flex;gap:5px;flex-wrap:wrap;padding:7px 10px;border-bottom:1px solid var(--line);max-height:120px;overflow:auto}
+#wpulse .routePalette .action{font-size:12px;gap:6px;padding:4px 8px;min-height:27px}
+#wpulse .routePalette [draggable]{cursor:grab}
+#wpulse .bpToolbar>select{max-width:min(38%,230px)}
+#wpulse .routeNode .bpHead .grow{min-width:0}
+@media(max-width:740px){
+ #wpulse .boardTabs{gap:2px;padding:5px}
+ #wpulse .boardTabs>button{padding-inline:6px}
+ #wpulse .boardTabs .boardTools button span{display:none}
+ #wpulse .routeGrid{padding:22px;gap:40px}
+}
+#wpulse .bpSpace{position:relative;min-width:0;flex:1;overflow:hidden;touch-action:none;cursor:grab;user-select:none;background-color:#191a1d;background-image:radial-gradient(circle,#3c3e45 1px,transparent 1.15px)}
+#wpulse .bpWorld{position:absolute;inset:0;transform-origin:0 0;pointer-events:none}
+#wpulse .wfPins{position:absolute;left:-1px;right:-1px;top:130px;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:22px;border:1px solid #494b52;border-radius:0 0 9px 9px;background:#23252a;font-size:11px;align-items:center}
+#wpulse .wfPins:has([data-wfin="arg2"]){grid-template-rows:22px 22px}
+#wpulse .wfPort{color:var(--port);cursor:crosshair;min-width:0;padding:2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;grid-column:1;touch-action:none}
+#wpulse .wfPort::before,#wpulse [data-wfout]::after{content:'';position:absolute;left:-5px;transform:translateY(4px);border:1px solid var(--port);width:8px;height:8px;background:#292b30;border-radius:50%}
+#wpulse [data-wfout]::before{display:none}
+#wpulse [data-wfout]::after{left:auto;right:-5px;background:var(--port)}
+#wpulse .wfPort:hover{background:#ffffff12;color:white}
+#wpulse [data-wfout]{grid-column:2;grid-row:1;text-align:right}
+#wpulse .wfPins span{grid-column:span 2;color:#85dbc4;padding:0 8px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#wpulse .bpWires .wfWire{stroke-width:1.6;stroke-dasharray:4 4;opacity:.9}
+#wpulse .wfFrames div{position:absolute;background:#88ceff08;border:1px dashed #7acbff65;color:#a1dbfa;border-radius:12px;padding:5px 12px;overflow:hidden;font-size:12px}
+#wpulse .wfNotice{padding:10px 12px;background:#1f2024;border:1px solid #41454d;border-radius:7px;overflow-wrap:anywhere}
+#wpulse #wfText{margin-top:5px}
+#wpulse .wfHelp{color:var(--sub);overflow-wrap:anywhere}
+#wpulse .wfResult,#wpulse .wfTrace{font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+#wpulse .wfResult>div{display:flex;align-items:center;gap:6px}
+#wpulse .wfResult input{width:62px;padding:1px 5px}
+#wpulse .wfValue{display:inline-block;margin:3px 1px;padding:0 6px;border-radius:5px;background:#333443;color:#c4c6ff;font:12px/21px Consolas,monospace}
+#wpulse .bpCard.wfActive{border-color:#5fddae;box-shadow:0 0 20px #5fddae55}
+#wpulse .bpWires{position:absolute;top:0;left:0;overflow:visible;pointer-events:none}
+#wpulse .bpWires path{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;opacity:.85}
+#wpulse .bpWires path.bpHit{pointer-events:stroke;stroke-width:14;stroke:transparent;cursor:pointer}
+#wpulse .bpWires .bpHit:hover + path{stroke-width:3.6;opacity:1}
+#wpulse .bpWires path.bpLit,#wpulse .bpWires path.bpGhost{stroke-width:3;stroke-dasharray:7 8;animation:bpCurrent .65s linear infinite;opacity:1}
+@keyframes bpCurrent{to{stroke-dashoffset:-30}}
+@keyframes bpEnter{from{opacity:.35;transform:translateY(4px)}}
+#wpulse .bpCard{position:absolute;pointer-events:auto;background:#292b30;border:1px solid #494b52;border-radius:9px;box-shadow:0 5px 13px #0005;padding:0;cursor:grab;width:216px;height:132px;transition:box-shadow .16s,border-color .16s;text-align:left;font-size:13px}
+#wpulse .bpCard:hover{border-color:var(--ink)}
+#wpulse .bpCard.bpPicked,#wpulse .bpCard.bpLit{border-color:var(--ink);box-shadow:0 0 0 2px color-mix(in srgb,var(--ink) 32%,transparent),0 5px 18px #0007}
+#wpulse .bpCard.bpOff{opacity:.57}
+#wpulse .bpCard .bpHead{background:linear-gradient(105deg,color-mix(in srgb,var(--ink) 24%,#24252a),#28292d);border-radius:8px 8px 0 0;border-bottom:1px solid #ffffff0f;color:var(--ink);height:34px;padding:0 8px 0 11px;font-weight:600;display:flex;align-items:center;gap:7px}
+#wpulse .bpCard .bpHead .ib{width:22px;height:22px;min-width:22px;min-height:22px;color:#dfdfe5;margin-left:auto}
+#wpulse .bpCard .bpTitle{display:block;color:#f4f4fa;line-height:20px;margin:6px 12px 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;font-weight:600}
+#wpulse .bpCard .bpMeta{font-size:11.5px;color:#c1c3ce;padding:1px 12px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#wpulse .bpCard .bpID{color:var(--sub);font-size:11px;opacity:.85}
+#wpulse .bpPin{position:absolute;display:flex;justify-content:center;align-items:center;gap:7px;padding:0 4px;right:-13px;top:80px;color:var(--pin);font-size:12px;height:24px;min-height:0;cursor:crosshair;outline-offset:1px;background:none}
+#wpulse .bpPin::after{content:'';border-radius:50%;border:2px solid var(--pin);width:10px;height:10px;background:#1e1e21;box-shadow:0 0 0 2px #202125;transition:transform .12s}
+#wpulse .bpPin.full::after,#wpulse .bpPin:hover::after,#wpulse .bpPin.armed::after{background:var(--pin)}
+#wpulse .bpPin:hover::after,#wpulse .bpPin.armed::after{transform:scale(1.32);box-shadow:0 0 10px var(--pin)}
+#wpulse .bpPin.bad{top:104px}
+#wpulse .bpPin.into{flex-direction:row-reverse;left:-13px;right:auto}
+#wpulse .bpCard.bpStart{height:108px}
+#wpulse .bpInfo{position:absolute;top:10px;left:12px;right:12px;display:flex;gap:7px;align-items:center;color:#c6c7d2;font-size:12px;flex-wrap:wrap;pointer-events:none}
+#wpulse .bpInfo span{border-radius:5px;padding:4px 8px;background:#292a2ef2}
+#wpulse .bpInfo .bpWarn{color:#f3c273}
+#wpulse .bpHelp{position:absolute;bottom:12px;left:14px;color:#b1b1b9;font-size:12px;pointer-events:none;background:#191a1de6;padding:2px 5px}
+#wpulse .bpFoot{border-top:1px solid var(--line);font-size:12px;color:var(--sub);padding:4px 10px}
+#wpulse .bpFoot .bpPct{width:43px;text-align:center;font-variant-numeric:tabular-nums}
+#wpulse .bpFoot .bpStop{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wpulse .bpTest{padding:9px 12px;border-top:1px solid var(--line);background:#262629;animation:bpEnter .14s;max-height:34%;overflow:auto}
+#wpulse .bpTest .action{padding:3px 7px;font-size:12px;min-height:25px}
+#wpulse .bpTest #previewRoute{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:7px 0 0}
+#wpulse .bpTest #previewRoute span{background:#ffffff0c;color:#b4e8d4;border-radius:4px;padding:4px 8px;font-size:12px;overflow-wrap:anywhere}
+#wpulse .bpTest #previewRoute .fault{color:#ffa799}
+#wpulse .bpOverview{position:absolute;bottom:10px;right:10px;background:#222429e8;border:1px solid #41434b;border-radius:6px;width:126px;height:74px;cursor:crosshair}
+#wpulse .bpSpace.moving,#wpulse .bpSpace.moving *{cursor:grabbing}
+#wpulse .bpActions{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+#wpulse .bpFocus .bpShelf,#wpulse .bpFocus>.subnav{display:none}
+@container wp (max-width:925px){
+ #wpulse .bpBody .bpShelf{position:absolute;inset:0 auto 0 0;box-shadow:5px 0 22px #0008;width:205px}
+ #wpulse .bpHelp{display:none}
+ #wpulse .bpToolbar{gap:4px}
+ #wpulse .bpToolbar .action{padding-inline:7px}
+}
+@media (prefers-reduced-motion:reduce){
+ #wpulse .bpWires path.bpLit,#wpulse .bpWires path.bpGhost,#wpulse .bpTest{animation:none}
+}
+
 </style>
+
 <script>
 
 (()=>{
@@ -818,7 +920,7 @@ const logo=(k,n=18)=>'<svg aria-hidden="true" width="'+n+'" height="'+n+'" viewB
 const pages=['Overview','Resources','WSL','Automations','Settings','Services','Startup apps','About','Profiles','Optimizer'],icons=['overview','resources','wsl','auto','settings','services','startup','about','copies','bolt'],colors=['#52c9f3','#b39bff','#f4bd51','#57d699','#ff87b1'],metrics=['CPU','Memory','Disk','Network','GPU']
 
 let machines=[],dist=[],ds=[],rows=[],services=[],did=[],childrenMap=new Map(),index=new Map(),live={},linux=new Map(),winRows=[],samples=[],series=new Map(),tick=0
-let s={page:1,home:1,density:1,chart:1,open:['vm'],sel:'vm',panel:true,tree:true,sort:'mem',rev:true,filters:{},d:0,sub:0,running:[],autostart:[],keep:[],paused:[],pins:[],auto:0,rules:[],ri:-1,interval:2,freeze:false,history:[],lang:0}
+let s={page:1,home:1,density:1,chart:1,open:['vm'],sel:'vm',panel:true,tree:true,sort:'mem',rev:true,filters:{},d:0,sub:0,running:[],autostart:[],keep:[],paused:[],pins:[],auto:5,rules:[],ri:-1,interval:2,freeze:false,history:[],lang:0}
 let draft=null,query='',toastTimer,hover=false,initialized=false,firstData=true,appField='app',lastView='',serviceSearch=''
 const post=(cmd,body={})=>window.chrome.webview.postMessage({cmd,...body})
 const raw=i=>machines[i]?.name||''
@@ -826,7 +928,7 @@ const find=id=>index.get(id),children=id=>childrenMap.get(id)||[],alive=r=>!!r
 const sendView=(persist=false)=>{
  const prefs=Object.fromEntries(['panel','tree','sort','rev','interval','pins','home','density','chart'].map(k=>[k,s[k]]))
  const machine=s.page===5?scope:s.page===3&&!s.auto?draft?.machine||raw(s.d):raw(s.d)
- const d={page:s.page,machine,interval:s.interval,freeze:s.freeze,...(s.page===4&&[3,4].includes(category)?{tile}:{})}
+ const d={page:s.page,machine,interval:s.interval,freeze:s.freeze,...(s.page===2&&[4,11].includes(s.sub)&&$(".wbPage")?{wslPanel:s.sub}:{}),...(s.page===4&&[3,4].includes(category)?{tile}:{})}
  if(persist||JSON.stringify(d)!==lastView){lastView=JSON.stringify(d);post('view',persist?{...d,prefs}:d)}
 }
 function save(){sendView(true)}
@@ -1710,6 +1812,9 @@ function wbPin(path){
  post('favorites',{machine:raw(s.d),paths:tabs.places})
  tabs.side=true;wbRefresh()
 }
+function driveSummary(m,d){
+ return I('drive',14)+' WSL · '+mem(m.disk?.vhdMB)+labMeter(d.totalMB?d.usedMB/d.totalMB*100:0)+'<small>'+mem(d.usedMB)+' / '+mem(d.totalMB)+'</small>'
+}
 function wbPlaces(p){
  const tabs=tabsFor(),m=machines[s.d],d=info(s.d)
  p.shortcuts=[['/','drive',T('Root','Корень')],['/home','userUnit',T('Home directories','Пользователи')],['/var/log','list',tr('Logs')],['/etc','settings',T('Configuration','Конфигурация')],['/var/cache','copies',T('Cache','Кэш')]]
@@ -1718,7 +1823,7 @@ function wbPlaces(p){
  p.shortcuts.push(...pinned)
  return '<div class="wbPlaces"><small>'+T('Quick access','Быстрый доступ')+'</small>'+btn('wbHome',I('house',15)+T('Home','Домашняя'))+p.shortcuts.slice(0,5).map(link).join('')+
  (pinned.length?'<small>'+T('Favorites','Избранное')+'</small>'+pinned.map((row,i)=>link(row,i+5)).join(''):'')+
- '<div class="wbDrive" '+tip(m.disk?.location||'VHDX')+'>'+I('drive',14)+' WSL · '+mem(m.disk?.vhdMB)+labMeter(d.totalMB?d.usedMB/d.totalMB*100:0)+'<small>'+mem(d.usedMB)+' / '+mem(d.totalMB)+'</small></div></div>'
+ '<div class="wbDrive" '+tip(m.disk?.location||'VHDX')+'>'+driveSummary(m,d)+'</div></div>'
 }
 function wbFiles(){
  const p=initExplorer(),tabs=tabsFor()
@@ -2137,7 +2242,7 @@ function labCopies(i){
  }).reverse().join('')
  const copy=labData('homeCopy'),dest=d.archiveFolder||'%LOCALAPPDATA%\\WSL Pulse\\Backups'
  const tasks=s.rules.map((r,j)=>{
-    if(r.graph||r.machine!==m.name||r.script!==1||![r.a,r.next].includes(4))return ''
+    if(!isHomeArchive(r,m.name))return ''
     return hubLine(esc(r.name),ib('labEditBackup:'+j,'settings',tr('Edit'))+sw('enabled:'+j,r.on,r.name),
        esc((r.t===1?T('Every day','Каждый день')+' · '+r.time:tr(triggers[r.t]))+' · '+tr(conds[r.c])))
  }).join('')
@@ -2395,7 +2500,7 @@ function labAction(k,v,j,e){
  if(k==='labSaveBackup'){
    const time=$('#homeTime').value,machine=raw(s.d)
    if(!$('#homeTime').checkValidity()||!time)return $('#homeTime').reportValidity()
-   if(s.rules.some(r=>r.machine===machine&&r.t===1&&r.time===time&&r.script===1&&[r.a,r.next].includes(4)))return toast(T('Schedule already exists','Такое расписание уже есть'))
+   if(s.rules.some(r=>r.t===1&&r.time===time&&isHomeArchive(r,machine)))return toast(T('Schedule already exists','Такое расписание уже есть'))
    const next=rule(T('Backup','Копия')+' /home · '+machine,1,4,4,{time,machine,d:s.d,script:1,unit:''})
    close();return post('rules',{base:s.rules,rules:[...s.rules,next]})
  }
@@ -2470,7 +2575,7 @@ const appTitle=path=>catalog?.apps.find(x=>x.path===path)?.name||baseName(path)
 const getCatalog=(force=false)=>{if(force||!catalog)post('catalog')}
 const appBtn=(key,path)=>btn('pick:'+key,I('file',16)+'<span>'+esc(appTitle(path)||tr('Choose app'))+'</span>','action pick',tip(path||'Choose app'))
 const searchBox=(id,val='',label='Filter')=>'<label class="search h grow">'+I('search',15)+'<input id="'+id+'" type="search" placeholder="'+tr(label)+'" aria-label="'+tr(label)+'" value="'+esc(val)+'"></label>'
-const numberBox=(id,value,max)=>'<input class="field num" id="'+id+'" type="number" aria-label="Delay" min="0" max="'+max+'" value="'+value+'">'
+const numberBox=(id,value,max,label='Delay',min=0)=>'<input class="field num" id="'+id+'" type="number" aria-label="'+esc(label)+'" min="'+min+'" max="'+max+'" value="'+value+'">'
 let quickMachine=''
 function quickStartup(index=-1){
  const targets=machines.filter(m=>m.managed)
@@ -2596,13 +2701,75 @@ function grid(head,id,html,footer){
  return '<section class="box gridbox"><div class="tablearea">'+head+'<div id="'+id+'">'+html+'</div></div><div class="h gridfoot">'+footer+'</div></section>'
 }
 let flow={steps:[]},parked=[],editSeq=null,seqDirty=null,seqOld=null
-const kinds=['distro','app','unit','service','script'],gates=['time','ready','cpu','ram','net','port']
+const kinds=['distro','app','unit','service','script','note'],gates=['time','ready','cpu','ram','net','port']
 const gateNames=()=>[T('After launch','После запуска'),T('Wait for readiness','Ждать готовности'),T('CPU below, %','CPU не выше, %'),T('Free RAM, MB','Свободно ОЗУ, МБ'),T('Network online','Есть сеть'),T('TCP listener','TCP-порт')]
-const kindNames=()=>[T('Distribution','Дистрибутив'),T('Windows app or command','Приложение или команда Windows'),T('Linux service / timer','Служба или таймер Linux'),T('Windows service','Служба Windows'),T('Linux shell script','Сценарий Linux')]
+const kindNames=()=>[T('Distribution','Дистрибутив'),T('Windows app or command','Приложение или команда Windows'),T('Linux service / timer','Служба или таймер Linux'),T('Windows service','Служба Windows'),T('Linux shell script','Сценарий Linux'),T('Notification','Уведомление')]
 const appear=x=>x.kind==='app'?baseName(x.name):x.name
 const seqTitle=()=>T('Pulse startup queue','Очередь запуска Pulse')
 const showFlow=()=>constructing()?recipe.graph:seqDirty||flow.steps
-function prepareSeq(){if(constructing())return recipe.graph;if(!seqDirty){seqOld=structuredClone(flow.steps);seqDirty=structuredClone(flow.steps)}return seqDirty}
+const stable=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))):v)
+const queueUndo=[],queueRedo=[]
+function clearQueueDraft(){seqDirty=seqOld=null;queueUndo.length=queueRedo.length=0}
+function prepareSeq(){
+ if(constructing())return recipe.graph
+ if(!seqDirty){seqOld=structuredClone(flow.steps);seqDirty=structuredClone(flow.steps)}
+ queueUndo.push(structuredClone(seqDirty))
+ if(queueUndo.length>25)queueUndo.shift()
+ queueRedo.length=0
+ return seqDirty
+}
+function queueHistory(undo){
+ const from=undo?queueUndo:queueRedo,to=undo?queueRedo:queueUndo
+ if(!from.length||flow.running||s.auto!==4)return
+ to.push(structuredClone(showFlow()));seqDirty=from.pop()
+ repaint(true)
+}
+let routeWire=null
+const routeItems=()=>s.auto===1?profileDraft()?.plan:s.auto===2?orderDraft:showFlow()
+function routePins(idx){
+ const port=(dir,label)=>'<button class="lanePort '+dir+'" data-dir="'+dir+'" data-idx="'+idx+'" '+tip(label)+'></button>'
+ return (idx<0?'':port('in',T('Connect a previous step','Подключить предыдущий шаг')))+port('out',T('Drag to a step to place it next','Потяните к шагу, чтобы поставить его следующим'))
+}
+R.addEventListener('pointerdown',e=>{
+ const button=e.target.closest('.lanePort')
+ if(!button||e.button!==0||s.auto===4&&flow.running)return
+ e.preventDefault();e.stopPropagation()
+ const canvas=button.closest('.routeGrid'),box=button.getBoundingClientRect()
+ const pin=[box.left+box.width/2,box.top+box.height/2],src=+button.dataset.idx,out=button.dataset.dir==='out'
+ const ghost=document.createElementNS('http://www.w3.org/2000/svg','path')
+ ghost.setAttribute('class','bpGhost');ghost.style.setProperty('--ink','#75deb7')
+ canvas.querySelector('svg').append(ghost)
+ const snapshot=JSON.stringify(routeItems())
+ routeWire=button
+ button.setPointerCapture(e.pointerId)
+ const move=ev=>{
+   const rect=canvas.getBoundingClientRect()
+   const point=([x,y])=>[(x-rect.left)/routeZoom,(y-rect.top)/routeZoom]
+   const a=point(pin),b=point([ev.clientX,ev.clientY])
+   ghost.setAttribute('d',out?bpCurve(a,b):bpCurve(b,a))
+ }
+ const finish=ev=>{
+    routeWire=null;ghost.remove()
+    button.removeEventListener('pointermove',move)
+    for(const k of ['pointerup','pointercancel','lostpointercapture'])button.removeEventListener(k,finish)
+    if(ev.type!=='pointerup'||!canvas.isConnected||s.auto===4&&flow.running)return
+    const node=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.routeNode')
+    if(!node?.querySelector('.lanePort')||!canvas.contains(node)||snapshot!==JSON.stringify(routeItems()))return
+    const other=+(node.dataset.step??node.dataset.plan??node.dataset.order??-1)
+    const after=out?src:other,which=out?other:src
+    if(which<0||which===after||which===after+1)return
+    const rows=s.auto===4?prepareSeq():routeItems(),[item]=rows.splice(which,1)
+    rows.splice(after+(which<after?0:1),0,item)
+    repaint(true)
+ }
+ button.addEventListener('pointermove',move)
+ for(const k of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(k,finish)
+})
+R.addEventListener('keydown',e=>{
+ if(s.page!==3||s.auto!==4||!e.ctrlKey||$('#overlay').children.length||e.target.closest('input,textarea,select'))return
+ if(e.code==='KeyS'){e.preventDefault();if(seqDirty&&!flow.running)flowAction('seqSave')}
+ if(e.code==='KeyZ'||e.code==='KeyY'){e.preventDefault();queueHistory(e.code==='KeyZ'&&!e.shiftKey)}
+})
 function transferChoice(x){
  const list=showFlow()
  if(x.machine)return ['disabled','enabled'].includes(x.modeRaw)&&!/\/(dbus|systemd-)/.test(x.id)?
@@ -2628,40 +2795,89 @@ function stepIcon(x){
  }
  return x.kind==='script'?categoryIcon('hooks','file'):glyph({},x.name.endsWith('.timer')?'timer':'user')
 }
-function flowPage(){
- let t=0
- const list=showFlow()
- const rows=list.map((x,i)=>{
-   if(x.on)t+=x.delay
-   const time=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')
-   return '<div class="flow" data-step="'+i+'" draggable="true">'+I('grip',14)+'<time>'+(flow.running&&flow.index===i?'▶ ':x.on?time:'—')+'</time>'+
-   stepIcon(x)+'<div class="grow">'+esc(appear(x))+'<br><small>'+esc(x.machine||'Windows')+(x.origin?' · '+esc(x.origin):'')+'</small></div>'+
-   '<small class="stepzone">'+esc(gateNames()[gates.indexOf(x.gate)])+(['cpu','ram','port'].includes(x.gate)?' '+x.limit:'')+'</small><input type="number" min="0" max="3600" class="field stepnum" aria-label="'+tr('Delay')+'" data-delay="'+i+'" value="'+x.delay+'"> '+tr('s')+
-   sw('sequence:'+i,x.on,appear(x))+ib('seqEdit:'+i,'edit','Edit')+'</div>'
- }).join('')
- return '<section class="stage">'+hubLine('<span class="h">'+logo('pulse',19)+'<b>'+seqTitle()+'</b></span>',sw('pulse',s.pulse,'WSL Pulse')+libraryButton()+btn('page:6',I('startup',14)+T('Startup tree','Автозагрузка'),'action'),s.pulse?T('At Windows sign-in','При входе в Windows'):T('Enable Pulse at sign-in to run automatically','Включите запуск Pulse при входе'))+
- hubLine(T('Minimum elapsed time · delays in seconds','Минимальное время от старта · задержки в секундах'),btn('seqEdit:-1',I('plus',14)+T('Step','Шаг'),'action')+btn('seqCheck',T('Check','Проверить'),'action')+(flow.running?btn('seqCancel',tr('Stop'),'action danger'):seqDirty?btn('seqDiscard',tr('Cancel'),'action')+btn('seqSave',tr('Save'),'action accent'):list.length?btn('seqRun',T('Run now','Запустить сейчас'),'action accent'):''))+
- (rows||hubLine(T('Add a step or transfer an eligible startup entry.','Добавьте шаг или перенесите совместимую запись.')))+
- hubLine(esc(flow.result||''),'',seqDirty?T('Unsaved changes','Есть несохранённые изменения'):T('Existing WSL and app policies stay active.','Существующие правила WSL и приложений сохраняются.'))+'</section>'
+// Ordered routes share the canvas visuals with workflows, but keep the native
+// queue and per-machine plan as their only source of truth.
+let routeObserver,routeZoom=1
+function routeCard(title,icon,body,tone,tools='',attrs='',step=-1){
+ return '<article class="bpCard routeNode" style="--ink:'+tone+'" '+attrs+'><div class="bpHead">'+icon+'<span class="ellipsis grow">'+esc(title)+'</span>'+tools+'</div><div class="routeContent">'+body+'</div>'+(s.auto===4||s.auto===2||s.auto===1&&(step>=0||attrs==='data-plan-root')?routePins(step):'')+'</article>'
 }
+function routeBody(nodes,more=''){
+ return '<div class="routeCanvas"><div class="routeGrid" style="zoom:'+routeZoom+'"><svg class="bpWires"></svg>'+nodes.join('')+'</div></div>'+
+ '<div class="bpFoot">'+ib('routeZoom:-1','bpZoom',T('Zoom out','Уменьшить'))+'<span class="bpPct">'+Math.round(routeZoom*100)+'%</span>'+ib('routeZoom:1','plus',T('Zoom in','Увеличить'))+ib('routeZoom:0','bpFit',T('Reset zoom','Сбросить масштаб'))+more+'</div>'
+}
+function routeBoot(){
+ routeObserver?.disconnect()
+ const grid=$('.routeGrid');if(!grid)return
+ const draw=()=>{
+   if(!grid.isConnected)return
+   const cards=[...grid.querySelectorAll('.routeNode')],base=grid.getBoundingClientRect()
+   const pos=n=>{const r=n.getBoundingClientRect();return [(r.left-base.left)/routeZoom,(r.top-base.top)/routeZoom,r.width/routeZoom,r.height/routeZoom]}
+   const points=cards.map(pos)
+   grid.querySelector('svg.bpWires').innerHTML=points.slice(1).map(([x,y,w,h],j)=>{
+      const [l,t,width,height]=points[j],a=l+width,b=t+height/2,c=y+h/2
+      const d=Math.abs(y-t)<2?bpCurve([a,b],[x,c]):
+        'M'+a+' '+b+' h8 q8 0 8 8 V'+(y-28)+' q0 8 -8 8 H'+(x-8)+' q-8 0 -8 8 V'+(c-8)+' q0 8 8 8 H'+x
+      return '<path style="--ink:#73d9b3" d="'+d+'"/>'
+   }).join('')
+ }
+ routeObserver=new ResizeObserver(draw);routeObserver.observe(grid);draw()
+}
+const laneTitle=(text,detail)=>'<b class="ellipsis" '+tip(text)+'>'+esc(text)+'</b><small>'+esc(detail)+'</small>'
+function queueCanvas(){
+ const list=showFlow(),stale=seqDirty&&stable(seqOld)!==stable(flow.steps)
+ let elapsed=0
+ const nodes=[routeCard(tr('Trigger'),I('bolt',16),laneTitle(tr(triggers[0]),T('Launch Pulse at sign-in','Запускать Pulse при входе'))+
+   '<div class="h">WSL Pulse<span class="push"></span>'+sw('pulse',s.pulse,'WSL Pulse')+'</div>','#ff9b94')]
+ list.forEach((x,i)=>{
+    if(x.on)elapsed+=x.delay
+    const gate=gateNames()[gates.indexOf(x.gate)]+(['cpu','ram','port'].includes(x.gate)?' · '+x.limit:'')
+    const label=(flow.running&&!flow.workflow&&flow.index===i?'▶ ':'')+'#'+(i+1)+' · '+kindNames()[kinds.indexOf(x.kind)]
+    nodes.push(routeCard(label,I('grip',14),laneTitle(appear(x),(x.machine||'Windows')+' · '+gate)+
+     '<div class="h">'+I('time',14)+'<input type="number" min="0" max="3600" class="field" aria-label="'+tr('Delay')+'" data-delay="'+i+'" value="'+x.delay+'"> '+tr('s')+
+     '<span class="push"></span>'+(x.origin?I('lock',13):'')+sw('sequence:'+i,x.on,appear(x))+'</div>',bpTones[kinds.indexOf(x.kind)],ib('seqEdit:'+i,'edit','Edit'),
+     'draggable="true" data-step="'+i+'" data-muted="'+!x.on+'"',i))
+ })
+ const changes=seqDirty?btn('seqDiscard',tr('Cancel'),'action')+btn('seqSave',tr('Save'),'action accent',stale?'disabled':''):list.length?btn('seqRun',T('Run now','Запустить сейчас'),'action accent'):''
+ return '<div class="bpToolbar"><b>'+seqTitle()+'</b>'+libraryButton()+
+ btn('queueUndo',I('bpBack',16),'ib',tip(T('Undo','Отменить правку'))+(queueUndo.length?'':' disabled'))+
+ btn('queueRedo',I('bpForward',16),'ib',tip(T('Redo','Повторить'))+(queueRedo.length?'':' disabled'))+'<span class="push"></span>'+
+ btn('seqEdit:-1',I('plus',15)+T('Step','Шаг'),'action',list.length===64?'disabled':'')+btn('seqCheck',I('play',14)+T('Simulate','Проверить'),'action')+
+ (flow.running?btn('seqCancel',tr('Stop'),'action danger'):changes)+'</div>'+
+ '<div class="routePalette">'+kindNames().map((name,i)=>btn('routeAdd:'+i,I(bpIcons[i],15)+esc(name),'action','draggable="true" data-routekind="'+i+'"')).join('')+'</div>'+
+ routeBody(nodes,'<span class="bpStop">'+esc(stale?tr('Profile changed · Reload'):seqDirty?T('Unsaved changes','Есть несохранённые изменения'):flow.result||T('Drag a block onto another to reorder','Перетащите блок на другой, чтобы изменить порядок'))+'</span><span>'+list.length+' / 64 · ≥ '+elapsed+' '+tr('s')+'</span>')
+}
+function queueAdd(i,at){
+ if(flow.running||showFlow().length>=64||!kinds[i])return
+ flowAction('seqEdit','-1',-1)
+ const machine=['unit','distro','script'].includes(kinds[i])?editSeq.machine:''
+ Object.assign(editSeq,{kind:kinds[i],name:kinds[i]==='distro'?machine:'',machine,pos:at??showFlow().length})
+ editFlow()
+}
+R.addEventListener('dragstart',e=>{
+ const tile=e.target.closest('[data-routekind]')
+ if(e.target.closest('.lanePort')){e.preventDefault();drag=null;return}
+ if(tile)e.dataTransfer.setData('application/x-pulse-step',tile.dataset.routekind)
+})
+R.addEventListener('dragover',e=>{
+ if(e.target.closest('.routeCanvas')&&e.dataTransfer.types.includes('application/x-pulse-step'))e.preventDefault()
+})
+R.addEventListener('drop',e=>{
+ if(!e.target.closest('.routeCanvas')||!e.dataTransfer.types.includes('application/x-pulse-step')||s.auto!==4)return
+ e.preventDefault()
+ const at=e.target.closest('[data-step]')?.dataset.step
+ queueAdd(+e.dataTransfer.getData('application/x-pulse-step'),at===undefined?undefined:+at)
+})
+R.addEventListener('dblclick',e=>{
+ const step=e.target.closest('.routeNode[data-step]')
+ if(step&&!e.target.closest('button,input,label'))flowAction('seqEdit','',+step.dataset.step)
+})
+
 function flowCheck(failed=-1){
  if(constructing()){
-    const graph=recipe.graph,route=[],choices=[btn('chainTest:-1',T('Success','Успех'),'action'+(failed<0?' accent':''))]
-    graph.forEach((x,i)=>{if(x.on)choices.push(btn('chainTest:'+i,T('Fail #','Ошибка №')+(i+1),'action'+(failed===i?' accent':'')))})
-    let delay=0,hit=false
-    for(let i=0;i<graph.length;){
-       const x=graph[i],bad=i===failed
-       if(!x.on){i++;continue}
-       const next=bad?(x.failTo??(x.skip?i+1:graph.length)):x.finish?graph.length:i+1
-       if(!Number.isInteger(next)||next<=i||next>graph.length)return toast(tr('Check the rule fields'))
-       hit||=bad;delay+=x.delay
-       const m=x.machine&&machines.find(m=>m.name===x.machine)
-       const warning=x.machine&&!m?T('Missing distribution','ОС отсутствует'):m?.paused?pauseText(m):!x.name?tr('Check the rule fields'):''
-       route.push(hubLine(dot(bad||warning?'var(--warn)':'var(--good)')+' '+(i+1)+' · '+esc(appear(x)),bad?T('Failure','Ошибка'):delay+' '+tr('s'),warning||gateNames()[gates.indexOf(x.gate)]))
-       i=next
-    }
-    const note=failed>=0&&!hit?T('This step is unreachable on the success path.','При успешном выполнении этот шаг недостижим.'):T('Cumulative delays only. Conditions are simulated.','Сумма задержек без ожидания условий. Условия моделируются.')
-    return dialog(T('Preview · no execution','Проверка без запуска'),'<div class="h wrap">'+choices.join('')+'</div><p>'+note+'</p><div id="previewRoute">'+route.join('')+'</div>')
+    if(failed<0)bp.failed.clear()
+    else if(bp.failed.has(failed))bp.failed.delete(failed)
+    else bp.failed.add(failed)
+    bp.test=true;bp.pan=null;repaint(true);return
  }
  let time=0,os=new Set(),seen=new Set()
  dialog(T('Preview · no execution','Проверка без запуска'),showFlow().filter(x=>x.on).map(x=>{
@@ -2673,31 +2889,275 @@ function flowCheck(failed=-1){
     return hubLine(dot(issue?'var(--warn)':'var(--good)')+' '+esc(appear(x)),time+' '+tr('s'),issue||gateNames()[gates.indexOf(x.gate)])
  }).join('')||'—')
 }
+// Graph data is kept separate from execution ports. No expression is evaluated as code.
+const wfExtra=['probe','compare','logic','branch','log','sub','repeat','parallel']
+const wfLabels=()=>[T('Read value','Измерение'),T('Compare','Сравнение'),T('Logic','Логика'),T('Branch','Развилка'),T('Journal','Журнал'),T('Subgraph','Подсценарий'),T('Repeat','Повтор'),T('Parallel','Параллельно')]
+const wfGroup=x=>['sub','repeat','parallel'].includes(x.kind)
+const wfKeys=['number','bool','cpu','memory','free','vm','disk','battery','ac','hour','online','tcp','appUp','serviceUp','distroUp','unitUp','wslFree','uptime']
+const wfSensors=()=>[T('Number','Число'),T('Boolean','Да / нет'),'CPU · %',T('RAM used · %','Занято ОЗУ · %'),T('Free RAM · MiB','Доступно ОЗУ · МиБ'),T('WSL memory · MiB','Память WSL · МиБ'),T('System disk free · MiB','Свободно на диске · МиБ'),T('Battery · %','Заряд · %'),T('AC power','Питание от сети'),T('Local hour','Час по местному времени'),T('Online','Подключено к сети'),T('TCP listener','TCP-порт открыт'),T('Running app','Приложение запущено'),T('Service running','Служба работает'),T('Distro running','WSL запущена'),T('Linux unit active','Юнит Linux активен'),T('WSL disk free · MiB','Свободно в WSL · МиБ'),T('WSL uptime · s','Время работы WSL · с')]
+const wfWsl=key=>['distroUp','unitUp','wslFree','uptime'].includes(key)
+const wfNeeds=key=>['appUp','serviceUp','unitUp'].includes(key)
+const wfNum=key=>['number','cpu','memory','free','vm','disk','battery','hour','wslFree','uptime'].includes(key)
+const wfId=id=>typeof id==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,23}$/.test(id)
+const wfOut=x=>x.kind==='probe'?(wfNum(x.sensor)?'int':'bool'):['logic','compare'].includes(x.kind)?'bool':''
+const wfArgs=x=>x.kind==='logic'&&x.op!=='not'?['arg','arg2']:['logic','compare','branch'].includes(x.kind)?['arg']:[]
+const wfOp=['gt','ge','lt','le','eq','ne'],wfSymbol=['>','≥','<','≤','=','≠']
+const wfOutputList=nodes=>nodes.flatMap((x,i)=>wfGroup(x)?(x.parts||[]).flatMap(p=>wfOutputList(p.graph).map(y=>({...y,i}))):wfOut(x)?[{key:x.out,type:wfOut(x),i}]:[])
+function wfUnique(base){
+ const used=wfOutputList(recipe.graph).map(x=>x.key)
+ let name=base
+ for(let n=2;used.includes(name);n++)name=base.slice(0,20)+n
+ return name
+}
+const wfPart=(name,graph)=>({name,on:true,v:2,startAt:0,graph:graph.map((x,i)=>({...x,skip:false,okTo:i+1<graph.length?i+1:-1}))})
+const wfProbe=(sensor,out,extra={})=>block('probe',wfSensors()[wfKeys.indexOf(sensor)],'',{sensor,out,...extra})
+const wfUnitPart=(sensor,out)=>wfPart(wfSensors()[wfKeys.indexOf(sensor)],[wfProbe(sensor,out)])
+function wfParts(){
+ const list=[wfUnitPart('cpu','cpu'),wfUnitPart('free','free'),wfUnitPart('online','online'),wfUnitPart('memory','memory'),wfUnitPart('vm','vm'),wfUnitPart('disk','disk')]
+ for(const r of s.rules){
+    if(!r.graph||r.graph.some(x=>!['note','wait','probe','compare','logic','branch','log'].includes(x.kind))||bpInspect(r).loose.length)continue
+    const copy=structuredClone(r);bpConvert(copy)
+    list.push({name:r.name,on:true,v:2,startAt:copy.startAt,graph:copy.graph})
+ }
+ return list
+}
+function wfTiles(){
+ const tiles=[]
+ const tile=(kind,name,icon,section,extra={})=>tiles.push({kind,name,icon,section,tone:bpTones[blockKinds.indexOf(kind)],...extra})
+ const data=T('Data & logic','Данные и логика'),win='Windows',wsl='WSL'
+ for(const [kind,name] of [['compare',wfLabels()[1]],['logic','AND'],['logic','OR'],['logic','NOT'],['branch',wfLabels()[3]],['log',wfLabels()[4]]])
+   tile(kind,name,bpIcons[blockKinds.indexOf(kind)],data,kind==='logic'?{op:name.toLowerCase()}:{})
+ for(const section of [data,win,wsl])wfKeys.forEach((sensor,i)=>{
+    const group=i<2?data:wfWsl(sensor)||sensor==='vm'?wsl:win
+    if(group===section)tile('probe',wfSensors()[i],group===wsl?'wsl':wfNum(sensor)?'resources':'tick',section,{sensor})
+ })
+ const section=T('Composition','Композиция')
+ for(const kind of ['sub','repeat','parallel'])tile(kind,wfLabels()[wfExtra.indexOf(kind)],bpIcons[blockKinds.indexOf(kind)],section)
+ scripts.forEach((name,script)=>tile('builtin',tr(name),'file',T('Built-in WSL scripts','Встроенные скрипты WSL'),{script}))
+ for(const part of wfParts().slice(6))tile('sub',part.name,'copies',T('My components','Мои компоненты'),{part})
+ return tiles
+}
+function wfDefaults(x,t){
+ const names=wfOutputList(recipe.graph).filter(a=>a.i!==x.idx&&a.type===(t.kind==='compare'?'int':'bool'))
+ const base=block(t.kind,t.name||wfLabels()[wfExtra.indexOf(t.kind)])
+ if(t.kind==='builtin')return builtinStep(t.script??0,machines.find(m=>m.managed)?.name||'')
+ if(t.kind==='probe'){
+    const sensor=t.sensor||'cpu'
+    Object.assign(base,{sensor,out:wfUnique(sensor),value:sensor==='bool'?true:sensor==='tcp'?443:0,subject:''})
+    if(wfWsl(sensor))base.machine=machines.find(m=>m.managed)?.name||''
+ }else if(['logic','compare','branch'].includes(t.kind)){
+    base.arg=names[0]?.key||''
+    if(t.kind!=='branch')base.out=wfUnique(t.kind==='logic'?'result':'match')
+    if(t.kind==='compare'){base.op='ge';base.value=50}
+    if(t.kind==='logic'){base.op=t.op||'and';base.arg2=names[1]?.key||names[0]?.key||''}
+ }else if(wfGroup(base)){
+    base.parts=structuredClone(t.part?[t.part]:wfParts().slice(0,t.kind==='parallel'?2:1))
+    base.timeout=120
+    if(t.kind==='repeat'){base.loops=3;base.interval=5}
+ }else if(['note','log'].includes(t.kind)){base.format=true;base.name=''}
+ return base
+}
+function wfText(text,vars){
+ return String(text).replace(/\{([A-Za-z][A-Za-z0-9_]{0,23})\}/g,(_,id)=>Object.hasOwn(vars,id)?String(vars[id]):'?')
+}
+function wfDescribe(x){
+ if(x.kind==='probe')return x.out+' · '+(x.machine||x.subject||(['tcp','number','bool'].includes(x.sensor)?x.value:wfOut(x)))
+ if(x.kind==='compare')return x.arg+' '+wfSymbol[wfOp.indexOf(x.op)]+' '+x.value+' → '+x.out
+ if(x.kind==='logic')return x.op.toUpperCase()+' · '+x.arg+(x.op==='not'?'':' / '+x.arg2)+' → '+x.out
+ if(x.kind==='branch')return x.arg+' · '+T('true / false','да / нет')
+ if(wfGroup(x))return (x.kind==='repeat'?x.loops+'× · ':'')+x.parts.map(p=>p.name).join(' + ')
+ if(x.kind==='note')return x.delivery==='tray'?T('Tray + journal','Трей и журнал'):x.delivery==='silent'?T('Silent + journal','Без звука и в журнал'):T('Windows + journal','Windows и журнал')
+ if(x.kind==='log')return T('Journal only','Только журнал')
+ return ''
+}
+const wfChoose=(key,title,values,labels,current)=>'<label>'+esc(title)+'<select class="field" data-wf="'+key+'">'+values.map((v,i)=>'<option value="'+esc(v)+'" '+(String(current)===String(v)?'selected':'')+'>'+esc(labels[i])+'</option>').join('')+'</select></label>'
+const wfHelp=(title)=>'<small class="wfHelp">'+esc(title)+'</small>'
+function deliveryFields(x){
+ return wfChoose('delivery',T('Delivery','Доставка'),['windows','silent','tray'],[T('Windows notification','Уведомление Windows'),T('Windows without sound','Windows без звука'),T('Tray balloon','Всплывающее сообщение в трее')],x.delivery||'windows')+
+ wfHelp(T('Always logged. Windows controls banners. Without system integration, standard messages use the tray and silent messages stay in history.','Всегда записывается в журнал. Показ баннеров зависит от Windows. Без системной интеграции обычные сообщения идут в трей, тихие остаются в журнале.'))
+}
+function wfFields(x){
+ const input=(key,title,val,type='text')=>'<label>'+esc(title)+'<input class="field" id="wf_'+key+'" type="'+type+'" maxlength="128" value="'+esc(val)+'"></label>'
+ const choose=wfChoose,label=wfHelp
+ const outputs=wfOutputList(recipe.graph).filter(y=>y.i!==x.idx)
+ let html=''
+ if(x.kind==='probe'){
+    html+=choose('sensor',T('Measurement','Показатель'),wfKeys,wfSensors(),x.sensor)
+    if(wfWsl(x.sensor)){
+       const names=[...new Set([x.machine,...machines.filter(m=>m.managed).map(m=>m.name)].filter(Boolean))]
+       html+=choose('machine','WSL',['',...names],['—',...names],x.machine)+label(T('Stopped distributions stay stopped.','Остановленные дистрибутивы не запускаются.'))
+    }
+    if(wfNeeds(x.sensor))html+=input('subject',x.sensor==='unitUp'?'system/example.service · user/example.timer':x.sensor==='appUp'?'example.exe':T('Service ID','Имя службы'),x.subject)
+    if(['tcp','number'].includes(x.sensor))html+=input('value',x.sensor==='tcp'?'TCP':T('Value','Значение'),x.value,'number')
+    if(x.sensor==='bool')html+=choose('bool',T('Value','Значение'),[true,false],['true','false'],x.value)
+ }
+ if(x.kind==='logic')html+=choose('op',T('Operator','Оператор'),['and','or','not'],['AND','OR','NOT'],x.op)
+ for(const key of wfArgs(x)){
+    const names=outputs.filter(y=>y.type===(x.kind==='compare'?'int':'bool')).map(y=>y.key)
+    html+=choose(key,(key==='arg'?'A':'B')+' · '+(x.kind==='compare'?'int':'bool'),['',...names],['—',...names],x[key])
+    if(!names.length)html+=label(T('Add a compatible value upstream first.','Сначала добавьте подходящий источник значения.'))
+ }
+ if(x.kind==='compare')html+=choose('op',T('Compare','Сравнение'),wfOp,wfSymbol,x.op)+input('value',T('Value','Значение'),x.value,'number')
+ if(wfOut(x))html+=input('out',T('Output','Выход')+' · '+wfOut(x),x.out)
+ if(wfGroup(x)){
+    const choices=wfParts()
+    if(x.kind==='parallel')html+=choose('count',T('Branches','Ветви'),[2,3,4],[2,3,4],x.parts.length)
+    x.parts.forEach((part,i)=>{
+       const options=[part,...choices]
+       html+=choose('part'+i,T('Branch ','Ветка ')+(i+1),options.map((_,j)=>j),options.map((p,j)=>(j?'':'✓ ')+p.name+' · '+p.graph.length),0)
+       html+=label(part.graph.map(y=>y.name+(y.out?' → '+y.out:'')).join(' · '))
+    })
+    if(x.kind==='repeat')html+=input('loops',T('Passes · 1–10','Повторов · 1–10'),x.loops,'number')+input('interval',T('Interval · s','Интервал · с'),x.interval,'number')
+    html+=label(T('Snapshot of saved checks, messages and waits. The parent timeout covers all branches.','Копия сохранённых проверок, сообщений и ожиданий. Общий тайм-аут действует на все ветки.'))
+ }
+ if(['note','log'].includes(x.kind)){
+    if(x.kind==='note'){
+       html+=deliveryFields(x)
+    }else html+=label(T('Local history only.','Только локальная история.'))
+    html+='<label class="h"><input type="checkbox" id="wfFormat" '+(x.format?'checked':'')+'>'+T('Insert values','Подставить значения')+'</label>'+
+        '<div class="h wrap">'+outputs.map(y=>btn('bpToken:'+y.key,'{'+esc(y.key)+'}','action')).join('')+'</div>'+
+        '<div class="wfNotice">'+I(x.kind==='note'?'bell':'list',15)+' <b>WSL Pulse</b> · '+T('Example','Пример')+'<div id="wfText"></div></div>'
+ }
+ return html+input('group',T('Group label (optional)','Название группы (необязательно)'),x.group||'')
+}
+function wfNotice(){
+ const el=$('#wfText')
+ if(!el)return
+ const vars=Object.fromEntries(wfOutputList(recipe.graph).map(y=>[y.key,y.type==='int'?42:true]))
+ const text=$('#sqname').value
+ el.textContent=($('#wfFormat').checked?wfText(text,vars):text)||T('Type a message above','Введите текст выше')
+}
+function wfRead(x){
+ for(const prop of ['out','subject','value','loops','interval','group']){
+    const el=$('#wf_'+prop)
+    if(el)x[prop]=el.type==='number'?el.valueAsNumber:el.value.trim()
+ }
+ if($('#wfFormat'))x.format=$('#wfFormat').checked
+ if(!x.group)delete x.group
+}
+function wfInvalid(x){
+ if(['note','log',...wfExtra].includes(x.kind)&&x.name.length>128)return true
+ if(x.kind==='builtin'&&(!x.machine||!scripts[x.script]))return true
+ if(wfOut(x)&&!wfId(x.out)||wfArgs(x).some(k=>!wfId(x[k])))return true
+ if(x.kind==='probe'&&(wfWsl(x.sensor)&&!x.machine||wfNeeds(x.sensor)&&!x.subject||x.sensor==='tcp'&&(!Number.isInteger(x.value)||x.value<1||x.value>65535)))return true
+ if((x.kind==='compare'||x.kind==='probe'&&x.sensor==='number')&&(!Number.isInteger(x.value)||Math.abs(x.value)>1e9))return true
+ if(x.kind==='repeat'&&(!Number.isInteger(x.loops)||x.loops<1||x.loops>10||!Number.isInteger(x.interval)||x.interval<0||x.interval>300))return true
+ return false
+}
+function wfOrdering(r){
+ const outputs=wfOutputList(r.graph)
+ const links=bpEdges(r)
+ for(const [i,x] of r.graph.entries()){
+    if(!x.on)continue
+    for(const field of wfArgs(x)){
+       const source=outputs.find(y=>y.key===x[field])
+       if(!source)continue
+       const seen=new Set(),pending=[source.i]
+       while(pending.length){
+          const n=pending.pop()
+          if(seen.has(n))continue
+          seen.add(n)
+          for(const link of links)if(link.i===n&&(link.port==='ok'||n!==source.i&&r.graph[n].on))pending.push(link.target)
+       }
+       if(!r.graph[source.i].on||!seen.has(i))return '#'+(i+1)+' · '+T('Run this output first','Сначала выполните источник')+' · '+source.key
+    }
+ }
+ return ''
+}
+function wfImport(x,clean){
+ if(typeof x.group==='string'&&x.group.length<=128)clean.group=x.group
+ if(x.kind==='note'&&x.delivery!==undefined){
+    if(!['windows','silent','tray'].includes(x.delivery))throw Error()
+    clean.delivery=x.delivery
+ }
+ if(['note','log'].includes(x.kind))clean.format=x.format===true
+ if(x.kind==='builtin'){if(!Number.isInteger(x.script)||!scripts[x.script]||!x.machine)throw Error();clean.script=x.script;clean.name=tr(scripts[x.script])}
+ if(!wfExtra.includes(x.kind))return
+ if(wfGroup(x))throw Error()
+ for(const k of ['arg','arg2','out','subject','sensor','op'])if(Object.hasOwn(x,k)){
+    if(typeof x[k]!=='string'||x[k].length>128)throw Error()
+    clean[k]=x[k]
+ }
+ if(x.kind==='probe'){
+    if(!wfKeys.includes(x.sensor)||x.sensor==='bool'&&typeof x.value!=='boolean')throw Error()
+    if(['tcp','number','bool'].includes(x.sensor))clean.value=x.value
+ }
+ if(x.kind==='compare'){
+    if(!wfOp.includes(x.op))throw Error()
+    clean.value=x.value
+ }
+ if(x.kind==='logic'&&!['and','or','not'].includes(x.op))throw Error()
+ if(wfInvalid(clean))throw Error()
+ if(wfOut(clean))clean.out=wfUnique(clean.out)
+}
+function wfIssues(nodes){
+ const list=wfOutputList(nodes)
+ if(new Set(list.map(x=>x.key)).size!==list.length)return T('Use unique output names','Выберите разные имена выходов')
+ for(const x of nodes)for(const arg of wfArgs(x)){
+    if(!list.some(y=>y.key===x[arg]&&y.type===(x.kind==='compare'?'int':'bool')&&x.out!==x[arg]))return T('Check data inputs','Проверьте входы данных')
+ }
+ return ''
+}
+R.addEventListener('change',e=>{
+ const field=e.target.dataset.wf,x=editSeq
+ if(field==='delivery'&&x?.kind==='note'){x.delivery=e.target.value;return}
+ if(!field||!x||!constructing())return
+ readFlow()
+ const v=e.target.value
+ if(field==='sensor'){
+    const old=x.sensor
+    x.sensor=v;x.subject='';x.value=v==='bool'?true:v==='tcp'?443:0
+    x.machine=wfWsl(v)?machines.find(m=>m.managed)?.name||'':''
+    if(x.name===wfSensors()[wfKeys.indexOf(old)])x.name=wfSensors()[wfKeys.indexOf(v)]
+    if(x.out===old)x.out=wfUnique(v)
+ }else if(field==='bool')x.value=v==='true'
+ else if(field==='count'){
+    x.parts=x.parts.slice(0,+v)
+    while(x.parts.length<+v)x.parts.push(wfParts()[x.parts.length])
+ }else if(field.startsWith('part')){
+    if(+v)x.parts[+field.slice(4)]=wfParts()[+v-1]
+ }else x[field]=v
+ editFlow()
+})
+R.addEventListener('input',e=>{if(['wfFormat','sqname'].includes(e.target.id))wfNotice()})
 function editFlow(){
+
  const x=editSeq,group=machines.filter(m=>m.managed)
+ const wired=constructing()&&(recipe.v===2||x.placement)
+ const targets=constructing()?recipe.graph.map((y,n)=>'→ '+(n+1)+' · '+appear(y)):[]
  const data=x.kind==='unit'?(info(machines.findIndex(m=>m.name===x.machine)).units||[]).map(y=>y.id):
  x.kind==='service'?(winServices||[]).map(y=>y.id):x.kind==='app'?(catalog?.apps||[]).map(y=>y.path):[]
  const dd=(id,label,arr,i)=>'<label>'+label+select('seq'+id,arr,i,label)+'</label>'
  const val=(id,label,v)=>'<label>'+label+'<input class="field" id="sq'+id+'" type="number" min="0" max="65535" value="'+v+'"></label>'
- const linuxStep=['unit','distro','script'].includes(x.kind)
+ const linuxStep=['unit','distro','script','builtin'].includes(x.kind)
  const fixed=!!x.origin
  const form=fixed?hubLine(esc(x.name),'',esc(x.origin)):dd('kind',T('Action','Действие'),constructing()?recipeTypes():kindNames(),blockKinds.indexOf(x.kind))+
  (linuxStep?dd('machine','WSL',group.map(m=>m.name),group.findIndex(m=>m.name===x.machine)):'')+
- (x.kind==='distro'?'':'<label>'+T('Target','Объект')+'<input id="sqname" class="field" autocomplete="off" list="suggest" value="'+esc(x.name)+'" placeholder="'+(x.kind==='script'?'/home/…/start.sh':T('Type to search','Начните вводить'))+'"></label><datalist id="suggest">'+data.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist>')+
+ (x.kind==='builtin'?dd('builtin',tr('Script'),scripts,x.script):x.kind==='distro'?'':'<label>'+(['note','log'].includes(x.kind)?T('Message','Сообщение'):wfExtra.includes(x.kind)?T('Title','Название'):T('Target','Объект'))+'<input id="sqname" class="field" autocomplete="off" list="suggest" value="'+esc(x.name)+'" placeholder="'+(x.kind==='script'?'/home/…/start.sh':T('Type to search','Начните вводить'))+'"></label><datalist id="suggest">'+data.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist>')+
  (x.kind==='app'?btn('browse:seq',tr('Browse'),'action')+hubInput('args',T('Arguments · no passwords','Аргументы · без паролей'),x.args):'')
- dialog(constructing()?builderName():seqTitle(),'<div class="opform">'+form+dd('gate',T('Condition','Условие'),gateNames(),gates.indexOf(x.gate))+
+ dialog(constructing()?builderName():seqTitle(),'<div class="opform">'+form+(constructing()?wfFields(x):x.kind==='note'?deliveryFields(x):'')+dd('gate',T('Condition','Условие'),gateNames(),gates.indexOf(x.gate))+
  (['cpu','ram','port'].includes(x.gate)?val('limit',T('Threshold / port','Порог / порт'),x.limit):'')+
- '<div class="h">'+val('delay',tr('Delay')+' · '+tr('s'),x.delay)+val('timeout',T('Timeout, s','Ожидание, с'),x.timeout)+val('pos',T('Position','Позиция'),x.pos+1)+'</div>'+
- dd('skip',T('On failure','При ошибке'),[T('Stop sequence','Остановить очередь'),T('Continue','Продолжить'),...(constructing()?recipe.graph.map((y,n)=>'→ '+(n+1)+' · '+appear(y)):[])],x.failTo!=null?2+x.failTo:+x.skip)+
- (constructing()?toggleLine(T('End on success','Завершить при успехе'),'','chainFinish',x.finish):'')+'</div>',
+ '<div class="h">'+val('delay',tr('Delay')+' · '+tr('s'),x.delay)+val('timeout',T('Timeout, s','Ожидание, с'),x.timeout)+(wired?'':val('pos',T('Position','Позиция'),x.pos+1))+'</div>'+
+ (wired?dd('ok',x.kind==='branch'?T('If true','Если да'):T('On success','При успехе'),[T('Finish','Завершить'),...targets],(x.okTo??-1)+1)+
+ dd('fail',x.kind==='branch'?T('If false','Если нет'):T('On failure','При ошибке'),[T('Finish','Завершить'),...targets],(x.failTo??-1)+1):
+ dd('skip',x.kind==='branch'?T('If false','Если нет'):T('On failure','При ошибке'),[T('Stop sequence','Остановить очередь'),T('Continue','Продолжить'),...(constructing()?recipe.graph.map((y,n)=>'→ '+(n+1)+' · '+appear(y)):[])],x.failTo!=null?2+x.failTo:+x.skip)+
+ (constructing()?toggleLine(T('End on success','Завершить при успехе'),'','chainFinish',x.finish):''))+'</div>',
  (x.idx<0?'':btn('seqDelete',fixed?T('Restore original','Вернуть в штатный запуск'):tr('Remove'),'action danger'))+btn('seqApply',tr('Save'),'action accent'))
+ if(constructing())wfNotice()
 }
 function readFlow(){
  const x=editSeq
  if(!x)return
+ if(constructing())wfRead(x)
  if($('#sqname'))x.name=$('#sqname').value.trim()
  if($('#hfargs'))x.args=$('#hfargs').value
  for(const k of ['delay','timeout','limit','pos'])if($('#sq'+k))x[k]=$('#sq'+k).valueAsNumber-(k==='pos'?1:0)
+ if($('[data-field="seqok"]')){
+   x.okTo=+$('[data-field="seqok"]').value-1
+   const target=+$('[data-field="seqfail"]').value-1
+   if(target>=0)x.failTo=target;else delete x.failTo
+   x.skip=false;delete x.finish;return
+ }
  const fail=+$('[data-field="seqskip"]').value
  x.skip=fail===1
  if(constructing()){
@@ -2767,19 +3227,33 @@ function flowAction(k,v,i,subkey){
  }
  if(k==='unpark')return seqDirty?toast(T('Save the sequence first','Сначала сохраните очередь')):post('flow',{op:'restore',id:parked[i]})
  if(k==='seqEdit'){
-   if(flow.running&&!constructing())return
+   if(!constructing()&&(flow.running||i<0&&showFlow().length>=64))return
    const defaultMachine=machines[s.d]?.managed?raw(s.d):machines.find(m=>m.managed)?.name||''
    const x=showFlow()[i]||{kind:defaultMachine?'distro':'app',machine:defaultMachine,name:defaultMachine,args:'',gate:'ready',limit:50,timeout:90,delay:3,skip:false,on:true,origin:''}
-   editSeq={...x,idx:i,pos:i<0?showFlow().length:i}
+   editSeq={...structuredClone(x),idx:i,pos:i<0?showFlow().length:i}
    if(!catalog)post('catalog');if(!winServices)post('listWindows')
    editFlow();return
  }
- if(k==='seqCheck')return flowCheck()
+ if(k==='seqCheck'){if(constructing())bp.debug=false;return flowCheck()}
  if(k==='seqApply'){
     readFlow()
-    const {idx,pos,...x}=editSeq
+    const {idx,pos,placement,...x}=editSeq
+    if(constructing()&&wfInvalid(x))return toast(tr('Check the rule fields'))
     if(!x.name||x.limit<0||x.limit>65535||x.gate==='cpu'&&x.limit>100||x.gate==='port'&&!x.limit||![pos,x.delay,x.timeout,x.limit].every(Number.isInteger)||pos<0||pos>=showFlow().length+(idx<0?1:0)||x.delay<0||x.delay>3600||x.timeout<1||x.timeout>3600)return toast(tr('Check the rule fields'))
-    if(constructing()){
+    if(constructing()&&(recipe.v===2||placement)){
+       const before=structuredClone(recipe)
+       const redo=recipeRedo
+       checkpointRecipe()
+       if(idx<0)bpAppend(x,placement)
+       else {recipe.board=structuredClone(bp.points);recipe.graph[idx]=x;bpResetTest()}
+       if(bpInspect(recipe).cycle){
+          recipe=before;recipeUndo.pop();recipeRedo=redo;bp.points=bpPositions()
+          return toast(T('A loop is not allowed','Связь образует цикл'))
+       }
+       if(R.clientWidth<=925)bp.shelf=false
+    }else if(constructing()&&idx<0){
+       checkpointRecipe();bpAppend(x)
+    }else if(constructing()){
        if(x.failTo!=null&&(x.failTo<=pos||x.failTo>=recipe.graph.length)||idx<0&&recipe.graph.length>=20)return toast(T('Choose a later step or stop','Выберите следующий шаг или остановку'))
        adjustBlocks(a=>{if(idx>=0){const prev=a.splice(idx,1)[0];Object.assign(prev,x);if(x.failTo==null)delete prev.failTo;a.splice(pos,0,prev)}else a.splice(pos,0,x)},recipe.graph[idx])
     }else{const a=prepareSeq();if(idx>=0)a.splice(idx,1);a.splice(pos,0,x)}
@@ -2790,9 +3264,12 @@ function flowAction(k,v,i,subkey){
         if(seqDirty)return toast(T('Save the sequence first','Сначала сохраните очередь'))
         return post('flow',x.kind==='unit'?{op:'unit',enable:true,unit:x.name,machine:x.machine}:{op:'restore',id:x.origin})
     }
-    if(constructing())adjustBlocks(a=>a.splice(x.idx,1));else prepareSeq().splice(x.idx,1)
- }else if(k==='seqDiscard'){seqDirty=seqOld=null}
- else if(k==='seqSave')return post('flow',{op:'save',old:seqOld,steps:seqDirty})
+    if(constructing())bpRemove(x.idx);else prepareSeq().splice(x.idx,1)
+ }else if(k==='seqDiscard'){clearQueueDraft()}
+ else if(k==='seqSave'){
+    if(!seqDirty||stable(seqOld)!==stable(flow.steps))return toast('Profile changed · Reload')
+    return post('flow',{op:'save',old:seqOld,steps:seqDirty})
+ }
  else if(k==='seqRun')return post('flow',{op:'start',old:flow.steps})
  else if(k==='seqCancel')return post('flow',{op:'stop'})
  repaint(true)
@@ -3010,7 +3487,7 @@ function libraryAction(k,i){
  if(k==='library'){
    const context=shelfContext()
    if(!context)return
-   if(context.stale||(!context.machine&&seqDirty&&JSON.stringify(seqOld)!==JSON.stringify(flow.steps)))return toast('Profile changed · Reload')
+   if(context.stale||(!context.machine&&seqDirty&&stable(seqOld)!==stable(flow.steps)))return toast('Profile changed · Reload')
    copySession={...structuredClone(context),ticket:++libraryTicket}
    post('library',{op:'read',machine:copySession.machine,ticket:copySession.ticket})
    return
@@ -3063,8 +3540,8 @@ function libraryAction(k,i){
    if(machine)Object.assign(profileDraft(),structuredClone(value),{recover:!!keep&&value.recover})
    else{
      if(flow.running)return toast(T('Wait for the startup sequence','Дождитесь завершения очереди'))
-     seqDirty=seqOld=null
-     if(JSON.stringify(flow.steps)!==JSON.stringify(value)){
+     clearQueueDraft()
+     if(stable(flow.steps)!==stable(value)){
        seqOld=structuredClone(flow.steps);seqDirty=structuredClone(value)
      }
    }
@@ -3090,22 +3567,58 @@ function profileDraft(){
  if(!drafts.has(m.name))drafts.set(m.name,{machine:m.name,revision:m.revision,delay:m.delay??15,recover:!!m.recover,plan:structuredClone(m.plan||[])})
  return drafts.get(m.name)
 }
-function startupPage(){
- const i=s.d,m=machines[i],p=profileDraft()
- const top='<div class="line h wrap">'+logo('win')+'<div class="grow">Automatic Windows sign-in<br><small>'+esc(s.login)+'</small></div>'+btn('login','Microsoft Autologon','action')+'</div>'+optionSwitch('resources','Launch WSL Pulse','At Windows sign-in','pulse',s.pulse)+'<div class="line h">'+I('startup')+'<span class="grow">Startup apps</span>'+btn('manage:6',I('right',15)+'Windows','action')+'</div>'
- if(!m)return top
- const head='<div class="line h wrap">'+logo(ds[i],21)+select('d',machines.map(x=>x.name),i,'Distribution')+status(i)+'<span class="push"></span>'+btn('manage:5',I('right',15)+'Services','action')+'</div>'
- if(!p||m.linked)return top+head+'<div class="empty">Managed externally</div>'
- const entries=p.plan.map((x,j)=>{
-   const u=info(i).units?.find(u=>u.id===x.id)
-   return '<div class="line h planrow" draggable="true" data-plan="'+j+'">'+I('grip',15)+I(x.id.endsWith('.timer')?'time':'settings',16)+'<div class="grow">'+esc(x.id)+'<br><small>'+esc(u?.state||'—')+'</small></div><small>Optional</small>'+sw('optional:'+j,x.optional,'Optional')+ib('dropUnit:'+j,'trash','Remove')+'</div>'
- }).join('')
- return top+head+'<div class="pairs">'+toggleLine('Start at sign-in','Windows','start:'+i,m.start)+toggleLine('Keep running','WSL','keep:'+i,m.keep)+(m.keep?toggleLine('Recover after an unexpected stop','','recover',p.recover):'')+
- '<div class="line h"><span class="grow">Before sign-in</span><small>'+(m.boot?'Enabled':'Disabled')+'</small>'+btn('boot',I('edit',14)+'Configure','action')+'</div>'+
- '<div class="line h"><span class="grow">Delay after sign-in</span>'+numberBox('planDelay',p.delay,300)+' s</div></div>'+
- '<div class="line h"><div class="grow"><h3>'+tr('Services and timers')+' · '+p.plan.length+' / 32</h3><small>'+T('Drag to reorder. Eco skips optional units.','Перетащите для изменения порядка. Режим Eco пропускает необязательные службы.')+'</small></div>'+btn('pick:plan',I('plus',15)+'Add','action')+'</div>'+entries+
- '<div class="line h wrap savebar">'+libraryButton()+btn('check','Check saved profile','action')+'<span class="grow">'+(p.revision!==m.revision?'Profile changed · Reload':'')+'</span>'+btn('resetPlan','Reload','action')+btn('savePlan','Save profile','action accent')+'</div>'+
- (hasProfile&&(!s.profileName||s.profileName===m.name)?'<div class="line h wrap"><h3 class="grow">Service profile</h3>'+['Start','Eco','Restart','Stop','Status'].map((t,j)=>btn('control:'+j,t,'action')).join('')+'</div>'+report.map(x=>'<div class="line logline">'+esc(x)+'</div>').join(''):'')
+function positionBox(idx,count){
+ return '<label>'+T('Position','Позиция')+'<select class="field" id="routePosition">'+Array.from({length:count},(_,n)=>'<option value="'+n+'" '+(n===idx?'selected':'')+'>#'+(n+1)+'</option>').join('')+'</select></label>'
+}
+function moveToPosition(list,idx){
+ const n=+$('#routePosition').value
+ if(n>=0&&n<list.length)list.splice(n,0,...list.splice(idx,1))
+}
+function editPlanUnit(idx){
+ const p=profileDraft(),x=p?.plan[idx]
+ if(!x||machines[s.d].linked)return
+ const options=[x.id,...(services[s.d]||[]).filter(id=>!p.plan.some(u=>u.id===id))]
+ dialog(T('Edit startup step','Изменить шаг запуска'),'<div class="opform"><label>'+tr('Services and timers')+
+  '<select class="field" id="planUnit">'+options.map(id=>'<option>'+esc(id)+'</option>').join('')+'</select></label>'+
+  positionBox(idx,p.plan.length)+'<label class="h"><input type="checkbox" id="planOptional" '+(x.optional?'checked':'')+'>'+T('Skip in Eco mode','Пропустить в режиме Eco')+'</label></div>'+
+  '<p>'+T('Save the profile on the board to apply your changes.','Чтобы применить изменения, сохраните профиль на доске.')+'</p>',
+  btn('close',tr('Cancel'),'action')+btn('unitApply:'+idx,T('Apply','Применить'),'action accent'))
+}
+for(const type of ['dblclick','contextmenu'])R.addEventListener(type,e=>{
+ const card=e.target.closest('[data-plan],[data-order]')
+ if(!card||e.target.closest('button,input,select,label'))return
+ e.preventDefault()
+ handle(card.hasAttribute('data-plan')?'unitEdit:'+card.dataset.plan:'orderEdit:'+card.dataset.order,e)
+})
+function startupCanvas(){
+ const i=s.d,m=machines[i],p=profileDraft(),editable=p&&!m.linked
+ const nodes=[
+   routeCard('Windows',logo('win',17),laneTitle(T('Automatic sign-in','Автовход'),s.login)+btn('login','Microsoft Autologon','action'),'#ff9b94'),
+   routeCard('WSL Pulse',logo('pulse',17),'<div class="h"><span class="grow">'+tr('Launch WSL Pulse')+'</span>'+sw('pulse',s.pulse,'WSL Pulse')+'</div>'+
+    btn('showQueue',I('list',14)+seqTitle(),'action'),'#66cfff',ib('manage:6','startup','Startup apps'))
+ ]
+ if(m){
+   const actions=editable?'<div class="h">'+tr('Start at sign-in')+'<span class="push"></span>'+sw('start:'+i,m.start,'Start at sign-in')+'</div>'+
+    '<div class="h">'+tr('Keep running')+'<span class="push"></span>'+sw('keep:'+i,m.keep,'Keep running')+'</div>'+
+    (m.keep?'<div class="h"><span class="grow">'+T('Recover after stop','Восстанавливать после сбоя')+'</span>'+sw('recover',p.recover,'Recover after an unexpected stop')+'</div>':''):
+    '<small>'+tr('Managed externally')+'</small>'
+   nodes.push(routeCard(m.name,logo(ds[i],18),actions,'#74dfb0',ib('manage:5','services','Services'),editable?'data-plan-root':''))
+ }
+ if(editable){
+    nodes.splice(2,0,routeCard(tr('Delay after sign-in'),I('time',16),
+      '<div class="h">'+numberBox('planDelay',p.delay,300)+' '+tr('s')+'</div><div class="h"><span class="grow">'+tr('Before sign-in')+'</span>'+dot(m.boot?'var(--good)':'var(--sub)')+ib('boot','edit','Configure')+'</div>','#c3a2ff'))
+    p.plan.forEach((x,j)=>{
+      const u=info(i).units?.find(u=>u.id===x.id)
+      nodes.push(routeCard('#'+(j+1)+' · '+(x.id.endsWith('.timer')?T('Timer','Таймер'):tr('Service')),I('grip',14),laneTitle(x.id,u?.state||'—')+
+       '<div class="h">'+tr('Optional')+'<span class="push"></span>'+sw('optional:'+j,x.optional,'Optional')+'</div>','#75b8ff',ib('unitEdit:'+j,'edit','Edit')+ib('dropUnit:'+j,'trash','Remove'),'draggable="true" data-plan="'+j+'"',j))
+    })
+ }
+ const tools=editable?libraryButton()+btn('pick:plan',I('plus',15)+tr('Services and timers'),'action')+ib('check','tick','Check saved profile')+
+ ib('resetPlan','refresh','Reload')+btn('savePlan',tr('Save profile'),'action accent'):''
+ const controls=editable&&hasProfile&&(!s.profileName||s.profileName===m.name)?'<div class="routePalette">'+['Start','Eco','Restart','Stop','Status'].map((t,j)=>btn('control:'+j,tr(t),'action')).join('')+report.map(x=>'<small>'+esc(x)+'</small>').join('')+'</div>':''
+ return '<div class="bpToolbar">'+I('startup',16)+'<b>'+T('Sign-in','Вход в систему')+'</b>'+
+ (m?select('d',machines.map(x=>x.name),i,'Distribution')+status(i):'')+'<span class="push"></span>'+tools+'</div>'+controls+
+ routeBody(nodes,'<span class="bpStop">'+(editable&&p.revision!==m.revision?tr('Profile changed · Reload'):T('Launch switches apply now. Edit or connect services, then save the profile.','Запуск переключается сразу. Правьте и соединяйте службы, затем сохраните профиль.'))+'</span>'+(editable?p.plan.length+' / 32':''))
 }
 let tileImages=null
 function stripSample(){
@@ -3145,6 +3658,7 @@ function goStartup(i){
  s.page=3;s.auto=1;render()
 }
 function dragTarget(el){
+ const entry=el.closest('[data-order]');if(entry)return ['order',+entry.dataset.order]
  const step=el.closest('[data-step]');if(step)return ['step',+step.dataset.step]
  const row=el.closest('[data-tile],[data-plan]')
  return row&&('tile'in row.dataset?['tile',+row.dataset.tile]:['plan',+row.dataset.plan])
@@ -3161,7 +3675,7 @@ R.addEventListener('drop',e=>{
    drag=null;repaint(true)
  }
  else if(to[0]==='tile')updateLayout('move',drag[1],to[1])
- else{const a=profileDraft().plan;a.splice(to[1],0,...a.splice(drag[1],1));drag=null;repaint(true)}
+ else{const a=to[0]==='order'?orderDraft:profileDraft().plan;a.splice(to[1],0,...a.splice(drag[1],1));drag=null;repaint(true)}
  drag=null
 })
 R.addEventListener('dragend',()=>drag=null)
@@ -3170,19 +3684,16 @@ function scenarioList(){
  const entries=s.rules.map((p,i)=>'<div class="h rule hov '+(active===i?'sel':'')+'">'+
  btn('edit:'+i,I(p.graph?'fork':'bolt',15)+'<span class="grow ellipsis">'+esc(p.name)+'<br><small>'+esc(tr(triggers[p.t]))+(p.graph?' · '+p.graph.length:'')+'</small></span>','grow h',tip(p.name))+
  sw('enabled:'+i,p.on,p.name)+'</div>').join('')
- return '<div class="scenarioList">'+btn('new',I('plus',15)+tr('New rule'),'block action')+
- btn('auto:5',I('fork',15)+T('New workflow','Новая цепочка'),'block action')+
- btn('templates',I('copies',15)+T('Templates','Шаблоны'),'block action')+
- (entries?'<h3>'+T('Saved','Сохранённые')+'</h3>'+entries:'')+'</div>'
+ return '<div class="scenarioList">'+(entries?'<h3>'+T('Saved','Сохранённые')+'</h3>'+entries:'')+'</div>'
 }
 function templatePicker(){
  const row=(action,key,name,desc)=>btn(action,I(key,18)+'<span class="grow">'+esc(name)+'<br><small>'+esc(desc)+'</small></span>','chainPick')
  dialog(T('Scenario templates','Шаблоны сценариев'),'<div class="templates"><h3>'+T('Workflows','Цепочки')+'</h3>'+
  presetNames().map((n,i)=>row('usePreset:'+i,'fork',n,tr(triggers[preset(i).t])+' · '+preset(i).graph.length+' '+T('steps','шагов'))).join('')+
  '<h3>'+T('Built-in WSL scripts','Встроенные скрипты WSL')+'</h3>'+
- (machines.some(m=>m.managed)?scripts.map((n,i)=>row('script:'+i,'file',tr(n),T('Create a scheduled rule','Создать правило по расписанию'))).join(''):T('Choose a managed distribution first.','Сначала подключите дистрибутив.'))+'</div>')
+ (machines.some(m=>m.managed)?scripts.map((n,i)=>row('script:'+i,'file',tr(n),T('Scheduled workflow','Сценарий по расписанию'))).join(''):T('Choose a managed distribution first.','Сначала подключите дистрибутив.'))+'</div>')
 }
-function editor(){
+function compatCanvas(){
  const r=getDraft()
  const pick=(k,options,label,cl='')=>{
    if(!r.windows||k==='d')return select('rule.'+k,options,r[k],label,cl)
@@ -3192,73 +3703,718 @@ function editor(){
  if(r.unit&&services[r.d]){if(!services[r.d].includes(r.unit))services[r.d].push(r.unit);r.svc=services[r.d].indexOf(r.unit)}
  const svc=()=>btn('pick:service',I('services',16)+'<span>'+esc(r.unit||tr('Choose service'))+'</span>','action pick',tip(r.unit||'Choose service'))
  const app=(key='app')=>appBtn(key,r[key])+ib('browse:'+key,'file','Browse')
- const step=(i,inside)=>'<div class="step"><span class="tag h" style="--c:'+colors[i]+'">'+I(['bolt','fork','play','play'][i],17)+['When','If','Then','And then'][i]+'</span>'+inside+'</div>'
- const link='<div class="connector">'+I('arrow',17)+'</div>'
  const action=k=>pick(k,acts,'Action')+(r[k]===1?svc():r[k]===3?app():r[k]===4?pick('script',scripts,'Script'):'')
- return '<div class="editor"><div class="library">'+scenarioList()+'</div><div class="pad"><div class="h wrap">'+input('name',r.name,'Rule name','text','style="flex:1 1 155px;font-weight:600"')+logo(r.windows?'win':ds[r.d])+pick('d',[...machines.map(m=>m.name),'Windows'],'Environment')+'</div><div style="height:16px"></div>'+step(0,pick('t',triggers,'Trigger')+(r.t===1?input('time',r.time,'Schedule','time'):r.t===2?svc():r.t===4?app('triggerApp'):''))+link+step(1,pick('c',conds,'Condition')+(r.c===2?input('limit',r.limit,'Memory threshold','number','min="1" max="100" style="max-width:70px"')+'%':r.c===3?svc():''))+link+step(2,action('a'))+(r.next>=0?link+step(3,action('next')+ib('removeNext','close','Remove action')):btn('addNext',I('plus',15)+'Add action','link','style="margin:7px 0"'))+'<div class="divider"></div><div class="h wrap">'+(s.ri>=0?ib('delete','trash','Delete rule'):'')+'<span class="push"></span>'+btn('test',I('play',14)+'Test rule','action')+btn('save','Save rule','action accent')+'</div><div id="result" aria-live="polite"></div></div></div>'
+ const nodes=[
+   routeCard(tr('When'),I('bolt',16),pick('t',triggers,'Trigger')+(r.t===1?input('time',r.time,'Schedule','time'):r.t===2?svc():r.t===4?app('triggerApp'):''),'#ff9b94'),
+   routeCard(tr('If'),I('fork',16),pick('c',conds,'Condition')+(r.c===2?'<div class="h">'+input('limit',r.limit,'Memory threshold','number','min="1" max="100"')+'%</div>':r.c===3?svc():''),'#c3a2ff'),
+   routeCard(tr('Then'),I('play',16),action('a'),'#75dfaf',r.next<0?ib('addNext','plus','Add action'):'')
+ ]
+ if(r.next>=0)nodes.push(routeCard(tr('And then'),I('play',16),action('next'),'#75dfaf',ib('removeNext','close','Remove action')))
+ return '<div class="bpToolbar">'+input('name',r.name,'Rule name','text','style="max-width:230px"')+
+ pick('d',[...machines.map(m=>m.name),'Windows'],'Environment')+(s.ri>=0?ib('delete','trash','Delete rule'):'')+
+ '<span class="push"></span>'+btn('test',I('play',14)+tr('Test rule'),'action')+btn('save',tr('Save'),'action accent')+'</div>'+
+ routeBody(nodes,'<div id="result" aria-live="polite"></div>')
 }
 
 // The same step editor is shared with the sign-in queue. Workflows keep separate drafts.
 let recipe=null,recipeIndex=-1,recipeBase='',recipeUndo=[]
 const constructing=()=>s.page===3&&s.auto===5
 const builderName=()=>T('Builder','Конструктор')
-const recipeTypes=()=>[...kindNames(),T('Notification','Уведомление'),T('Wait','Ожидание')]
-const blockKinds=[...kinds,'note','wait'],eventCodes=[0,1,3,4,5]
+const recipeTypes=()=>[...kindNames(),T('Wait','Ожидание'),...wfLabels(),T('Built-in WSL script','Встроенный скрипт WSL')]
+const blockKinds=[...kinds,'wait',...wfExtra,'builtin'],eventCodes=[0,1,3,4,5,2,6]
 const block=(kind,name='',machine='',extra={})=>({kind,name,machine,args:'',origin:'',delay:0,limit:50,gate:'time',timeout:90,on:true,skip:false,...extra})
-const presetNames=()=>[T('After sign-in','После входа'),T('Network ready','Сеть доступна'),T('Memory alert','Нехватка ОЗУ'),T('Start Linux','Запуск Linux')]
+const presetNames=()=>[T('After sign-in','После входа'),T('Network ready','Сеть доступна'),T('Memory alert','Нехватка ОЗУ'),T('Start Linux','Запуск Linux'),T('Check resources after resume','Проверка ресурсов после сна'),T('CPU threshold','Порог CPU'),T('Parallel readings','Параллельные измерения'),T('Memory samples','Замеры памяти'),T('WSL and network','WSL и сеть')]
 function preset(n){
+ if(n>=5)return wfPreset(n)
  const machine=machines.find(m=>m.managed)?.name||''
  const steps=[
    [block('wait',T('Wait for idle CPU','Дождаться снижения нагрузки CPU'),'',{gate:'cpu',limit:45,delay:5}),block('note',T('Desktop ready','Система готова'))],
    [block('wait',T('Network','Сеть'),'',{gate:'net',timeout:60,failTo:2}),block('note',T('Online','Подключено'),'',{finish:true}),block('note',T('Offline','Нет сети'))],
    [block('note',T('Check memory usage','Проверьте нагрузку на память'))],
-   [block('distro',machine,machine),block('note',T('Distribution started','Дистрибутив запущен'))]
+   [block('distro',machine,machine),block('note',T('Distribution started','Дистрибутив запущен'))],
+   [block('wait',T('CPU cool down','Снижение нагрузки'),'',{gate:'cpu',limit:50,timeout:30,failTo:3}),
+    block('wait',T('Available RAM','Доступная ОЗУ'),'',{gate:'ram',limit:2048,timeout:45,failTo:3}),
+    block('note',T('Ready for work','Можно начать работу'),'',{finish:true}),
+    block('note',T('Check resource usage','Проверьте нагрузку'))]
  ][n]
- return rule(presetNames()[n],n===2?3:0,n===2?2:0,2,{v:1,windows:true,machine:'',unit:'',graph:steps,on:false,d:machines.length})
+ return rule(presetNames()[n],n===4?5:n===2?3:0,n===2?2:0,2,{v:1,windows:true,machine:'',unit:'',graph:steps,on:false,d:machines.length})
 }
 function openRecipe(i=-1,template=0){
+ bpInit()
  recipe=structuredClone(i>=0?s.rules[i]:preset(template));recipeIndex=i
  recipeBase=JSON.stringify(s.rules);recipeUndo=[]
 }
 function checkpointRecipe(){
- recipeUndo.push(structuredClone(recipe));if(recipeUndo.length>25)recipeUndo.shift()
+ recipeRedo=[];recipeUndo.push(structuredClone(recipe));if(recipeUndo.length>25)recipeUndo.shift()
 }
 function adjustBlocks(change,edited=null){
  checkpointRecipe()
  const list=recipe.graph,edges=list.map(x=>[x,list[x.failTo]])
+ const coords=recipe.board&&new Map(list.map((x,i)=>[x,recipe.board[i]]))
  change(list)
  for(const [x,y] of edges)if(x!==edited&&y&&list.includes(x)){
    const n=list.indexOf(y)
    if(n<=list.indexOf(x)){recipe=recipeUndo.pop();toast(T('Keep the failure target below its source','Ветка ошибки должна находиться ниже исходного шага'));return}
    x.failTo=n
  }
+ if(coords)list.forEach((x,i)=>{recipe.board[i]=coords.get(x)})
+ bpResetTest()
+}
+// Workflows remain v1 until the first manual edit of a wire. The canvas
+// projects implicit v1 edges without changing the saved workflow.
+let bp,recipeRedo=[]
+function bpInit(){
+ bp={shelf:R.clientWidth>925,focus:false,pan:null,pick:null,drag:null,wire:null,add:null,test:null,failed:new Set(),fromAgent:false}
+ recipeRedo=[]
+}
+const bpStart=r=>r.v===2?r.startAt:r.graph.length?0:-1
+function bpNext(r,i,port){
+ if(i===-1)return bpStart(r)
+ const row=r.graph[i],next=i+1<r.graph.length?i+1:-1
+ if(port==='bad')return row.failTo??(r.v===1&&row.skip?next:-1)
+ if(r.v===1&&!row.on)return next
+ return r.v===2?row.okTo:row.finish?-1:next
+}
+function bpConvert(r){
+ if(r.v===2)return
+ r.startAt=bpStart(r)
+ r.graph.forEach((row,i)=>{
+    const bad=bpNext(r,i,'bad')
+    row.okTo=bpNext(r,i,'ok')
+    if(bad>=0)row.failTo=bad
+    delete row.finish;row.skip=false
+ })
+ r.v=2
+}
+function bpEdges(r){
+ const pairs=[]
+ for(let i=-1;i<r.graph.length;i++)for(const port of i<0?['ok']:['ok','bad']){
+    const target=bpNext(r,i,port)
+    if(target>=0)pairs.push({i,port,target})
+ }
+ return pairs
+}
+function bpInspect(r){
+ const visited=new Set(),active=new Set(),accessible=new Set()
+ let cycle=false
+ const walk=(i,live)=>{
+   if(i===-1)return
+   if(!r.graph[i]||active.has(i)){cycle=true;return}
+   const group=live?accessible:visited
+   if(group.has(i))return
+   group.add(i);active.add(i)
+   walk(bpNext(r,i,'ok'),live)
+   if(!live||r.graph[i].on)walk(bpNext(r,i,'bad'),live)
+   active.delete(i)
+ }
+ walk(bpStart(r),true);r.graph.forEach((_,i)=>walk(i,false))
+ return {cycle,loose:r.graph.map((_,i)=>i).filter(i=>r.graph[i].on&&!accessible.has(i))}
+}
+function bpLayout(r){
+ const rows=r.graph,points={},edges=bpEdges(r)
+ const depth={'-1':0},counts={}
+ for(let i=0;i<rows.length;i++)for(const {i:src,target} of edges)
+   if(depth[src]!=null)depth[target]=Math.max(depth[target]||0,depth[src]+1)
+ let tail=Math.max(...Object.values(depth),0)
+ for(let i=-1;i<rows.length;i++){
+    const col=depth[i]??(tail+1)
+    ;(counts[col]??=[]).push(i)
+ }
+ for(const [col,ids] of Object.entries(counts))ids.forEach((i,j)=>{
+    points[i]=[Number(col)*288,Math.round((j-(ids.length-1)/2)*224)]
+ })
+ return points
+}
+function bpPositions(){
+ const defaults=bpLayout(recipe)
+ for(const [i,p] of Object.entries(recipe.board||{}))
+   if(defaults[i]&&Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<=50000))defaults[i]=p.slice()
+ return defaults
+}
+function bpBounds(){
+ const points=Object.values(bp.points)
+ const l=Math.min(...points.map(p=>p[0])),t=Math.min(...points.map(p=>p[1]))
+ return {l,t,w:Math.max(...points.map(p=>p[0]))-l+216,h:Math.max(...points.map(p=>p[1]))-t+184}
+}
+function bpResetTest(){bp.test=null;bp.failed.clear();bp.wire=null}
+function bpPut(r,i,port,to){
+ bpConvert(r)
+ if(i===-1)r.startAt=to
+ else if(port==='bad'&&to===-1)delete r.graph[i].failTo
+ else r.graph[i][port==='ok'?'okTo':'failTo']=to
+}
+function bpLink(i,port,to){
+ bp.wire=null
+ if(bpNext(recipe,i,port)===to)return bpPaint()
+ const r=structuredClone(recipe)
+ bpPut(r,i,port,to)
+ if(bpInspect(r).cycle){bpPaint();return toast(T('A loop is not allowed','Связь образует цикл'))}
+ r.board=structuredClone(bp.points)
+ checkpointRecipe();recipe=r;bp.pick=i;bpResetTest();repaint(true)
+}
+function bpRemove(i){
+ if(!recipe.graph[i])return
+ checkpointRecipe()
+ bpConvert(recipe)
+ const fix=k=>k===i?-1:k>i?k-1:k
+ recipe.startAt=fix(recipe.startAt)
+ recipe.graph.splice(i,1)
+ for(const row of recipe.graph){
+    row.okTo=fix(row.okTo)
+    if(row.failTo===i)delete row.failTo
+    else if(row.failTo!=null)row.failTo=fix(row.failTo)
+ }
+ const pts={}
+ for(const [k,v] of Object.entries(bp.points))if(+k!==i)pts[fix(+k)]=v
+ recipe.board=pts;bp.pick=null;bpResetTest()
+}
+function bpAppend(x,where=null){
+ const i=recipe.graph.length
+ if(where||recipe.v===2){
+    bpConvert(recipe)
+    if(x.okTo==null)x.okTo=-1
+    delete x.finish;x.skip=false
+    recipe.graph.push(x)
+    if(!i)recipe.startAt=0
+    if(where?.edge){
+       const {i:src,port}=where.edge
+       bpPut(recipe,src,port,i)
+    }
+ }else recipe.graph.push(x)
+ if(where?.xy){
+   const pts=bp.points||bpPositions()
+   recipe.board={...pts,[i]:where.xy}
+ }else if(recipe.board){
+   const pts=bpPositions(),last=pts[i-1]
+   pts[i]=[last[0]+288,last[1]]
+   recipe.board=pts
+ }
+ bp.pick=i;bpResetTest();if(!where)bp.pan=null
+}
+function wfPreset(n){
+ const machine=machines.find(m=>m.managed)?.name||''
+ const field=(kind,name,extra)=>block(kind,name,'',extra)
+ const branch=arg=>field('branch',T('Choose path','Выбор пути'),{arg,failTo:4})
+ const note=name=>field('note',name,{format:true,finish:true})
+ const log=name=>field('log',name,{format:true})
+ const steps=[
+  [wfProbe('cpu','load'),field('compare',T('High load','Высокая нагрузка'),{arg:'load',op:'ge',value:60,out:'high'}),branch('high'),note(T('High CPU · {load}%','Высокая нагрузка CPU · {load}%')),log('CPU · {load}%')],
+  [field('parallel',T('Check resources','Проверить ресурсы'),{parts:[wfUnitPart('cpu','load'),wfUnitPart('free','free')]}),note('CPU · {load}% / RAM · {free} MiB')],
+  [field('repeat',T('Three readings','Три измерения'),{parts:[wfPart('RAM',[wfProbe('free','free'),log('RAM · {free} MiB')])],loops:3,interval:5})],
+  [wfProbe('distroUp','running',{machine}),wfProbe('online','network'),field('logic','AND',{op:'and',arg:'running',arg2:'network',out:'ready'}),field('branch','WSL + Windows',{arg:'ready',failTo:5}),note(T('WSL is running and Windows is online','WSL работает, в Windows есть сеть')),log('WSL · {running} / Windows · {network}')]
+ ][n-5]
+ return rule(presetNames()[n],0,0,2,{v:1,windows:true,machine:'',unit:'',graph:steps,on:false,d:machines.length})
+}
+const wfValues=vars=>Object.entries(vars||{}).map(([k,v])=>'<span class="wfValue">'+esc(k)+' = '+esc(String(v))+'</span>').join(' ')
+function wfSim(x,vars,messages){
+ const sample={cpu:35,memory:70,free:2048,vm:1280,disk:32568,battery:80,hour:11,uptime:3200,wslFree:8192,...bp.sample}
+ const a=vars[x.arg],b=vars[x.arg2]
+ if(wfArgs(x).some(k=>!Object.hasOwn(vars,x[k])))return false
+ switch(x.kind){
+ case 'probe':vars[x.out]=['number','bool'].includes(x.sensor)?x.value:(sample[x.sensor]??true);break
+ case 'compare':vars[x.out]=[a>x.value,a>=x.value,a<x.value,a<=x.value,a===x.value,a!==x.value][wfOp.indexOf(x.op)];break
+ case 'logic':vars[x.out]=x.op==='not'?!a:x.op==='and'?a&&b:a||b;break
+ case 'branch':return a===true
+ case 'log':case 'note':
+    if(messages.length<24)messages.push([x.kind,x.format?wfText(x.name,vars):x.name]);break
+ case 'parallel':case 'sub':case 'repeat':{
+    const base={...vars}
+    let ok=true
+    for(let n=0;n<(x.kind==='repeat'?x.loops:1);n++){
+       for(const p of x.parts){
+          const local={...base}
+          let i=p.startAt,status=true
+          for(let j=0;j<20&&i>=0;j++){
+             const row=p.graph[i]
+             status=!row.on||wfSim(row,local,messages)
+             if(row.kind==='branch'&&!status&&!Object.hasOwn(local,row.arg)){i=-1;break}
+             i=status?row.okTo:row.failTo??-1
+             if(row.kind==='branch')status=true
+          }
+          Object.assign(vars,local)
+          ok=ok&&status&&i<0
+       }
+       if(!ok)break
+    }
+    return ok
+ }
+ }
+ return true
+}
+function wfResult(vars,messages){
+ const sample=recipe.graph.filter(x=>x.kind==='probe'&&['cpu','memory'].includes(x.sensor)).map(x=>x.sensor)
+ return '<div class="wfResult">'+(Object.keys(vars).length?T('Sample data','Тестовые данные')+' · '+wfValues(vars):'')+
+ [...new Set(sample)].map(k=>'<label> '+(k==='cpu'?'CPU':'RAM')+' % <input class="field" data-sample="'+k+'" type="number" min="0" max="100" value="'+(bp.sample?.[k]??(k==='cpu'?35:70))+'"></label>').join('')+
+ messages.map(([k,m])=>'<div>'+I(k==='note'?'bell':'list',13)+' '+esc(m)+'</div>').join('')+'</div>'
+}
+R.addEventListener('change',e=>{
+ const k=e.target.dataset.sample
+ if(k){(bp.sample??={})[k]=Math.min(100,Math.max(0,+e.target.value||0));repaint(true)}
+})
+function wfDebug(){
+ const panel=$('#wfDebug')
+ if(!panel||!bp?.debug)return
+ const active=!!flow.workflow,name=flow.workflow||flow.debugName
+ const html='<div class="h wrap"><b>'+T('Live debugger','Отладчик')+'</b> · '+esc(name||T('Waiting for an event','Ожидание события'))+
+ (active?' · #'+(flow.index+1)+btn('bpPause',flow.paused?T('Resume','Продолжить'):T('Pause after step','Пауза после шага'),'action'):'')+
+ '<span class="push"></span>'+ib('bpDebug','close','Close')+'</div>'+wfValues(flow.vars)+
+ '<div class="wfTrace">'+(flow.trace||[]).slice(-12).reverse().map(([path,value])=>'<div>#'+esc(path)+' · '+esc(value)+'</div>').join('')+'</div>'
+ if(panel._prev!==html){panel.innerHTML=html;panel._prev=html}
+ for(const el of all('.bpCard'))el.classList.toggle('wfActive',active&&recipe.name===name&&+el.dataset.bi===flow.index)
+}
+const wfInk=t=>t==='int'?'#bb9bff':'#f5ba66'
+const wfExpect=x=>x.kind==='compare'?'int':'bool'
+function wfPinRow(x){
+ const inputs=wfArgs(x),out=wfOut(x)
+ if(!inputs.length&&!out&&!wfGroup(x))return ''
+ return '<div class="wfPins">'+inputs.map((k,i)=>'<button class="wfPort" data-wfin="'+k+'" style="--port:'+wfInk(wfExpect(x))+'" '+tip(wfExpect(x)+' · '+x[k])+'>'+(i?'B':'A')+' · '+esc(x[k])+'</button>').join('')+
+ (out?'<button class="wfPort" data-wfout="'+esc(x.out)+'" style="--port:'+wfInk(out)+'" '+tip(out+' · '+x.out)+'>'+esc(x.out)+'</button>':wfGroup(x)?'<span>'+esc(wfOutputList([x]).map(y=>y.key).join(' · '))+'</span>':'')+'</div>'
+}
+function wfDraw(paths){
+ const outputs=wfOutputList(recipe.graph),groups=new Map()
+ const add=(a,b,t)=>paths.push('<path class="wfWire" style="--ink:'+wfInk(t)+'" d="'+bpCurve(a,b)+'"/>')
+ recipe.graph.forEach((x,i)=>{
+    const [l,h]=bp.points[i]
+    if(x.group){
+       if(!groups.has(x.group))groups.set(x.group,[])
+       groups.get(x.group).push([l,h])
+    }
+    for(const k of wfArgs(x)){
+       const src=outputs.find(y=>y.key===x[k])
+       if(src&&i!==src.i){
+          const [sx,sy]=bp.points[src.i]
+          add([sx+216,sy+145],[l,h+(k==='arg2'?167:145)],src.type)
+       }
+    }
+ })
+ if(bp.dataWire)add(bp.dataWire.from,bp.dataWire.to,bp.dataWire.type)
+ $('.wfFrames').innerHTML=[...groups].map(([label,points])=>{
+    const x=points.map(p=>p[0]),y=points.map(p=>p[1]),l=Math.min(...x),t=Math.min(...y)
+    return '<div style="left:'+(l-14)+'px;top:'+(t-32)+'px;width:'+(Math.max(...x)-l+244)+'px;height:'+(Math.max(...y)-t+220)+'px">'+esc(label)+'</div>'
+ }).join('')
+}
+R.addEventListener('pointerdown',e=>{
+ const pin=e.target.closest('.wfPort')
+ if(!pin||e.button!==0)return
+ e.preventDefault();e.stopImmediatePropagation()
+ const key=pin.dataset.wfout
+ if(!key)return
+ const idx=+pin.closest('.bpCard').dataset.bi,[x,y]=bp.points[idx],type=wfOut(recipe.graph[idx])
+ const state=bp
+ const move=ev=>{
+    if(bp!==state||!$('.bpSpace'))return
+    state.dataWire={from:[x+216,y+145],to:bpPoint(ev),type};bpPaint()
+ }
+ const end=ev=>{
+    window.removeEventListener('pointermove',move,true)
+    window.removeEventListener('pointerup',end,true)
+    window.removeEventListener('pointercancel',end,true)
+    state.dataWire=null
+    if(bp!==state||!$('.bpSpace'))return
+    const input=ev.type==='pointerup'&&document.elementFromPoint(ev.clientX,ev.clientY)?.closest('[data-wfin]')
+    if(input){
+       const i=+input.closest('.bpCard').dataset.bi
+       if(i!==idx&&wfExpect(recipe.graph[i])===type){
+          checkpointRecipe();recipe.graph[i][input.dataset.wfin]=key;bpResetTest();return repaint(true)
+       }
+       toast(T('Choose a matching data input','Выберите вход подходящего типа'))
+    }
+    bpPaint()
+ }
+ window.addEventListener('pointermove',move,true)
+ window.addEventListener('pointerup',end,true)
+ window.addEventListener('pointercancel',end,true)
+},true)
+
+function bpRoute(){
+ const result=[],edges=new Set(),seen=new Set(),vars=Object.create(null),messages=[]
+ let i=bpStart(recipe),delay=0
+ while(i>=0&&recipe.graph[i]&&!seen.has(i)){
+    seen.add(i)
+    const row=recipe.graph[i],bad=row.on&&(bp.failed.has(i)||!wfSim(row,vars,messages))
+    const branch=row.kind==='branch'&&row.on
+    const no=branch&&bad&&!bp.failed.has(i)&&vars[row.arg]===false
+    if(row.on){
+       delay+=row.delay
+       const m=row.machine&&machines.find(m=>m.name===row.machine)
+       const warning=row.machine&&!m?T('Missing distribution','ОС отсутствует'):m?.paused?pauseText(m):!row.name?tr('Check the rule fields'):''
+       result.push({i,bad:bad&&!no,no,warning})
+       if(branch&&bad&&!no)break
+    }
+    const port=bad?'bad':'ok'
+    edges.add(i+':'+port);i=bpNext(recipe,i,port)
+ }
+ return {result,edges,delay,seen,vars,messages}
+}
+function bpTestPanel(){
+ if(bp.test===null)return ''
+ const {result,delay,vars,messages}=bpRoute()
+ const toggle=(i,label,on)=>btn('chainTest:'+i,label,'action'+(on?' accent':''),'aria-pressed="'+on+'"')
+ return '<div class="bpTest"><div class="h wrap"><b>'+T('Simulation','Симуляция')+'</b>'+
+ toggle(-1,T('All succeed','Без ошибок'),!bp.failed.size)+
+ recipe.graph.map((x,i)=>x.on?toggle(i,T('Fail #','Сбой №')+(i+1),bp.failed.has(i)):'').join('')+
+ '<span class="push"></span>'+ib('bpEnd','close','Close')+'</div><div id="previewRoute">'+
+ result.map(({i,bad,no,warning})=>'<span class="'+(bad||warning?'fault':'')+'">'+(i+1)+' · '+esc(appear(recipe.graph[i]))+(no?T(' · No',' · Нет'):bad?' ×':'')+(warning?' · '+esc(warning):'')+'</span>').join(' → ')+
+ (!result.length?T('No connected actions','Нет связанных действий'):'')+'</div><small>'+T('No commands run · total delay ','Без запуска команд · сумма задержек ')+delay+' '+tr('s')+T(' · excludes gate waits',' · без ожидания условий')+'</small>'+wfResult(vars,messages)+'</div>'
+}
+
+Object.assign(paths,{bpBack:'M4 10l5-5M4 10l5 5M4 10h10a6 6 0 0 1 0 12h-2',bpForward:'M20 10l-5-5m5 5l-5 5m5-5H10a6 6 0 0 0 0 12h2',bpFit:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6 M8 8h8v8H8z',bpZoom:'M4 12h16',bpFull:'M3 10V3h7m4 0h7v7m0 4v7h-7m-4 0H3v-7'})
+const bpTones=['#66cfff','#75dfaf','#75b8ff','#75b8ff','#c6a3ff','#e4bc70','#c3a2ff','#64ccff','#c6a5ff','#e1aa75','#e5b055','#87caae','#67d9c4','#e49d84','#76adee','#8ecbfc']
+const bpIcons=['wsl','appWindow','services','services','file','bell','time','resources','filter','fork','tree','list','copies','refresh','overview','file']
+const bpNames=()=>[T('Distribution','Дистрибутив'),T('Application','Приложение'),T('Linux unit','Юнит Linux'),T('Service','Служба'),T('Script','Скрипт'),T('Notification','Уведомление'),T('Wait','Ожидание'),...wfLabels(),T('Built-in WSL script','Встроенный скрипт WSL')]
+const bpColor=(i,port)=>port==='into'?'#d8dce4':i===-1?'#77ccff':port==='bad'?'#ff8b89':'#72dcb0'
+function bpLibrary(){
+ const labels=bpNames().slice(0,7).map((name,i)=>({name,icon:bpIcons[i],hint:recipeTypes()[i],tone:bpTones[i]}))
+ return labels.concat([
+   {name:T('Network online','Сеть доступна'),icon:'lan',gate:'net',limit:0},
+   {name:T('CPU below','Нагрузка CPU'),icon:'chip',gate:'cpu',limit:50},
+   {name:T('Available RAM','Доступная ОЗУ'),icon:'dimm',gate:'ram',limit:2048},
+   {name:T('TCP listener','TCP-порт'),icon:'link',gate:'port',limit:443},
+   {name:T('Previous step ready','Готовность шага'),icon:'tick',gate:'ready',limit:0}
+ ],wfTiles())
+}
+function bpNode(i,edges,test){
+ const start=i===-1,x=start?recipe:recipe.graph[i],kind=blockKinds.indexOf(x.kind)
+ const type=start?tr('Trigger'):bpNames()[kind],color=start?'#ff9b94':bpTones[kind]
+ const title=start?tr(triggers[x.t]):appear(x)
+ const params=start?(x.t===1?x.time:x.t===3?x.limit+'%':x.t===4?x.triggerApp:x.t===2?x.unit:x.t===6?x.machine:T('Windows event','Событие Windows')):
+  wfDescribe(x)||[x.machine&&x.kind!=='distro'?x.machine:'',x.gate==='time'?'':gateNames()[gates.indexOf(x.gate)]+(['cpu','ram','port'].includes(x.gate)?' '+x.limit:''),x.delay+' '+tr('s')].filter(Boolean).join(' · ')
+ const pin=(port,label)=>{
+    const full=edges.some(e=>port==='into'?e.target===i:e.i===i&&e.port===port)
+    const hint=port==='into'?T('Input','Вход'):label
+    return '<button class="bpPin '+port+(full?' full':'')+'" style="--pin:'+bpColor(i,port)+'" data-bpin="'+port+'" '+tip(hint+' · '+title)+'>'+esc(label)+'</button>'
+ }
+ const p=bp.points[i],edit=start?'bpTrigger':'seqEdit:'+i
+ return '<div class="chainNode bpCard'+(start?' bpStart':'')+(bp.pick===i?' bpPicked':'')+(!start&&!x.on?' bpOff':'')+(test&&(start||test.seen.has(i))?' bpLit':'')+'" style="--ink:'+color+';left:'+p[0]+'px;top:'+p[1]+'px" data-bi="'+i+'" '+(start?'':'data-step="'+i+'"')+'>'+
+ '<div class="bpHead">'+I(start?'bolt':bpIcons[kind],16)+esc(type)+(start?'':'<span class="bpID">#'+(i+1)+'</span>')+ib(edit,'edit','Edit','',14)+'</div>'+
+ '<div class="bpTitle" '+tip(title)+'>'+esc(title)+'</div><div class="bpMeta" '+tip(params)+'>'+esc(params)+'</div>'+
+ (start?'':pin('into',T('In','Вход')))+pin('ok',start?T('Start','Старт'):x.kind==='branch'?T('Yes','Да'):T('Success','Успех'))+(start?'':pin('bad',x.kind==='branch'?T('No','Нет'):T('Error','Ошибка'))+wfPinRow(x))+'</div>'
+}
+function bpTriggerForm(){
+ const val=(id,value,type='text')=>'<input class="field" id="chain'+id+'" type="'+type+'" value="'+esc(value)+'" maxlength="100">'
+ const t=recipe.t
+ return '<div class="bpActions">'+select('chainTrigger',eventCodes.map(v=>tr(triggers[v])),eventCodes.indexOf(t),tr('Trigger'))+
+  (t===1?val('Time',recipe.time,'time'):t===3?val('Limit',recipe.limit,'number')+'%':t===4?val('App',recipe.triggerApp):triggerFields(t))+ib('bpTrigger','tick',T('Done','Готово'))+'</div>'
 }
 function recipePage(){
- if(!recipe)openRecipe()
- const r=recipe,rows=r.graph
- const choose=(act,label,icon='plus')=>btn(act,I(icon,15)+'<span class="grow">'+esc(label)+'</span>','chainPick')
- const actions=recipeTypes().map((t,i)=>choose('chainNew:'+i,t)).join('')
- const flowRows=rows.map((x,i)=>{
-   const gate=gateNames()[gates.indexOf(x.gate)]
-   const failure=x.failTo!=null?' → '+(x.failTo+1):x.skip?T('Continue','Продолжить'):tr('Stop')
-   return '<div class="chainLink">'+I('arrow',15)+'</div><div class="chainNode" data-step="'+i+'" draggable="true">'+
-   '<div class="h">'+I('grip',15)+'<span class="nodeNum">'+(i+1)+'</span><div class="grow"><b>'+esc(appear(x))+'</b><small>'+esc(recipeTypes()[blockKinds.indexOf(x.kind)])+' · '+esc(x.machine||'Windows')+'</small></div>'+
-   ib('seqEdit:'+i,'edit','Edit')+ib('chainJSON:'+i,'file',T('Component JSON','JSON компонента'))+'</div>'+
-   '<div class="h wrap nodeDetail">'+I('fork',14)+esc(gate)+(x.gate==='cpu'||x.gate==='ram'||x.gate==='port'?' '+x.limit:'')+' · '+x.delay+' '+tr('s')+' · '+T('Timeout','Тайм-аут')+' '+x.timeout+' '+tr('s')+
-   '<span class="push">'+T('On error','Ошибка')+' '+failure+(x.finish?' · '+T('End on success','Конец при успехе'):'')+'</span></div></div>'
- }).join('')
- const val=(id,value,type='text')=>'<input class="field" id="chain'+id+'" type="'+type+'" value="'+esc(value)+'" maxlength="100">'
- const trigger=select('chainTrigger',eventCodes.map(t=>tr(triggers[t])),eventCodes.indexOf(r.t),tr('Trigger'))+
-   (r.t===1?val('Time',r.time,'time'):r.t===3?val('Limit',r.limit,'number')+'%':r.t===4?val('App',r.triggerApp):'')
- return '<div class="chainGrid"><aside>'+scenarioList()+'<h3>'+T('Add a block','Добавить блок')+'</h3>'+actions+choose('chainJSON:-1',T('Custom JSON','Свой JSON'),'file')+'</aside>'+
-   '<div class="chainArea"><div class="h wrap chainBar">'+val('Name',r.name)+ib('chainUndo','startup',T('Undo','Отменить правку'))+
-   btn('seqCheck',I('play',14)+T('Dry run','Проверить'),'action')+btn('chainSave',tr('Save'),'action accent')+'</div>'+
-   '<div class="h wrap chainBar">'+(recipeIndex<0?'':ib('chainRemove','trash','Delete rule'))+
-   '<small class="grow">'+T('Drag to reorder. Only enabled workflows run.','Перетащите для изменения порядка. Работают только включённые цепочки.')+'</small>'+tr('Enabled')+sw('chainOn',r.on,tr('Enabled'))+'</div>'+
-   '<div class="chainNode first"><div class="h wrap">'+I('bolt')+tr('When')+trigger+'</div></div>'+flowRows+
-   (flow.workflow?hubLine(esc(flow.workflow)+' · '+(flow.index+1),btn('seqCancel',tr('Stop'),'action danger')):'')+
-   '<small class="chainResult">'+esc(flow.result||'')+'</small></div></div>'
+ if(!recipe)blankBoard()
+ bp.points=bpPositions()
+ const edges=bpEdges(recipe),test=bp.test!==null?bpRoute():null,check=bpInspect(recipe)
+ const library=bpLibrary(),add=library.map(({name,icon,hint,tone,section},i)=>(i===7?'<div class="bpGroup">'+T('Conditions','Условия')+'</div>':section&&section!==library[i-1]?.section?'<div class="bpGroup">'+esc(section)+'</div>':'')+btn('chainNew:'+i,I(icon,16)+'<span>'+esc(name)+'</span><span class="bpPlus">+</span>','bpPick','draggable="true" data-bkind="'+i+'" style="--ink:'+(tone||'#c6a3ff')+'" '+tip(hint||name))).join('')
+ const toggle=T('Toggle library','Библиотека блоков')
+ const shelf=bp.shelf&&!bp.focus?'<aside class="bpShelf"><h3>'+T('Blocks','Блоки')+'</h3><input id="bpFind" type="search" class="field" placeholder="'+T('Find a block','Найти блок')+'">'+add+btn('chainJSON:-1',I('file',16)+T('Custom JSON','Свой JSON'),'bpPick','style="--ink:#bbb"')+'</aside>':''
+ const first=tr('Trigger'),orphan=check.loose.length?'<span class="bpWarn">'+T('Unconnected · ','Нет пути · ')+check.loose.map(i=>'#'+(i+1)).join(', ')+'</span>':''
+ const issue=wfIssues(recipe.graph)||wfOrdering(recipe)
+ const notes=(issue?'<span class="bpWarn">'+esc(issue)+'</span>':'')+(bp.fromAgent?'<span>MCP · '+T('Draft','Черновик')+'</span>':'')+orphan+
+  (!recipe.graph.length?'<span>'+T('Drag from Start or right-click the grid','Потяните от старта или нажмите ПКМ на сетке')+'</span>':'')
+ return '<div class="bpToolbar">'+ib('bpShelf','panel',toggle,bp.shelf)+
+ '<input id="chainName" aria-label="'+tr('Rule name')+'" class="field" maxlength="100" value="'+esc(recipe.name)+'">'+
+ ib('chainUndo','bpBack',T('Undo','Отменить правку'))+ib('bpRedo','bpForward',T('Redo','Повторить'))+
+ (recipeIndex<0?'':ib('chainRemove','trash','Delete rule'))+'<span class="push"></span>'+
+ '<label class="h">'+sw('chainOn',recipe.on,tr('Enabled'))+'<span>'+tr('Enabled')+'</span></label>'+
+ btn('seqCheck',I('play',14)+T('Simulate','Проверить'),'action')+btn('chainSave',tr('Save'),'action accent')+
+ ib('bpFocus','bpFull',T('Focus canvas','Развернуть доску'),bp.focus)+'</div>'+
+ (bp.trigger?'<div class="bpToolbar">'+I('bolt')+first+bpTriggerForm()+'</div>':'')+
+ '<div class="bpBody">'+shelf+'<div class="bpSpace" aria-label="'+T('Workflow canvas','Доска сценария')+'"><div class="bpWorld"><div class="wfFrames"></div><svg class="bpWires" width="1" height="1"></svg>'+
+ [-1,...recipe.graph.keys()].map(i=>bpNode(i,edges,test)).join('')+'</div><div class="bpInfo">'+notes+'</div>'+
+ (!recipe.graph.length&&!bp.focus?'<div class="boardEmpty">'+
+ btn('routeProfile',I('startup',15)+T('Windows and WSL startup','Запуск Windows и WSL'),'action')+
+ btn('showQueue',I('list',15)+seqTitle(),'action')+
+ btn('templates',I('copies',15)+T('Templates','Шаблоны'),'action')+'</div>':'')+
+ '<span class="bpHelp">'+T('Wheel · zoom    /    RMB · menu    /    Drag a port to connect','Колесо · масштаб    /    ПКМ · меню    /    Потяните порт для связи')+'</span>'+
+ '<svg class="bpOverview" viewBox="0 0 126 74" aria-hidden="true"></svg></div></div>'+
+ (bp.debug?'<div class="bpTest" id="wfDebug"></div>':bpTestPanel())+'<div class="bpFoot">'+ib('bpDebug','eye',T('Live debugger','Отладчик'),bp.debug)+ib('bpPlus','plus',T('Add block','Добавить блок'))+ib('bpLayout','tree',T('Arrange nodes','Расположить блоки'))+
+ ib('bpOut','bpZoom',T('Zoom out','Уменьшить'))+'<span class="bpPct"></span>'+ib('bpIn','plus',T('Zoom in','Увеличить'))+ib('bpFit','bpFit',T('Fit graph','Показать весь граф'))+
+ '<span>'+recipe.graph.length+' / 20</span><span class="bpStop">'+esc(flow.workflow?flow.workflow+' · #'+(flow.index+1):flow.result||'')+'</span>'+
+ (flow.workflow?btn('seqCancel',tr('Stop'),'action danger'):'')+'</div>'
 }
+function bpFit(){
+ const area=$('.bpSpace');if(!area)return
+ const b=bpBounds(),z=Math.max(.15,Math.min(1.12,(area.clientWidth-68)/b.w,(area.clientHeight-114)/b.h))
+ bp.pan={x:(area.clientWidth-b.w*z)/2-b.l*z,y:(area.clientHeight-b.h*z)/2-b.t*z-4,z}
+}
+function bpPinXY(i,port){
+ const p=bp.points[i]
+ return [p[0]+(port==='into'?0:216),p[1]+(port==='bad'?117:93)]
+}
+function bpCurve(a,b){
+ if(b[0]<a[0]&&Math.abs(a[1]-b[1])<145){
+    const y=Math.min(a[1],b[1])-149
+    return 'M'+a.join(' ')+' C'+(a[0]+54)+' '+a[1]+' '+(a[0]+54)+' '+y+' '+a[0]+' '+y+' H'+b[0]+' C'+(b[0]-54)+' '+y+' '+(b[0]-54)+' '+b[1]+' '+b.join(' ')
+ }
+ const width=Math.max(42,Math.abs(b[0]-a[0])*.48)
+ return 'M'+a.join(' ')+' C'+(a[0]+width)+' '+a[1]+' '+(b[0]-width)+' '+b[1]+' '+b.join(' ')
+}
+function bpPaint(){
+ const area=$('.bpSpace');if(!area)return
+ if(!bp.pan)bpFit()
+ const {x,y,z}=bp.pan
+ $('.bpWorld').style.transform='translate('+x+'px,'+y+'px) scale('+z+')'
+ area.style.backgroundSize=24*z+'px '+24*z+'px';area.style.backgroundPosition=x+'px '+y+'px'
+ $('.bpPct').textContent=Math.round(z*100)+'%'
+ const test=bp.test!==null?bpRoute():null
+ const paths=bpEdges(recipe).map(({i,port,target})=>{
+    const d=bpCurve(bpPinXY(i,port),bpPinXY(target,'into')),key=i+':'+port
+    return '<path class="bpHit" data-wire="'+key+'" d="'+d+'"/><path style="--ink:'+bpColor(i,port)+'" class="'+(test&&test.edges.has(key)?'bpLit':'')+'" d="'+d+'"/>'
+ })
+ if(bp.wire){
+    const {i,port,end}=bp.wire,p=bpPinXY(i,port)
+    paths.push('<path style="--ink:'+bpColor(i,port)+'" class="bpGhost" d="'+(port==='into'?bpCurve(end,p):bpCurve(p,end))+'"/>')
+ }
+ wfDraw(paths)
+ $('.bpWires').innerHTML=paths.join('')
+ for(const card of all('.bpCard')){
+    const i=+card.dataset.bi,[l,t]=bp.points[i]
+    card.style.left=l+'px';card.style.top=t+'px';card.classList.toggle('bpPicked',i===bp.pick)
+    for(const pin of card.querySelectorAll('.bpPin'))pin.classList.toggle('armed',bp.wire?.target===pin||bp.wire?.i===i&&pin.dataset.bpin===bp.wire.port)
+ }
+ const b=bpBounds(),mini=$('.bpOverview')
+ mini.style.display=b.w*z>area.clientWidth-2||b.h*z>area.clientHeight-2||recipe.graph.length>4||x+b.l*z<0||y+b.t*z<0||x+(b.l+b.w)*z>area.clientWidth||y+(b.t+b.h)*z>area.clientHeight?'block':'none'
+ const sc=Math.min(116/b.w,64/b.h),dx=(126-sc*b.w)/2-sc*b.l,dy=(74-sc*b.h)/2-sc*b.t
+ bp.mini={sc,dx,dy}
+ mini.innerHTML=Object.entries(bp.points).map(([k,p])=>'<rect fill="'+(+k===bp.pick?'#8ddaff':'#707681')+'" x="'+(p[0]*sc+dx)+'" y="'+(p[1]*sc+dy)+'" width="'+216*sc+'" height="'+110*sc+'" rx="1"/>').join('')+
+ '<rect x="'+(dx-x/z*sc)+'" y="'+(dy-y/z*sc)+'" width="'+area.clientWidth/z*sc+'" height="'+area.clientHeight/z*sc+'" fill="#70ccff18" stroke="#75ceff"/>'
+}
+let bpObserver
+function bpBoot(){
+ routeBoot()
+ bpObserver?.disconnect()
+ const area=$('.bpSpace');if(!area)return
+ bp.drag=null;bp.wire=null
+ bpPaint();wfDebug()
+ let width=area.clientWidth,height=area.clientHeight
+ bpObserver=new ResizeObserver(()=>{
+    if(!area.isConnected)return
+    if(width!==area.clientWidth||height!==area.clientHeight){
+       if(R.clientWidth<=925&&bp.shelf&&width>area.clientWidth){bp.shelf=false;bp.pan=null;repaint(true);return}
+       width=area.clientWidth;height=area.clientHeight;bpFit();bpPaint()
+    }
+ })
+ bpObserver.observe(area)
+}
+
+const bpSnap=v=>Math.max(-50000,Math.min(50000,Math.round(v/8)*8))
+function bpPoint(e,center=false){
+ const box=$('.bpSpace').getBoundingClientRect(),{x,y,z}=bp.pan
+ return [(e&&!center?e.clientX-box.left:box.width/2)-x,(e&&!center?e.clientY-box.top:box.height/2)-y].map(v=>v/z)
+}
+function bpZoom(factor,e){
+ const [x,y]=bpPoint(e),pan=bp.pan,z=Math.max(.15,Math.min(1.7,pan.z*factor))
+ pan.x+=x*(pan.z-z);pan.y+=y*(pan.z-z);pan.z=z;bpPaint()
+}
+function bpPicker(e,edge=null){
+ const [x,y]=bpPoint(e,!e.target.closest('.bpSpace'))
+ bp.add={edge,xy:[bpSnap(x-(edge?0:108)),bpSnap(y-(edge?92:66))]}
+ pop(bpLibrary().map(({name,icon},i)=>item('bpNew:'+i,icon,esc(name))).join(''),e)
+}
+function bpSelect(i,port,xy){
+ const last=bp.wire
+ if(last&&(last.port==='into')!==(port==='into')){
+    const output=port==='into'?last:{i,port}
+    return bpLink(output.i,output.port,port==='into'?i:last.i)
+ }
+ bp.wire={i,port,end:xy};bpPaint()
+}
+function bpAction(k,i,j,e){
+ if(!bp||!constructing())return
+ if(k==='bpDebug'){bp.debug=!bp.debug;bpResetTest();return repaint(true)}
+ if(k==='bpPause')return post('flow',{op:flow.paused?'resume':'pause'})
+ if(k==='bpToken'){
+    const key=e.target.closest('[data-a]').dataset.a.split(':')[1],field=$('#sqname')
+    field.setRangeText('{'+key+'}',field.selectionStart,field.selectionEnd,'end')
+    $('#wfFormat').checked=true;wfNotice();field.focus();return
+ }
+ if(k==='bpNew'||k==='bpDrop'){
+    const place=bp.add;close()
+    if(recipe.graph.length>=20)return toast(T('Maximum 20 steps','Не более 20 шагов'))
+    chainEvent('chainNew',i)
+    if($('#sqdelay')){
+       editSeq.placement=place
+       if(place.edge)editSeq.okTo=bpNext(recipe,place.edge.i,place.edge.port)
+       editFlow()
+    }
+    return
+ }
+ if(k==='bpPlus')return bpPicker(e)
+ if(k==='bpUnlink'){close();return bpLink(i,j,-1)}
+ if(k==='bpFit'){
+    if(bp.shelf&&R.clientWidth<=925){bp.shelf=false;bp.pan=null;return repaint(true)}
+    bpFit();return bpPaint()
+ }
+ if(k==='bpIn'||k==='bpOut')return bpZoom(k==='bpIn'?1.18:1/1.18)
+ if(k==='bpShelf'){bp.shelf=!bp.shelf||bp.focus;bp.focus=false;bp.pan=null}
+ if(k==='bpFocus'){bp.focus=!bp.focus;bp.pan=null}
+ if(k==='bpTrigger'){close();bp.trigger=!bp.trigger}
+ if(k==='bpLayout'){checkpointRecipe();recipe.board=bpLayout(recipe);bp.pan=null}
+ if(k==='bpDelete'){close();bpRemove(i)}
+ if(k==='bpToggle'){
+    close();checkpointRecipe()
+    if(recipe.graph[i].on&&recipe.graph.filter(x=>x.on).length===1){recipeUndo.pop();return toast(T('Keep at least one active block','Оставьте хотя бы один активный блок'))}
+    recipe.graph[i].on=!recipe.graph[i].on;bpResetTest()
+ }
+ if(k==='bpEdit'){close();return flowAction('seqEdit',String(i),i)}
+ if(k==='bpCopy'){
+    close()
+    if(recipe.graph.length>=20)return toast(T('Maximum 20 steps','Не более 20 шагов'))
+    checkpointRecipe()
+    const [x,y]=bp.points[i]
+    const copy=structuredClone(recipe.graph[i]);delete copy.okTo;delete copy.failTo
+    if(wfOut(copy))copy.out=wfUnique(copy.out)
+    bpAppend(copy,{xy:[x,bpSnap(y+160)]})
+ }
+ if(k==='bpRedo'&&recipeRedo.length){recipeUndo.push(structuredClone(recipe));recipe=recipeRedo.pop();bpResetTest();bp.pick=null}
+ if(k==='bpEnd'){bpResetTest();bp.pan=null}
+ repaint(true)
+}
+R.addEventListener('input',e=>{
+ if(e.target.id!=='bpFind')return
+ const q=e.target.value.toLowerCase().trim()
+ let heading,category=''
+ for(const b of all('.bpShelf .bpGroup,.bpShelf .bpPick')){
+    if(b.classList.contains('bpGroup')){heading=b;category=b.textContent.toLowerCase();heading.hidden=true;continue}
+    const show=b.textContent.toLowerCase().includes(q)||category.includes(q)&&b.hasAttribute('data-bkind')
+    if(show&&heading&&b.hasAttribute('data-bkind'))heading.hidden=false
+    b.style.display=show?'':'none'
+ }
+})
+R.addEventListener('dragstart',e=>{
+ const tile=e.target.closest('[data-bkind]')
+ if(tile){e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('application/x-pulse-block',tile.dataset.bkind)}
+})
+R.addEventListener('dragover',e=>{
+ if(e.target.closest('.bpSpace')&&e.dataTransfer.types.includes('application/x-pulse-block')){e.preventDefault();e.dataTransfer.dropEffect='copy'}
+})
+R.addEventListener('drop',e=>{
+ if(!e.target.closest('.bpSpace')||!e.dataTransfer.types.includes('application/x-pulse-block'))return
+ e.preventDefault()
+ const type=+e.dataTransfer.getData('application/x-pulse-block')
+ if(!Number.isInteger(type)||!bpLibrary()[type])return
+ const [x,y]=bpPoint(e)
+ bp.add={xy:[bpSnap(x-108),bpSnap(y-64)]};bpAction('bpDrop',type)
+})
+R.addEventListener('wheel',e=>{
+ if(!e.target.closest('.bpSpace'))return
+ e.preventDefault();bpZoom(e.deltaY<0?1.12:1/1.12,e)
+},{passive:false})
+R.addEventListener('dblclick',e=>{
+ const card=e.target.closest('.bpCard')
+ if(card&&!e.target.closest('button'))bpAction(+card.dataset.bi===-1?'bpTrigger':'bpEdit',+card.dataset.bi)
+ if(e.target.closest('.bpSpace')&&!card&&!e.target.closest('[data-wire],.bpOverview,[data-a]'))bpPicker(e)
+})
+R.addEventListener('contextmenu',e=>{
+ if(!e.target.closest('.bpSpace'))return
+ e.preventDefault();bp.wire=null
+ const card=e.target.closest('.bpCard'),pin=e.target.closest('.bpPin'),wire=e.target.closest('[data-wire]')
+ const cut=(i,port)=>item('bpUnlink:'+i+':'+port,'link',T('Disconnect','Разорвать связь'))
+ if(wire){const [idx,port]=wire.dataset.wire.split(':');return pop(cut(+idx,port),e)}
+ bpPaint()
+ if(!card)return bpPicker(e)
+ const i=+card.dataset.bi
+ if(pin){
+    const p=pin.dataset.bpin
+    if(p==='into'){
+       const links=bpEdges(recipe).filter(v=>v.target===i)
+       if(links.length)return pop(links.map(v=>item('bpUnlink:'+v.i+':'+v.port,'link',T('Disconnect','Разорвать')+' · '+(v.i<0?tr('Trigger'):'#'+(v.i+1))+' · '+(v.port==='ok'?T('Success','Успех'):T('Error','Ошибка')))).join(''),e)
+    }else if(bpNext(recipe,i,p)>=0)return pop(cut(i,p),e)
+ }
+ if(i<0)return pop(item('bpTrigger','bolt',tr('Trigger')),e)
+ pop(item('bpEdit:'+i,'edit',tr('Edit'))+item('bpCopy:'+i,'copies',T('Duplicate','Дублировать'))+
+    item('bpToggle:'+i,'pause',recipe.graph[i].on?T('Bypass','Пропустить'):T('Enable','Включить'))+
+    (wfGroup(recipe.graph[i])?'':item('chainJSON:'+i,'file',T('Component JSON','JSON компонента')))+
+    item('bpDelete:'+i,'trash',tr('Remove'),'danger'),e)
+})
+R.addEventListener('pointerdown',e=>{
+ const area=e.target.closest('.bpSpace')
+ if(!area||e.button>1||e.target.closest('[data-a]'))return
+ e.preventDefault()
+ if(e.target.closest('.bpOverview')){
+    const r=$('.bpOverview').getBoundingClientRect(),{sc,dx,dy}=bp.mini
+    bp.pan.x=area.clientWidth/2-(e.clientX-r.left-dx)/sc*bp.pan.z
+    bp.pan.y=area.clientHeight/2-(e.clientY-r.top-dy)/sc*bp.pan.z
+    return bpPaint()
+ }
+ const card=e.target.closest('.bpCard'),pin=e.target.closest('.bpPin'),hit=e.target.closest('[data-wire]')
+ if(hit&&e.altKey){const [i,port]=hit.dataset.wire.split(':');return bpLink(+i,port,-1)}
+ const i=card&&e.button===0?+card.dataset.bi:null
+ if(pin&&e.button===0){
+    const p=pin.dataset.bpin
+    if(e.altKey&&p!=='into')return bpLink(i,p,-1)
+    if(bp.wire&&(bp.wire.port==='into')!==(p==='into'))return bpSelect(i,p,bpPoint(e))
+    bp.wire={i,port:p,end:bpPoint(e)}
+ }else bp.wire=null
+ bp.pick=i
+ bp.drag={id:e.pointerId,x:e.clientX,y:e.clientY,i,point:i===null?[bp.pan.x,bp.pan.y]:bp.points[i].slice(),moved:false}
+ area.setPointerCapture(e.pointerId)
+ bpPaint()
+})
+function bpSnapPin(e){
+ const port=bp.wire.port,from=bp.wire.i
+ let found=null,dist=24
+ const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.bpPin')
+ if(hit&&(port==='into')!==(hit.dataset.bpin==='into'))return hit
+ const [x,y]=bpPoint(e)
+ for(const i of [-1,...recipe.graph.keys()]){
+    if(i===from)continue
+    for(const p of port==='into'?(i<0?['ok']:['ok','bad']):(i<0?[]:['into'])){
+       const [a,b]=bpPinXY(i,p),d=Math.hypot(a-x,b-y)*bp.pan.z
+       if(d<dist){dist=d;found=$('[data-bi="'+i+'"] [data-bpin="'+p+'"]')}
+    }
+ }
+ return found
+}
+function bpAim(e){
+ const pin=bpSnapPin(e)
+ bp.wire.target=pin
+ bp.wire.end=pin?bpPinXY(+pin.closest('.bpCard').dataset.bi,pin.dataset.bpin):bpPoint(e)
+}
+R.addEventListener('pointermove',e=>{
+ if(!constructing()||!bp||!(bp.drag||bp.wire)||!$('.bpSpace'))return
+ const d=bp.drag
+ if(!d){
+   if(bp.wire&&e.target.closest('.bpSpace')){bpAim(e);bpPaint()}
+   return
+ }
+ if(d.id!==e.pointerId)return
+ const dx=e.clientX-d.x,dy=e.clientY-d.y
+ if(!d.moved&&Math.hypot(dx,dy)<4)return
+ d.moved=true
+ if(bp.wire)bpAim(e)
+ else if(d.i===null){bp.pan.x=d.point[0]+dx;bp.pan.y=d.point[1]+dy}
+ else bp.points[d.i]=[bpSnap(d.point[0]+dx/bp.pan.z),bpSnap(d.point[1]+dy/bp.pan.z)]
+ bpPaint()
+})
+R.addEventListener('pointerup',e=>{
+ const d=bp?.drag
+ if(!d||d.id!==e.pointerId||!constructing())return
+ bp.drag=null
+ if(!d.moved)return
+ if(bp.wire){
+    const pin=bpSnapPin(e)
+    if(pin)return bpSelect(+pin.closest('.bpCard').dataset.bi,pin.dataset.bpin,bpPoint(e))
+    const edge=bp.wire;bp.wire=null;bpPaint()
+    if(edge.port!=='into'&&document.elementFromPoint(e.clientX,e.clientY)?.closest('.bpSpace')){
+       // Open after the click generated by releasing pointer capture.
+       setTimeout(()=>{if(e.target.isConnected&&constructing())bpPicker(e,edge)},0)
+    }
+ }else if(d.i!==null){
+    checkpointRecipe();recipe.board=structuredClone(bp.points)
+ }
+})
+R.addEventListener('pointercancel',()=>{
+ if(!bp?.drag)return
+ bp.drag=bp.wire=null;bp.points=bpPositions();bpPaint()
+})
+document.addEventListener('keydown',e=>{
+ if(!constructing()||!bp||$('#overlay').children.length||e.target.closest('input,textarea,select,[contenteditable]'))return
+ const i=bp.pick
+ if(e.key==='Escape'){bp.wire=null;bp.pick=null;bpPaint()}
+ else if(e.ctrlKey&&e.code==='KeyS'){e.preventDefault();chainEvent('chainSave')}
+ else if(e.ctrlKey&&['KeyZ','KeyY'].includes(e.code)){e.preventDefault();if(e.shiftKey||e.code==='KeyY')bpAction('bpRedo');else chainEvent('chainUndo')}
+ else if(e.code==='Delete'&&i!==null&&i>=0)bpAction('bpDelete',i)
+ else if(e.ctrlKey&&e.code==='KeyD'&&i!==null&&i>=0){e.preventDefault();bpAction('bpCopy',i)}
+ else if(e.code==='KeyF'&&!e.ctrlKey)bpAction('bpFit')
+})
+
 function chainEvent(k,i){
  if(k==='chainTest')return flowCheck(i)
  if(k==='chainOpen'||k==='chainPreset'){
@@ -3269,23 +4425,32 @@ function chainEvent(k,i){
  if(k==='chainNew'){
    if(recipe.graph.length>=20)return toast(T('Maximum 20 steps','Не более 20 шагов'))
    flowAction('seqEdit','-1',-1)
-   const kind=blockKinds[i],machine=['unit','distro','script'].includes(kind)?machines.find(m=>m.managed)?.name||'':''
-   Object.assign(editSeq,block(kind,kind==='distro'?machine:kind==='wait'?T('Wait','Ожидание'):'',machine))
+   const tpl=bpLibrary()[i]
+   const kind=tpl.kind||(i<7?blockKinds[i]:'wait'),machine=['unit','distro','script'].includes(kind)?machines.find(m=>m.managed)?.name||'':''
+   Object.assign(editSeq,block(kind,kind==='distro'?machine:kind==='wait'?tpl.name:'',machine))
+   if(tpl.kind)Object.assign(editSeq,wfDefaults(editSeq,tpl))
+   if(kind==='note')editSeq.format=true
+   if(tpl.gate){editSeq.gate=tpl.gate;editSeq.limit=tpl.limit}
    editFlow();return
  }
- if(k==='chainUndo'&&recipeUndo.length)recipe=recipeUndo.pop()
+ if(k==='chainUndo'&&recipeUndo.length){recipeRedo.push(recipe);recipe=recipeUndo.pop();bpResetTest();bp.pick=null}
  if(k==='chainRemove')return dialog('Delete rule',esc(recipe.name),btn('close','Cancel','action')+btn('chainDelete',tr('Confirm'),'action danger'))
  if(k==='chainSave'||k==='chainDelete'){
    if(recipeBase!==JSON.stringify(s.rules))return toast(T('Rules changed. Open the saved workflow again.','Правила изменились. Откройте сохранённую цепочку заново.'))
+   if(k==='chainSave'&&wfIssues(recipe.graph))return toast(wfIssues(recipe.graph))
+   if(k==='chainSave'&&recipe.on&&wfOrdering(recipe))return toast(wfOrdering(recipe))
+   if(k==='chainSave'&&new TextEncoder().encode(JSON.stringify(recipe)).length>48000)return toast(T('Workflow exceeds 48 KB. Split it into smaller parts.','Сценарий больше 48 КБ. Разделите его на части.'))
    if(k==='chainSave'&&(!recipe.name.trim()||!recipe.graph.length||recipe.graph.length>20||
-     recipe.graph.some((x,n)=>!x.name||x.failTo!=null&&(x.failTo<=n||x.failTo>=recipe.graph.length))||
-     (recipe.t===4&&!recipe.triggerApp)||(recipe.t===1&&!recipe.time)||!(recipe.limit>0&&recipe.limit<=100)))return toast('Check the rule fields')
+     recipe.graph.some((x,n)=>!x.name||recipe.v===1&&x.failTo!=null&&(x.failTo<=n||x.failTo>=recipe.graph.length))||
+     (recipe.t===2&&!recipe.unit)||(!recipe.windows&&!recipe.machine)||(recipe.t===4&&!recipe.triggerApp)||(recipe.t===1&&!recipe.time)||!(recipe.limit>0&&recipe.limit<=100)))return toast('Check the rule fields')
+   if(k==='chainSave'&&recipe.v===2&&recipe.on&&bpInspect(recipe).loose.length)return toast(T('Connect or bypass all blocks first','Соедините или отключите все блоки'))
    const list=structuredClone(s.rules)
    if(k==='chainDelete'){list.splice(recipeIndex,1);recipeUndo=[];close()}
    else list[recipeIndex<0?list.length:recipeIndex]=structuredClone(recipe)
    post('rules',{base:s.rules,rules:list});return
  }
  if(k==='chainJSON'){
+   close()
    const source=JSON.stringify({version:1,step:recipe.graph[i]||block('note',T('Ready','Готово'))},null,2)
    return dialog(T('Reusable component','Пользовательский компонент'),'<div class="modalText">'+T('Version 1 · one action with a readiness gate. Import adds a draft only.','Версия 1 · действие с условием готовности. Импорт добавляет только черновик.')+'</div><textarea class="componentJSON" spellcheck="false">'+esc(source)+'</textarea>',btn('chainImport',T('Add copy','Добавить копию'),'action accent'))
  }
@@ -3296,19 +4461,103 @@ function chainEvent(k,i){
           ['name','machine','args'].some(f=>typeof x[f]!=='string'||x[f].length>1024||/[\x00\r\n]/.test(x[f]))||
           !x.name||![x.delay,x.timeout,x.limit].every(v=>Number.isInteger(v)&&v>=0&&v<=65535)||x.timeout<1||x.timeout>3600||x.delay>3600||x.gate==='cpu'&&x.limit>100||x.gate==='port'&&!x.limit||x.origin)throw Error()
        const clean=block(x.kind,x.name,x.machine,{args:x.args,gate:x.gate,limit:x.limit,delay:x.delay,timeout:x.timeout,skip:x.skip===true})
-       checkpointRecipe();recipe.graph.push(clean);recipe.on=false;close()
+       wfImport(x,clean)
+       checkpointRecipe();bpAppend(clean);recipe.on=false;close()
     }catch{return toast(T('Invalid component or too many steps','Неверный компонент или слишком много шагов'))}
  }
  repaint(true)
 }
+let lastBoard=5
+let orderBase=null,orderDraft=null,orderPending=null
+const orderTitle=()=>T('Sign-in order','Порядок входа')
+function orderList(list){
+ const ids=list.map((_,i)=>i).filter(i=>list[i].t===0)
+ return [...ids.filter(i=>list[i].beforeQueue===true),-1,...ids.filter(i=>list[i].beforeQueue!==true)]
+}
+function resetOrder(){
+ orderBase=structuredClone(s.rules)
+ orderDraft=orderList(orderBase)
+ orderPending=null
+}
+function orderProjection(){
+ const ids=orderDraft.filter(i=>i>=0),cut=orderDraft.indexOf(-1),slots=[]
+ let pos=0
+ const rows=orderBase.map((x,i)=>{
+    if(x.t!==0)return x
+    slots.push(i)
+    const item={...orderBase[ids[pos]]}
+    if(pos++<cut)item.beforeQueue=true
+    else delete item.beforeQueue
+    return item
+ })
+ return {rows,ids,slots}
+}
+function acceptOrder(rows){
+ if(!orderPending||stable(orderPending.rows)!==stable(rows))return
+ const {ids,slots}=orderPending
+ if(recipe&&recipeBase===JSON.stringify(orderBase)){
+    if(ids.includes(recipeIndex)){
+       recipeIndex=slots[ids.indexOf(recipeIndex)]
+       for(const item of [recipe,...recipeUndo,...recipeRedo]){
+          if(rows[recipeIndex].beforeQueue)item.beforeQueue=true
+          else delete item.beforeQueue
+       }
+    }
+    recipeBase=JSON.stringify(rows)
+ }
+ orderPending=null
+ orderBase=structuredClone(rows);orderDraft=orderList(rows)
+ toast(T('Order saved for next sign-in','Порядок сохранён для следующего входа'))
+}
+function orderCanvas(){
+ if(!orderBase)resetOrder()
+ const stale=stable(orderBase)!==stable(s.rules)
+ const dirty=stable(orderDraft)!==stable(orderList(orderBase))
+ const nodes=[routeCard(tr(triggers[0]),I('bolt',16),laneTitle('WSL Pulse',s.pulse?tr('Enabled'):T('Launch at sign-in is off','Запуск при входе выключен')),'#ff9b94')]
+ orderDraft.forEach((id,j)=>{
+    const queue=id===-1,x=orderBase[id],count=queue?flow.steps.filter(x=>x.on).length:x.graph?.length??1
+    const active=queue?count>0:x.on
+    const detail=(active?tr('Enabled'):tr('Disabled'))+' · '+T('Steps','Шагов')+' '+count
+    nodes.push(routeCard('#'+(j+1)+' · '+(queue?T('Queue','Очередь'):T('Workflow','Сценарий')),I('grip',14),
+     laneTitle(queue?seqTitle():x.name,detail)+btn(queue?'showQueue':'edit:'+id,I(queue?'list':'fork',14)+T('Open','Открыть'),'action',stale?'disabled':''),
+     queue?'#75deb7':'#75b8ff',ib('orderEdit:'+j,'edit',T('Set position','Задать позицию')),
+     'draggable="true" data-order="'+j+'" data-muted="'+!active+'"',j))
+ })
+ const message=stale?T('Workflows changed. Reload the order.','Сценарии изменились. Обновите порядок.'):
+    flow.running?T('Wait for the current run to finish.','Дождитесь окончания запуска.'):
+    dirty?T('Unsaved order','Порядок не сохранён'):T('For the next sign-in','При следующем входе')
+ return '<div class="bpToolbar">'+I('list',16)+'<b>'+orderTitle()+'</b><span class="push"></span><small>'+message+'</small>'+
+   ib('orderReset','refresh','Reload')+btn('orderSave',tr('Save'),'action accent',!dirty||stale||flow.running?'disabled':'')+'</div>'+
+   '<div class="routePalette"><small>'+T('Drag or connect saved sign-in workflows. The Pulse queue runs as a single block. Windows startup and WSL service policies are independent.','Перетащите или соедините сценарии с событием «Вход в Windows». Очередь Pulse выполняется целиком. Автозагрузка Windows и запуск служб WSL независимы.')+'</small></div>'+
+   routeBody(nodes,'<span class="bpStop">'+T('New → Sign-in → Enable → Save. Disabled workflows are skipped.','Создать → Вход в Windows → Включить → Сохранить. Выключенные сценарии пропускаются.')+'</span>')
+}
+function boardMenu(){
+ const row=(action,icon,name,detail)=>btn(action,I(icon,17)+'<span class="grow">'+esc(name)+'<br><small>'+esc(detail)+'</small></span>','chainPick')
+ dialog(T('Open on canvas','Открыть на доске'),'<div class="templates boardMenu">'+
+ (recipe?row('resumeBoard','fork',recipe.name,recipeUndo.length?T('Resume draft','Вернуться к черновику'):T('Current workflow','Текущий сценарий')):'')+
+ '<h3>'+T('At sign-in','При входе')+'</h3>'+
+ row('loginOrder','list',orderTitle(),T('Run workflows before or after the Pulse queue','Запуск сценариев до или после очереди Pulse'))+
+ row('routeProfile','startup',T('Windows and WSL','Windows и WSL'),T('Pulse, distributions, services and timers','Pulse, дистрибутивы, службы и таймеры'))+
+ row('showQueue','list',seqTitle(),(seqDirty||flow.steps).length+' '+T('steps','шагов')+(seqDirty?' · '+T('Draft','Черновик'):''))+
+ scenarioList()+'</div>')
+}
+function blankBoard(){
+ openRecipe();recipe.graph=[];recipe.name=T('New workflow','Новый сценарий')
+}
 function automations(){
- let main=''
- if(s.auto===0)main=editor()
- if(s.auto===1)main=startupPage()
- if(s.auto===3)main=historyRows()
- if(s.auto===4)main=flowPage()
- if(s.auto===5)main=recipePage()
- return '<section class="box '+([0,5].includes(s.auto)?'scenarios':'singleForm'+(s.auto===1?' startup':''))+'">'+'<div class="subnav">'+[[0,'auto',T('Scenarios','Сценарии')],[1,'startup',tr('Startup')],[4,'list',seqTitle()],[3,'time',tr('History')]].map(([k,icon,title])=>btn('auto:'+k,I(icon,15)+esc(title),(s.auto===5?0:s.auto)===k?'current':'')).join('')+'</div>'+main+'</section>'
+ const journal=s.auto===3
+ if(!journal)lastBoard=s.auto
+ if(s.auto===5&&!recipe)blankBoard()
+ const body=journal?historyRows():s.auto===2?orderCanvas():s.auto===4?queueCanvas():s.auto===1?startupCanvas():s.auto===0?compatCanvas():recipePage()
+ const tools=journal?'':'<span class="push"></span><div class="h boardTools">'+
+ btn('boardMenu',I('panel',15)+T('Workflows','Сценарии')+I('down',12),'action',tip(T('Open saved workflows, Windows and WSL startup or the Pulse queue','Открыть сценарии, запуск Windows и WSL или очередь Pulse')))+
+ btn('loginOrder',I('grip',15)+'<span>'+T('Order','Порядок')+'</span>','action',tip(orderTitle())+' aria-pressed="'+(s.auto===2)+'"')+
+ ib('routeProfile','startup',T('Windows and WSL startup','Запуск Windows и WSL'),s.auto===1)+
+ ib('showQueue','list',seqTitle(),s.auto===4)+ib('templates','copies',T('Templates','Шаблоны'))+
+ btn('boardNew',I('plus',15)+'<span>'+T('New','Создать')+'</span>','action',tip(T('New workflow','Новый сценарий')))+'</div>'
+ return '<section class="box '+(journal?'singleForm':'boardForm'+(s.auto===5&&bp.focus?' bpFocus':''))+'">'+
+ '<div class="subnav boardTabs">'+btn('auto:board',I('fork',15)+T('Editor','Редактор'),journal?'':'current')+
+ btn('auto:3',I('time',15)+T('Activity log','Журнал действий'),journal?'current':'')+tools+'</div>'+body+'</section>'
 }
 function testRule(){
  const r=getDraft(),running=r.windows||r.t===6||s.running[r.d],ok=[true,!running,r.t===3||s.pressure>r.limit,r.t===2||(r.windows&&winServices?.some(x=>x.id===r.unit&&x.state===1))||(running&&['inactive','failed'].includes(info(r.d).units?.find(u=>u.id===services[r.d]?.[r.svc])?.state)),running][r.c]
@@ -3335,7 +4584,7 @@ function agentPanel(){
  const d=a.draft
  let pending=option('copies',a.stale?T('Outdated proposal','Устаревшее предложение'):T('No pending drafts','Нет предложений'),'',btn('agentRead',tr('Refresh'),'action'))
  if(d){
-   const describe=p=>d.component?recipeTypes()[blockKinds.indexOf(p.kind)]+' · '+gateNames()[gates.indexOf(p.gate)]+(['cpu','ram','port'].includes(p.gate)?' '+p.limit:'')+' · '+tr('Delay')+' '+p.delay+' '+tr('s')+' · '+T('Timeout','Тайм-аут')+' '+p.timeout+' '+tr('s'):d.profile?modeValue(p)+' · '+T('Skip apps','Пропуск приложений')+' '+tr(p.apps?'Enabled':'Disabled')+' · '+T('Skip optional','Пропуск необязательных')+' '+tr(p.optional?'Enabled':'Disabled'):
+   const describe=p=>d.workflow?tr(triggers[p.t])+' · '+p.graph.length+T(' blocks · disabled',' блоков · выключено'):d.component?recipeTypes()[blockKinds.indexOf(p.kind)]+' · '+gateNames()[gates.indexOf(p.gate)]+(['cpu','ram','port'].includes(p.gate)?' '+p.limit:'')+' · '+tr('Delay')+' '+p.delay+' '+tr('s')+' · '+T('Timeout','Тайм-аут')+' '+p.timeout+' '+tr('s'):d.profile?modeValue(p)+' · '+T('Skip apps','Пропуск приложений')+' '+tr(p.apps?'Enabled':'Disabled')+' · '+T('Skip optional','Пропуск необязательных')+' '+tr(p.optional?'Enabled':'Disabled'):
        tr(triggers[p.t])+' · '+(p.t===1?p.time:p.t===3?p.limit+'%':'')+' '+tr(acts[p.a])
    const p=d.value,old=d.profile?modes?.profiles[d.index]:s.rules[d.index]
    pending=option(d.profile?'copies':'auto',p.name,(old?old.name+' · '+describe(old)+' → ':T('New','Создать')+' · ')+describe(p),btn('agentDraft',T('Review','Проверить'),'action accent'))
@@ -3353,19 +4602,29 @@ function agentAction(k){
  if(k==='agentReviewed'){
    const d=agentInfo.draft
    if(!d)return
+   if(d.workflow){
+      if(recipeUndo.length||d.index>=0)return dialog(T('Replace draft?','Заменить черновик?'),d.index>=0?esc(T('Saving will replace and disable this workflow · ','Сохранение заменит и отключит сценарий · ')+(s.rules[d.index]?.name||'')):esc(recipe.name),btn('close','Cancel','action')+btn('agentWorkflow',tr('Confirm'),'action accent'))
+      return agentAction('agentWorkflow')
+   }
    if(d.component){
      if(!recipe){openRecipe();recipe.graph=[]}
      if(recipe.graph.length>=20)return toast(T('Maximum 20 steps','Не более 20 шагов'))
-     checkpointRecipe();recipe.graph.push(structuredClone(d.value));recipe.on=false
+     checkpointRecipe();bpAppend(structuredClone(d.value));recipe.on=false
      s.page=3;s.auto=5;render();return
    }
    if(d.profile){if(modes)modeDialog(Math.max(d.index,0),d.index<0,d.value);return}
-   if(draft&&s.page!==3)return dialog(T('Replace rule draft?','Заменить черновик правила?'),esc(d.value.name),btn('close',tr('Cancel'),'action')+btn('agentReplace',tr('Confirm'),'action accent'))
+   if(draft&&s.page!==3&&d.index>=0)return dialog(T('Replace draft?','Заменить черновик?'),esc(d.value.name),btn('close',tr('Cancel'),'action')+btn('agentReplace',tr('Confirm'),'action accent'))
    return agentAction('agentReplace')
+ }
+ if(k==='agentWorkflow'){
+    if(!agentInfo.draft?.workflow)return
+    close();openRecipe();recipeIndex=agentInfo.draft.index??-1;recipe=structuredClone(agentInfo.draft.value);recipe.on=false;bp.fromAgent=true
+    s.page=3;s.auto=5;post('sources');if(!winServices)post('listWindows');render();return
  }
  if(k==='agentReplace'){
    const d=agentInfo.draft
-   close();newRule(rule(d.value.name,d.value.t,d.value.c,d.value.a,{...d.value,d:machines.length}));s.ri=d.index;render()
+   if(d.index<0)return suggestBoard(d.value.name,d.value.t,[block('note',d.value.name)],{limit:d.value.limit??85,time:d.value.time||'09:00',triggerApp:d.value.triggerApp||''})
+   close();s.page=3;s.auto=0;draft=rule(d.value.name,d.value.t,d.value.c,d.value.a,{...d.value,d:machines.length});s.ri=d.index;render()
  }
 }
 let awakeInfo={rules:[0,1].map(()=>({mode:0,minutes:60,until:0})),unlocked:true}
@@ -3769,11 +5028,55 @@ function insightPage(){
  const top=[...apps].sort((a,b)=>b[1].ram-a[1].ram||b[1].cpu-a[1].cpu).slice(0,8).map(([name,v])=>option('appWindow',name,'',modeTag([v.ram?v.ram+' MiB':'',v.cpu?'CPU '+v.cpu+'%':''].filter(Boolean).join(' · '),false))).join('')
  return optionGroup(tr('History'),meta+actions+timelineGraph(rows,now,span))+optionGroup(T('Observed peaks by profile','Зарегистрированные пики по профилям'),profiles)+(top?optionGroup(T('Leading processes at sample time','Лидеры по ресурсам на момент замера'),top):'')
 }
+// Match modes::PressureWindow. Count qualifying episodes, never actions or notifications.
+function pressureReplay(points,limit,seconds){
+ let previous=null,start=null,high=false,count=0,longest=0
+ const paths=[],marks=[]
+ for(const [age,ram] of points){
+   if(previous===null||previous-age>15000||ram<0){
+     start=null;high=false;paths.push([])
+   }
+   if(ram<0){previous=null;continue}
+   previous=age
+   paths.at(-1).push([age,ram])
+   if(ram<limit){start=null;if(ram<limit-4)high=false;continue}
+   start??=age
+   longest=Math.max(longest,start-age)
+   if(!high&&start-age>=1000*seconds){high=true;count++;marks.push([age,ram])}
+ }
+ return {count,longest:Math.floor(longest/1000),paths:paths.filter(row=>row.length),marks}
+}
+function policyPreview(limit,seconds){
+ if(!Number.isInteger(limit)||!Number.isInteger(seconds)||limit<50||limit>99||seconds<10||seconds>600)
+   return T('Use 50–99% and 10–600 seconds','Укажите 50–99% и 10–600 секунд')
+ const {paths,marks,count,longest}=pressureReplay(modeStatus.recentRam||[],limit,seconds)
+ const title=T('Rule preview · RAM','Проверка условия · ОЗУ')
+ if(!paths.length)return title+' · '+T('Collecting samples…','Собираем замеры…')
+ const samples=paths.flat().map(point=>point[1]),peak=Math.max(...samples)
+ const floor=Math.max(0,Math.floor((Math.min(limit,...samples)-5)/10)*10)
+ const span=Math.max(1000,paths[0][0][0]),x=t=>Math.round(600*(1-t/span)),y=v=>Math.round(4+100*(100-v)/(100-floor))
+ const line=row=>row.map(([t,v])=>x(t)+','+y(v)).join(' ')
+ const dot=([t,v],fill)=>'<circle cx="'+x(t)+'" cy="'+y(v)+'" r="3" fill="'+fill+'"/>'
+ const graph='<svg class="optGraph" viewBox="-4 0 608 108" preserveAspectRatio="none" aria-hidden="true">'+
+   [25,50,75].map(n=>'<path d="M0 '+n+'h600" stroke="var(--line)"/>').join('')+
+   paths.map(row=>row.length===1?dot(row[0],'#c4a6ff'):'<polygon fill="#bc98ff18" points="'+x(row[0][0])+',104 '+line(row)+' '+x(row.at(-1)[0])+',104"/><polyline fill="none" stroke="#c4a6ff" vector-effect="non-scaling-stroke" stroke-width="1.6" points="'+line(row)+'"/>').join('')+
+   '<path d="M0 '+y(limit)+'h600" stroke="#f6bf68" stroke-dasharray="5 4"/>'+marks.map(m=>dot(m,'#f6bf68')).join('')+'</svg>'
+ const unit=T(' s',' с'),time=span<60000?Math.floor(span/1000)+unit:Math.floor(span/60000)+T(' min ',' мин ')+Math.floor(span/1000%60)+unit
+ const result=paths.every(row=>row[0][0]-row.at(-1)[0]<seconds*1000)?T('Insufficient continuous data','Мало непрерывных замеров'):T('Episodes · ','Эпизодов · ')+count
+ return '<div class="optRow"><b>'+title+' · '+T('Peak ','Пик ')+peak+'%</b><span style="color:#f6bf68">≥ '+limit+'% · '+seconds+unit+'</span></div>'+graph+
+   '<div class="optRow"><span>'+T('Last ','За ')+time+' · '+T('longest above threshold ','максимум подряд ')+longest+unit+'</span><b data-episodes="'+count+'">'+result+'</b></div>'+
+   '<small>'+T('Up to 15 min in memory. Preview only. A new episode requires a fall to ','До 15 мин в памяти. Без запуска действий. Для нового эпизода требуется спад до ')+(limit-5)+T('% or less.','% или ниже.')+'</small>'
+}
+function updatePolicyPreview(){
+ const panel=$('#policyPreview')
+ if(panel)panel.innerHTML=policyPreview($('#threshold').valueAsNumber,$('#duration').valueAsNumber)
+}
+document.addEventListener('input',e=>{if(e.target.matches('#threshold,#duration'))updatePolicyPreview()})
 function optimizer(){
  const tabs='<div class="subnav">'+btn('insight:0',I('bolt',15)+tr('Optimizer'),insightOpen?'':'current')+btn('insight:1',I('time',15)+tr('History'),insightOpen?'current':'')+'</div>'
  if(insightOpen)return '<div class="about">'+tabs+insightPage()+'</div>'
  if(!modes)return ''
- const field=(title,key,val,max)=>option('time',title,'',numberBox(key,val,max))
+ const field=(title,key,val,max)=>option('time',title,'',numberBox(key,val,max,title,key==='threshold'?50:10))
  return '<div class="about">'+tabs+optionGroup(T('Memory pressure','Нагрузка на память'),'<div id="optSummary">'+optimizerSummary()+'</div>')+
  optionGroup(T('Actions','Действия'),option('resources',tr('Resources'),T('Review processes before taking action.','Проверьте потребителей ресурсов перед изменениями.'),btn('page:1',tr('Resources'),'action'))+
  option('shield',T('Windows background activity','Фоновая активность Windows'),adminState.active?T('Administrator mode is on. Review each change before applying it.','Включён режим администратора. Подтвердите каждое изменение.'):T('Check enabled startup entries or running services. Use the shield for administrator access.','Проверьте автозапуск и работающие службы. Для прав администратора нажмите щит.'),
@@ -3786,6 +5089,7 @@ function optimizer(){
  optionGroup(T('Sustained pressure','Длительная нагрузка'),
  '<div class="line h wrap">'+[[75,30],[85,60],[92,120]].map(([limit,d],i)=>btn('optPreset:'+i,[T('Early','Заранее'),T('Balanced','Баланс'),T('High load','Высокая нагрузка')][i]+' · '+limit+'% / '+d+T(' s',' с'),'action')).join('')+'</div>'+
  field(T('RAM threshold, %','Порог ОЗУ, %'),'threshold',modes.threshold,99)+field(T('Duration, seconds','Длительность, секунд'),'duration',modes.duration,600)+
+ '<div id="policyPreview">'+policyPreview(modes.threshold,modes.duration)+'</div>'+
  optionSwitch('bell',T('Notify me','Уведомления'),T('At most once every 15 minutes.','Не чаще одного раза в 15 минут.'),'modeWarn',modes.warn)+
  optionSwitch('bolt',T('Temporary Eco profile','Временный режим экономии'),T('Return automatically when memory use falls 5 points below the threshold. No services are stopped.','Вернуть профиль при снижении на 5 п. п. ниже порога. Службы продолжат работу.'),'modeAuto',modes.autoEco)+
  '<div class="line h"><span class="grow"></span>'+btn('modePolicy',tr('Save'),'action accent')+'</div>')+profileComparison()+'</div>'
@@ -3803,6 +5107,7 @@ function modeMessage(j){
     trend=trend.filter(x=>x.t>t-180000)
     if(modeStatus.memory>=0&&t-(trend.at(-1)?.t||0)>500)trend.push({t,memory:modeStatus.memory,cpu:modeStatus.cpu})
     if(changedMode&&s.page===8)repaint(true)
+    updatePolicyPreview()
     if($('#optSummary')){$('#optSummary').innerHTML=optimizerSummary();localize($('#optSummary'))}
     if($('#liveMode'))$('#liveMode').textContent=modeStatus.title
     if($('#speedLabel'))$('#speedLabel').textContent=(modeStatus.refresh||s.interval)+T(' s',' с')
@@ -3818,13 +5123,13 @@ function render(){
  hover=false
  const p=s.page
  R.innerHTML='<header class="top"><div class="brand h">'+logo('pulse',24)+'<b>WSL Pulse</b></div>'+(p===1?'<label class="search h">'+I('search',15)+'<input type="search" aria-label="Search processes" placeholder="Search name, PID or service" value="'+esc(query)+'"></label>':tableHeader(p))+'<div class="frame">'+adminButton()+btn('frame:pin',I('pin',17),'',tip('Always on top')+' aria-pressed="'+windowPinned+'"')+[['min','Minimize'],['max','Maximize or restore'],['close','Close']].map(([k,t])=>btn('frame:'+k,I(k,16),'',tip(t))).join('')+'</div></header><nav class="h nav">'+[0,1,2,5,6,3,8,9,4,7].map(i=>(i===4?'<span class="sep"></span>':'')+ib('page:'+i,icons[i],pages[i],i===p?'current':'',19)).join('')+'<span class="push"></span>'+(p===1?ib('tree','tree','Group processes',s.tree)+ib('flat','list','Flat list',!s.tree)+'<span class="sep"></span>'+ib('panel','panel','Details pane',s.panel):tableTools(p))+'</nav><div id="main">'+content()+'</div><footer class="h status">'+footer()+'</footer><div id="overlay"></div><div id="notice" role="status"></div>'
- localize(R);sendView();labVisit();wbBoot()
+ localize(R);sendView();labVisit();wbBoot();bpBoot()
  hover=!!$('.list')?.matches(':hover')
  if(hover&&$('#sortnote'))$('#sortnote').textContent=tr('Sorting paused')
 }
 
 function repaint(force=false){
- if(!$('#main')||$('#overlay').children.length||drag)return
+ if(!$('#main')||$('#overlay').children.length||drag||routeWire)return
  if(!force&&s.page===2&&[4,11].includes(s.sub)&&$('.wbPage')&&machines[s.d]?.running===!!($('#wbFiles')||$('#termBox')))return
  const main=$('#main'),before=main.scrollTop,list=$('.list'),scroll=list?.scrollTop||0
  if(s.page===1&&list&&hover&&!force&&list.querySelector('[data-row]')){
@@ -3840,7 +5145,7 @@ function repaint(force=false){
    return
  }
  if(!force&&s.page===1&&$('.pane')?.matches(':hover')){all('.metric').forEach((el,i)=>{el.innerHTML=metric(i);localize(el)});return}
- if(!force&&[2,5,6].includes(s.page)&&holdHover()){
+ if(!force&&[2,3,5,6].includes(s.page)&&holdHover()){
    const graphs=$('.lab .readings')
    if(graphs&&!graphs.contains(hintAnchor)&&machines[s.d]?.managed)graphs.outerHTML=dSummary(s.d)
    return
@@ -3855,14 +5160,22 @@ function repaint(force=false){
    localize(form.firstElementChild);localize(form.lastElementChild)
    main.scrollTop=before;return
  }
- main.innerHTML=content();localize(main);main.scrollTop=before;wbBoot()
+ const routeTop=main.querySelector('.routeCanvas')?.scrollTop||0
+ main.innerHTML=content();localize(main);main.scrollTop=before;wbBoot();bpBoot();if(constructing())sendView()
+ if(routeTop&&$('.routeCanvas'))$('.routeCanvas').scrollTop=routeTop
  if($('.list'))$('.list').scrollTop=scroll
 }
+function profileStamp(){
+ const m=machines[s.d]
+ return JSON.stringify([s.login,s.pulse,s.profileName,hasProfile,report,m?.name,m?.running,m?.managed,m?.linked,m?.keep,m?.start,m?.boot,m?.revision,m?.paused])
+}
 function configure(c){
+ const oldProfile=profileStamp(),oldHistory=JSON.stringify(s.history)
  const langChanged=s.lang!==c.lang,layoutChanged=JSON.stringify(layout)!==JSON.stringify(c.layout||{})
+ const pulseChanged=s.pulse!==c.pulse
  const oldFlow=JSON.stringify([flow,parked])
- flow=c.flow||{steps:[]};parked=c.parked||[]
- if(seqDirty&&JSON.stringify(flow.steps)===JSON.stringify(seqDirty))seqDirty=seqOld=null
+ flow=c.flow||{steps:[]};wfDebug();parked=c.parked||[]
+ if(seqDirty&&stable(flow.steps)===stable(seqDirty)&&stable(seqOld)!==stable(flow.steps))clearQueueDraft()
  const flowChanged=oldFlow!==JSON.stringify([flow,parked])
  const previousStartup=s.page===6?JSON.stringify(machines):''
  for(const m of c.machines||[]){
@@ -3890,13 +5203,13 @@ function configure(c){
  }
  services=machines.map((m,i)=>[...new Set([...(m.plan||[]).map(u=>u.id),...(info(i).units||[]).map(u=>u.id)])])
  }
+ acceptOrder(c.rules)
  if(recipe&&recipeBase!==JSON.stringify(c.rules)){
-    const stable=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))):v)
     const index=c.rules.findIndex(x=>x.graph&&stable(x)===stable(recipe))
     if(index>=0){recipeIndex=index;recipeBase=JSON.stringify(c.rules);recipeUndo=[]}
     else if(!recipeUndo.length&&recipeIndex>=0&&c.rules[recipeIndex]?.graph&&stable(s.rules[recipeIndex])===stable(recipe)){
        recipe=structuredClone(c.rules[recipeIndex]);recipeBase=JSON.stringify(c.rules)
-    }else if(recipeIndex>=0&&c.rules.length<s.rules.length&&!recipeUndo.length){recipe=null;recipeIndex=-1;s.auto=0}
+    }else if(recipeIndex>=0&&c.rules.length<s.rules.length&&!recipeUndo.length){recipe=null;recipeIndex=-1;if(s.auto===5)blankBoard()}
     else if(recipeIndex<0&&!recipeUndo.length)recipeBase=JSON.stringify(c.rules)
  }
  s.login=c.login;s.pulse=c.pulse;s.widget=c.widget;s.lang=c.lang;s.paused=c.held;s.history=c.history;s.rules=c.rules
@@ -3910,7 +5223,7 @@ function configure(c){
  if(s.page===6&&startupChanged){refreshApps();post('sources')}
  else if(s.page===6&&(flowChanged||previousStartup!==JSON.stringify(machines)))refreshApps()
  const preserveTiles=s.page===4&&category===4&&!layoutChanged&&!langChanged
- if((s.page===4&&!preserveTiles)||s.page===3&&s.auto!==0&&s.auto!==5||s.page===2&&!storePage||s.page===0)repaint(langChanged)
+ if((s.page===4&&!preserveTiles)||s.page===3&&(langChanged||s.auto===3&&oldHistory!==JSON.stringify(s.history)||!drag&&!routeWire&&(s.auto===1&&oldProfile!==profileStamp()||[2,4].includes(s.auto)&&(flowChanged||pulseChanged)))||s.page===2&&!storePage||s.page===0)repaint(langChanged)
  if($('.status')&&!$('.status').matches(':hover')){$('.status').innerHTML=footer();localize($('.status'))}
 }
 window.chrome.webview.addEventListener('message',({data:j})=>{
@@ -4010,12 +5323,12 @@ window.chrome.webview.addEventListener('message',({data:j})=>{
  if(j.startupPage)s.auto=1
  if(j.page===6){post('sources');post('listWindows')}
  if(j.detail)showUnit(j.detail)
- if(j.saved)drafts.delete(j.saved)
+ if(j.saved){drafts.delete(j.saved);if(s.page===3&&s.auto===1)repaint(true)}
  if(j.config){const before=machines.find(m=>m.name===scope)?.running;configure(j.config);if(s.page===5&&scope&&before!==machines.find(m=>m.name===scope)?.running)repaint()}
- if(j.sources){sources=j.sources;if(s.page===6)refreshApps();if(s.page===3&&s.auto===4)repaint()}
+ if(j.sources){sources=j.sources;if(s.page===6)refreshApps();if(s.page===3&&s.auto===4&&!drag)repaint()}
  if(j.catalog){catalog=j.catalog;if($('#sqname')&&editSeq?.kind==='app'){readFlow();editFlow()}if($('#choices'))choices();if(s.page===6)refreshApps()}
- if('windows' in j){serviceIcons=j.serviceIcons||{};winServices=j.windows;if($('#sqname')&&editSeq?.kind==='service'){readFlow();editFlow()}if(picker?.win)choices();if(s.page===5&&!scope)refreshRows();if(s.page===6)refreshApps();if(s.page===3&&s.auto===4)repaint()}
- if(j.page>=0){if(initialized)close();s.page=j.page}
+ if('windows' in j){serviceIcons=j.serviceIcons||{};winServices=j.windows;if($('#sqname')&&editSeq?.kind==='service'){readFlow();editFlow()}if(picker?.win)choices();if(s.page===5&&!scope)refreshRows();if(s.page===6)refreshApps();if(s.page===3&&s.auto===4&&!drag)repaint()}
+ if(j.page>=0){if(initialized)close();if(j.page===3&&!j.startupPage&&s.page!==3)s.auto=5;s.page=j.page}
  if(j.init||j.page>=0){initialized=true;render()}
  if(j.notice)toast(j.notice)
  if(j.app&&appField==='native'){if($('#hfnativePath'))$('#hfnativePath').value=j.app}
@@ -4027,6 +5340,14 @@ window.chrome.webview.addEventListener('message',({data:j})=>{
    const perf=$('#perf')
    if(perf){perf.innerHTML=performanceBody(+perf.dataset.index);localize(perf)}
    if(s.page<=1)repaint()
+ }
+ if(j.linux?.[0]?.diskOnly){
+   const d=j.linux[0]
+   if(!d.totalMB)return
+   linux.set(d.machine,{...linux.get(d.machine),usedMB:d.usedMB,totalMB:d.totalMB})
+   const drive=$('.wbDrive')
+   if(drive&&raw(s.d)===d.machine)drive.innerHTML=driveSummary(machines[s.d],d)
+   return
  }
  if(j.linux){
    for(const d of j.linux){
@@ -4043,7 +5364,11 @@ window.chrome.webview.addEventListener('message',({data:j})=>{
    if($('#choices')&&!picker.apps)choices()
    if(s.page===5&&scope)refreshRows()
    if(s.page===6)refreshApps()
-   if(s.page<3||s.page===3&&s.auto===1)repaint()
+   if(s.page<3)repaint()
+   if(s.page===3&&s.auto===1)for(const card of R.querySelectorAll('[data-plan]')){
+      const x=profileDraft()?.plan[+card.dataset.plan],state=card.querySelector('.routeContent small')
+      if(x&&state)state.textContent=info(s.d).units?.find(u=>u.id===x.id)?.state||'—'
+   }
    else if(s.page===3&&!s.auto&&draft&&!$('#main').matches(':focus-within'))repaint()
  }
 })
@@ -4080,11 +5405,11 @@ function dialog(title,html,buttons=''){
 const item=(a,k,t,cl='')=>btn(a,I(k,16)+t,cl)
 function pm(id,e){
  if(!find(id))return;const r=find(id),paused=s.paused.includes(id),pinned=s.pins.includes(id)
- pop(item('inspect:'+id,'panel','Details')+item('pin:'+id,'pin',pinned?'Unpin':'Pin to top')+item('rulefor:'+id,'auto','Create rule')+(r.d!=null?item('distro:'+r.d,'wsl','Open distribution'):'')+(id==='vm'?item('page:0','overview','All distributions'):r.parent==='vm'?item('dm:'+r.d,'more','Distribution actions'):(children(id).length||r.pid>4)&&!/^WslPulse.exe$/i.test(r.exe)?'<div class="divider" style="margin:4px"></div>'+(!children(id).length?item('suspend:'+id,paused?'play':'pause',paused?'Resume':'Suspend'):'')+item('end:'+id,'stop',children(id).length?'End process tree':'End process','danger'):''),e)
+ pop(item('inspect:'+id,'panel','Details')+item('pin:'+id,'pin',pinned?'Unpin':'Pin to top')+item('rulefor:'+id,'auto',T('Create workflow','Создать сценарий'))+(r.d!=null?item('distro:'+r.d,'wsl','Open distribution'):'')+(id==='vm'?item('page:0','overview','All distributions'):r.parent==='vm'?item('dm:'+r.d,'more','Distribution actions'):(children(id).length||r.pid>4)&&!/^WslPulse.exe$/i.test(r.exe)?'<div class="divider" style="margin:4px"></div>'+(!children(id).length?item('suspend:'+id,paused?'play':'pause',paused?'Resume':'Suspend'):'')+item('end:'+id,'stop',children(id).length?'End process tree':'End process','danger'):''),e)
 }
 function dm(i,e){
  if(!machines[i]?.managed)return pop(item('distro:'+i,'wsl','Open distribution'),e);const on=s.running[i]
- pop(item('distro:'+i,'wsl','Open distribution')+item('services:'+i,'settings','Services')+item('power:'+i,on?'stop':'play',on?'Stop':'Start')+(on?item('restart:'+i,'refresh','Restart'):'')+'<div class="divider" style="margin:4px"></div>'+item('start:'+i,s.autostart[i]?'tick':'time',s.autostart[i]?'Disable auto-start':'Start at sign-in')+item('keep:'+i,s.keep[i]?'tick':'resources',s.keep[i]?'Disable recovery':'Keep running')+item('drule:'+i,'auto','Create rule'),e)
+ pop(item('distro:'+i,'wsl','Open distribution')+item('services:'+i,'settings','Services')+item('power:'+i,on?'stop':'play',on?'Stop':'Start')+(on?item('restart:'+i,'refresh','Restart'):'')+'<div class="divider" style="margin:4px"></div>'+item('start:'+i,s.autostart[i]?'tick':'time',s.autostart[i]?'Disable auto-start':'Start at sign-in')+item('keep:'+i,s.keep[i]?'tick':'resources',s.keep[i]?'Disable recovery':'Keep running')+item('drule:'+i,'auto',T('Create workflow','Создать сценарий')),e)
 }
 function filterMenu(k,e){
  const idx=keys.indexOf(k),[op,val]=s.filters[k]||[0,''],text=k==='name'
@@ -4195,15 +5520,57 @@ function bigMetric(i){
 // events
 function switchId(list,id){const i=list.indexOf(id);if(i<0)list.push(id);else list.splice(i,1)}
 
-function newRule(r){
- s.page=3;s.auto=0;s.ri=-1;draft=r
- r.machine=raw(r.d);r.unit=r.t===2?services[r.d]?.[r.svc]||'':''
+function isHomeArchive(r,machine){
+ return r.graph?r.graph.some(x=>x.kind==='builtin'&&x.script===1&&x.machine===machine):
+   r.machine===machine&&r.script===1&&[r.a,r.next].includes(4)
 }
+function triggerFields(t){
+ if(t!==2&&t!==6)return ''
+ const list=triggerHost()
+ const id=machines.findIndex(m=>m.name===recipe.machine)
+ const units=recipe.windows?(winServices||[]).map(x=>x.id):services[id]||[]
+ return select('chainHost',list.map(x=>x||'Windows'),list.indexOf(recipe.machine),'Environment')+
+ (t===2?'<input id="chainUnit" class="field" placeholder="'+esc(recipe.windows?T('Service ID','Имя службы'):'user/example.service')+'" list="watchUnits" value="'+esc(recipe.unit)+'"><datalist id="watchUnits">'+units.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>':'')
+}
+function triggerHost(){
+ const names=[...new Set([recipe.machine,...machines.filter(m=>m.managed).map(m=>m.name)].filter(Boolean))]
+ return recipe.t===2?['',...names]:names
+}
+let suggestedBoard=null
+function suggestBoard(name,t,graph,extra={},idx=-1){
+ suggestedBoard={idx,value:rule(name,t,t===3?2:0,2,{v:1,windows:true,machine:'',unit:'',graph,on:false,d:machines.length,...extra})}
+ close()
+ if(recipeUndo.length)return dialog(T('Replace draft?','Заменить черновик?'),esc(recipe.name),btn('close','Cancel','action')+btn('useBoard',tr('Confirm'),'action accent'))
+ return takeBoard()
+}
+function takeBoard(){
+ if(!suggestedBoard)return
+ const {idx,value}=suggestedBoard;suggestedBoard=null
+ close();s.page=3;s.auto=5;openRecipe();recipe=value;recipeIndex=idx
+ if(!winServices)post('listWindows')
+ render()
+}
+function processBoard(id){
+ const r=find(id);if(!r)return
+ const d=r.d??s.d,machine=raw(d)
+ const unit=(services[d]||[]).find(n=>n.endsWith('/'+r.exe+'.service'))
+ if(unit&&r.d!=null)return suggestBoard(T('Restore ','Восстановить ')+r.name,2,[block('unit',unit,machine)],{windows:false,machine,unit})
+ if((r.d!=null||id==='vm')&&machine)return suggestBoard(T('Check ','Проверить ')+r.name,6,[builtinStep(0,machine)],{windows:false,machine})
+ return suggestBoard(T('Monitor ','Мониторинг ')+r.name,4,[
+    wfProbe('memory','used'),block('compare','RAM','',{arg:'used',op:'gt',value:85,out:'high'}),
+    block('branch','RAM','',{arg:'high'}),block('note','RAM · {used}%','',{format:true})
+ ],{triggerApp:r.path||r.exe})
+}
+const builtinStep=(id,machine)=>block('builtin',tr(scripts[id]),machine,{script:id,timeout:id===1?950:90})
 function sendRules(list){post('rules',{rules:list})}
 function setting(k,i,value){
  if(k==='adminMode')return adminToggle()
  if(k==='pinWindow')return post('frame',{action:'pin'})
- if(k==='enabled'){let list=structuredClone(s.rules);list[i].on=value;sendRules(list);return}
+ if(k==='enabled'){
+    const r=s.rules[i]
+    if(value&&r.v===2&&r.graph&&bpInspect(r).loose.length){repaint(true);return toast(T('Connect or bypass all blocks first','Соедините или отключите все блоки'))}
+    let list=structuredClone(s.rules);list[i].on=value;sendRules(list);return
+ }
  if(['widget','pulse','login','keep','start'].includes(k)){post(k,{machine:raw(i),value});return}
  s[k]=value;render();save()
 }
@@ -4230,7 +5597,7 @@ function handle(a,e){
  if(k==='logFilter'||k==='logMore'){if(k==='logFilter'){logFilter=i;logLimit=30}else logLimit+=30;repaint(true);return}
  if(k==='insight'){insightOpen=!!i;$('#main').scrollTop=0;repaint(true);if(i)post('timeline',{op:'read'});return}
  if(k==='baseline'){baseline=baseline?null:{...modeStatus,t:Date.now()};$('#optSummary').innerHTML=optimizerSummary();localize($('#optSummary'));return}
- if(k==='optPreset'){const [limit,d]=[[75,30],[85,60],[92,120]][i];$('#threshold').value=limit;$('#duration').value=d;return}
+ if(k==='optPreset'){const [limit,d]=[[75,30],[85,60],[92,120]][i];$('#threshold').value=limit;$('#duration').value=d;updatePolicyPreview();return}
  if(k==='optReview'){
    if(i===6){treeState.clear();appFilter='';sourceFilter=2;startupState=1}
    else{scope='';filterText='';stateFilter=1}
@@ -4245,14 +5612,49 @@ function handle(a,e){
  if(k==='updateInstall')return post('pulseUpdate',{op:'install',tag:pulseUpdate.tag})
  if(k.startsWith('agent'))return agentAction(k)
  if(k.startsWith('mode'))return modeAction(k,i)
+ if(k.startsWith('bp'))return bpAction(k,i,j,e)
  if(k.startsWith('chain'))return chainEvent(k,i)
+ if(k==='queueUndo'||k==='queueRedo')return queueHistory(k==='queueUndo')
+ if(k==='routeAdd')return queueAdd(i)
+ if(k==='routeZoom'){routeZoom=i?Math.max(.65,Math.min(1.45,Math.round((routeZoom+i*.1)*100)/100)):1;repaint(true);return}
+ if(k==='boardMenu')return boardMenu()
+ if(k==='loginOrder'||k==='orderReset'){
+    close()
+    if(k==='orderReset'||!orderBase||stable(orderList(orderBase))===stable(orderDraft))resetOrder()
+    s.page=3;s.auto=2;render();return
+ }
+ if(k==='orderEdit'){
+    const id=orderDraft[i]
+    return dialog(id===-1?seqTitle():orderBase[id].name,'<div class="opform">'+positionBox(i,orderDraft.length)+'</div>',
+      btn('close',tr('Cancel'),'action')+btn('orderApply:'+i,T('Apply','Применить'),'action accent'))
+ }
+ if(k==='orderApply'){
+    moveToPosition(orderDraft,i);close();repaint(true);return
+ }
+ if(k==='orderSave'){
+    if(flow.running||stable(s.rules)!==stable(orderBase))return
+    orderPending=orderProjection()
+    return post('loginOrder',{base:orderBase,order:orderDraft})
+ }
+ if(k==='unitEdit')return editPlanUnit(i)
+ if(k==='unitApply'){
+    const p=profileDraft(),x=p?.plan[i],id=$('#planUnit').value
+    if(!x||!id||machines[s.d].linked||p.plan.some((u,j)=>j!==i&&u.id===id))return
+    x.id=id;x.optional=$('#planOptional').checked
+    moveToPosition(p.plan,i);close();repaint(true);return
+ }
+ if(k==='routeProfile'){close();return goStartup(machines[s.d]?.managed?s.d:machines.findIndex(m=>m.managed))}
+ if(k==='resumeBoard'||k==='auto'&&v==='board'){
+    close();s.auto=k==='resumeBoard'?5:s.auto===3?lastBoard:s.auto;render();return
+ }
  if(k==='templates')return templatePicker()
- if(k==='auto'&&i===5&&recipeUndo.length)return dialog(T('Replace draft?','Заменить черновик?'),esc(recipe.name),btn('close',tr('Cancel'),'action')+btn('freshWorkflow',tr('Confirm'),'action accent'))
- if(k==='freshWorkflow'||k==='auto'&&i===5){
-    close();s.auto=5;openRecipe();recipe.graph=[];recipe.name=T('New workflow','Новая цепочка')
+ if(k==='boardNew'&&recipeUndo.length)return dialog(T('Replace draft?','Заменить черновик?'),esc(recipe.name),btn('close',tr('Cancel'),'action')+btn('freshWorkflow',tr('Confirm'),'action accent'))
+ if(k==='freshWorkflow'||k==='boardNew'){
+    close();s.auto=5;blankBoard()
     post('sources');if(!winServices)post('listWindows');render();return
  }
  if(k==='usePreset'){close();s.auto=5;post('sources');if(!winServices)post('listWindows');return chainEvent('chainPreset',i)}
+ if(k==='edit')close()
  if(k==='edit'&&s.rules[i]?.graph){
    post('sources');if(!winServices)post('listWindows')
    s.auto=5;return chainEvent('chainOpen',i)
@@ -4310,7 +5712,7 @@ function handle(a,e){
  if(k==='treeInfo')return treeInfo(treeRows[i])
  if(k==='unitMove'){const x=treeRows[i];if(seqDirty)return toast(T('Save the sequence first','Сначала сохраните очередь'));return post('flow',{op:'unit',unit:x.id,machine:x.machine,enable:false,transfer:true})}
  if(k==='showQueue'){close();s.page=3;s.auto=4;render();post('sources');if(!winServices)post('listWindows');return}
- if(k==='auto'&&i===4){post('sources');if(!winServices)post('listWindows')}
+
  if(k==='suggest'){
    const p=hub.suggestions[i]
    if(!p||hub.feeds.some(f=>f.url===p.url))return
@@ -4421,7 +5823,7 @@ function handle(a,e){
  close();R.style.minHeight=''
 
  if(k==='close')return
- if(k==='page'){s.page=i;if(i===1)query=''}
+ if(k==='page'){if(i===3&&s.page!==3)s.auto=5;s.page=i;if(i===1)query=''}
  if(k==='expand')switchId(s.open,v)
  if(k==='panel'||k==='pause'){const key=k==='panel'?'panel':'freeze';s[key]=!s[key]}
  if(k==='tree'||k==='flat'){s.tree=k==='tree';if(s.tree){query='';s.filters={}}}
@@ -4452,19 +5854,24 @@ function handle(a,e){
  if(k==='sort'||k==='top'){s.rev=k==='sort'&&s.sort===v?!s.rev:v!=='name';s.sort=v;s.page=1}
  if(k==='services')return navigateTable(5,raw(i))
  if(k==='distro'){s.d=i;s.page=2;s.sub=machines[i]?.name.toLowerCase()==='docker-desktop'?9:0;query='';s.filters={};serviceSearch=''}
- if(k==='sub'||k==='auto')s[k]=i
+ if(k==='sub'||k==='auto'&&i===3)s[k]=i
 
  if(k==='start'||k==='keep')return setting(k,i,!(k==='start'?s.autostart:s.keep)[i])
  if(k==='svc'){const u=info(i).units?.[+j];if(u)post('unit',{machine:raw(i),unit:u.id,start:u.state!=='active'});return}
  if(k==='interval')s.interval=i
- if(k==='new')newRule(machines.length?rule(tr('New rule'),0,1,0,{d:s.d,app:''}):rule(tr('New rule'),0,0,3,{d:0,windows:true}))
- if(k==='drule')newRule(rule('Start '+raw(i),0,1,0,{d:i}))
- if(k==='rulefor'){
-   const r=find(v);if(!r)return
-   const d=r.d??s.d,svc=(services[d]||[]).findIndex(n=>n.endsWith('/'+r.exe+'.service'))
-   newRule(svc>=0?rule('Restore '+r.name,2,3,1,{d,svc}):r.d!=null||v==='vm'?rule('Check '+r.name,6,4,5,{d}):rule('Monitor '+r.name,4,2,2,{triggerApp:r.path||r.exe,d}))
+ if(k==='useBoard')return takeBoard()
+ if(k==='drule'){
+    const machine=raw(i)
+    return suggestBoard(T('Start ','Запустить ')+machine,0,[
+       wfProbe('distroUp','running',{machine}),block('branch','WSL','',{arg:'running',finish:true,failTo:2}),block('distro',machine,machine)
+    ])
  }
- if(k==='script')newRule(rule(tr(scripts[i]),1,0,4,{script:i,d:machines[s.d]?.managed?s.d:machines.findIndex(m=>m.managed)}))
+ if(k==='rulefor')return processBoard(v)
+ if(k==='script'){
+    const machine=machines[s.d]?.managed?raw(s.d):machines.find(m=>m.managed)?.name
+    if(!machine)return
+    return suggestBoard(tr(scripts[i]),1,[builtinStep(i,machine)])
+ }
  if(k==='edit'){s.auto=0;s.ri=i;draft=null}
  if(k==='addNext')getDraft().next=2
  if(k==='removeNext')getDraft().next=-1
@@ -4529,9 +5936,9 @@ R.addEventListener('input',e=>{
  if(f.id==='findChoice'){choices();return}
  if(f.id==='findService'){filterText=f.value;refreshRows();$('.tablearea').scrollTop=0;return}
  if(f.id==='findApp'){appFilter=f.value;treeState.clear();refreshApps();$('.tablearea').scrollTop=0;return}
- if(constructing()&&['chainName','chainTime','chainApp','chainLimit'].includes(f.id)){
-   const key={chainName:'name',chainTime:'time',chainApp:'triggerApp',chainLimit:'limit'}[f.id]
-   if(!recipeUndo.length)checkpointRecipe()
+ if(constructing()&&['chainName','chainTime','chainApp','chainUnit','chainLimit'].includes(f.id)){
+   const key={chainName:'name',chainTime:'time',chainApp:'triggerApp',chainUnit:'unit',chainLimit:'limit'}[f.id]
+   if(f.dataset.undo!=='1'){checkpointRecipe();f.dataset.undo='1'}
    recipe[key]=key==='limit'?f.valueAsNumber:f.value;return
  }
  if(f.id==='planDelay'){profileDraft().delay=f.valueAsNumber;return}
@@ -4561,7 +5968,11 @@ R.addEventListener('change',e=>{
     const i=+f.dataset.switch.slice(-1),enable=f.checked
     f.checked=!!awakeInfo.rules[i].until;setAwake(i,enable);return
  }
- if(k==='chainTrigger'){checkpointRecipe();recipe.t=eventCodes[+f.value];recipe.c=recipe.t===3?2:0;repaint(true);return}
+ if(k==='chainTrigger'){checkpointRecipe();bpResetTest();recipe.t=eventCodes[+f.value];recipe.c=recipe.t===3?2:0
+    recipe.windows=recipe.t!==6;recipe.machine=recipe.windows?'':machines.find(m=>m.managed)?.name||'';recipe.unit=''
+    if(recipe.t===2&&!winServices)post('listWindows')
+    repaint(true);return}
+ if(k==='chainHost'){checkpointRecipe();bpResetTest();recipe.machine=triggerHost()[+f.value]||'';recipe.windows=!recipe.machine;recipe.unit='';repaint(true);return}
  if(f.dataset.switch==='chainFinish')return
  if(f.dataset.switch==='chainOn'){checkpointRecipe();recipe.on=f.checked;return}
  if(f.dataset.switch==='insightEnable'){post('timeline',{op:'enable',value:f.checked});return}
@@ -4577,10 +5988,19 @@ R.addEventListener('change',e=>{
     readFlow()
     const x=editSeq
     if(k==='seqkind'){
+        for(const key of ['arg','arg2','op','value','out','subject','sensor','parts','loops','interval','format','script','delivery'])delete x[key]
+        if(constructing()&&[...wfExtra,'builtin'].includes(blockKinds[+f.value])){
+           const {on,gate,delay,timeout,limit,skip}=x
+           Object.assign(x,wfDefaults(x,{kind:blockKinds[+f.value]}),{on,gate,delay,timeout,limit,skip})
+           editFlow();return
+        }
+        if(constructing()&&blockKinds[+f.value]==='note')x.format=true
         x.kind=blockKinds[+f.value];x.args='';x.machine=['distro','unit','script'].includes(x.kind)?machines.find(m=>m.managed)?.name||'':''
         x.name=x.kind==='distro'?x.machine:''
     }
     if(k==='seqmachine'){x.machine=machines.filter(m=>m.managed)[+f.value]?.name||'';x.name=x.kind==='distro'?x.machine:''}
+    if(k==='seqbuiltin'){x.script=+f.value;x.timeout=x.script===1?950:90}
+    if(x.kind==='builtin')x.name=tr(scripts[x.script])
     if(k==='seqgate')x.gate=gates[+f.value]
     if(k!=='seqskip')editFlow()
     return
@@ -4704,7 +6124,7 @@ R.addEventListener('pointerover',e=>{
 })
 R.addEventListener('pointerout',e=>{
  const b=e.target.closest('[data-tooltip]')
- if(!b||!b.contains(e.relatedTarget))hideHint()
+ if(b&&b===hintAnchor&&!b.contains(e.relatedTarget))hideHint()
 })
 R.addEventListener('scroll',hideHint,true)
 R.addEventListener('pointerdown',()=>{delayedPaint=false;hideHint()})

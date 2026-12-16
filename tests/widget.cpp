@@ -133,6 +133,26 @@ void modeTests(){
     assert(win.observe(16000,93,85,10)&&win.observe(17000,82,85,10));
     assert(!win.observe(18000,80,85,10));
     assert(!win.observe(20000,91,85,10)&&!win.observe(39000,99,85,10));
+    assert(!win.observe(49000,92,95,10)&&!win.observe(50000,99,95,10));
+    assert(!win.observe(60000,99,95,20)&&!win.observe(70000,99,95,20));
+    assert(win.observe(80000,99,95,20)&&!win.observe(81000,-1,95,20));
+    assert(!win.observe(91000,99,95,10)&&!win.observe(101000,99,90,10));
+    assert(win.observe(111000,99,90,10));
+    env::MemoryTrace trace;
+    for(int i=0;i<400;++i)trace.append(i*3000,70);
+    auto recent=trace.snapshot(399*3000);
+    assert(recent.size()==301&&recent.front()[0]==900000&&recent.back()[0]==0);
+    assert(trace.snapshot(400*3000).size()==300);
+    trace.append(3000000,80);assert(trace.points.size()==1);
+    assert(desk::linuxPeriod(2,11,true)==0&&desk::linuxPeriod(2,4,true)==30000);
+    assert(desk::linuxPeriod(2,3,true)==10000&&desk::linuxPeriod(1,-1,false)==5000);
+    assert(desk::linuxPeriod(6,-1,false)==30000&&desk::linuxPeriod(5,-1,false)==0);
+    dashboard::J parsed;
+    dashboard::parseCounters(parsed,{L"Inter-| Receive",L"lo: 88 0 0 0 0 0 0 0 77",
+        L"eth0: 33 0 0 0 0 0 0 0 41",L"1234.99 54321.10"});
+    assert(parsed["bytes"]==74&&parsed["uptime"]==1234);
+    dashboard::setDiskUsage(parsed,std::vector<wstring>{L"Filesystem",L"/dev/sda 4096 1024 3072 25% /"});
+    assert(parsed["totalMB"]==4&&parsed["usedMB"]==1);
     env::data=saved;
 }
 void libraryTests(){
@@ -366,6 +386,53 @@ int isolatedMigration(bool pipe=false){
            {"c",0},{"a",2},{"next",-1},{"limit",85},{"script",0},{"v",1},{"graph",J::array({wait,first,alt})}};
         auto initial=engine::steps;
         assert(engine::validChain(graph));
+        auto nativeEvent=graph;
+        nativeEvent["windows"]=false;nativeEvent["machine"]="Demo";nativeEvent["t"]=6;
+        nativeEvent["graph"][0]["kind"]="builtin";nativeEvent["graph"][0]["machine"]="Demo";nativeEvent["graph"][0]["script"]=1;
+        assert(engine::validChain(nativeEvent)&&!engine::valid(nativeEvent["graph"][0]));
+        nativeEvent["t"]=2;assert(!engine::validChain(nativeEvent));
+        nativeEvent["unit"]="user/example.service";assert(engine::validChain(nativeEvent));
+        nativeEvent["graph"][0]["script"]=3;assert(!engine::validChain(nativeEvent));
+        auto loginA=graph;loginA["t"]=0;loginA["name"]="A";
+        auto loginB=loginA;loginB["name"]="B";loginB["on"]=false;
+        auto mix=J::array({loginA,graph,loginB});
+        assert(desk::loginOrder(mix)==std::vector<int>({-1,0,2}));
+        auto sorted=desk::reorderLogin(mix,J::array({2,-1,0}));
+        assert(sorted[1]==graph&&sorted[0]["name"]=="B"&&sorted[0]["on"]==false&&sorted[2]==loginA);
+        assert(desk::loginOrder(sorted)==std::vector<int>({0,-1,2}));
+        assert(desk::modes::entry("r",loginB)==desk::modes::entry("r",sorted[0]));
+        for(auto order:J::array({J::array({-1,0,0}),J::array({0,1,-1}),J::array({-1,2}),J::array({2,0,3})})){
+            bool failedOrder=false;
+            try{desk::reorderLogin(mix,order);}catch(...){failedOrder=true;}
+            assert(failedOrder);
+        }
+        {
+            // Assemble a sign-in batch without executing any of its actions.
+            auto backup=desk::rules;auto priorQueue=desk::queue;bool started=engine::started;
+            desk::rules=sorted;desk::rules[0]["on"]=true;
+            engine::steps=J::array({alt});engine::started=false;
+            desk::queue={{graph,0}};
+            desk::enqueueLogin({0,2},true);
+            assert(engine::started&&desk::queue.size()==4&&desk::queue[0].first.at("name")=="B");
+            assert(desk::queue[1].second==-1&&desk::queue[2].first==loginA&&desk::queue[3].first==graph);
+            desk::enqueueLogin({},true);assert(desk::queue.size()==4);
+            desk::queue.clear();engine::started=false;
+            desk::enqueueLogin({2},false);
+            assert(!engine::started&&desk::queue.size()==1&&desk::queue.front().first==loginA);
+            desk::queue=priorQueue;desk::rules=backup;engine::steps=initial;engine::started=started;
+        }
+        auto note=engine::migration("note","Preview","","");
+        note["delivery"]="silent";assert(engine::valid(note,true));
+        note["delivery"]="unknown";assert(!engine::valid(note,true));
+        {
+            Apartment apt;
+            auto xml=pulse::messages::payload(L"A & B",L"<text>CPU 78%</text>",true);
+            assert(xml.GetElementsByTagName(L"text").Length()==2&&xml.GetElementsByTagName(L"audio").Length()==1);
+            assert(xml.GetElementsByTagName(L"text").Item(1).InnerText()==L"<text>CPU 78%</text>");
+            assert(!pulse::messages::registered());
+        }
+        auto positioned=graph;positioned["board"]={{"0",J::array({20,30})}};
+        assert(desk::modes::entry("r",graph)==desk::modes::entry("r",positioned));
         auto invalid=graph;invalid["graph"][0]["failTo"]=0;assert(!engine::validChain(invalid));
         invalid=graph;invalid["graph"][2]["failTo"]=1;assert(!engine::validChain(invalid));
         invalid=graph;invalid["graph"][1]["kind"]="unknown";assert(!engine::validChain(invalid));
@@ -375,6 +442,61 @@ int isolatedMigration(bool pipe=false){
         engine::complete(true,150);assert(!engine::running&&initial==engine::steps);
         assert(engine::beginChain(graph,20));engine::complete(true,40);assert(engine::lastSuccess==1);engine::complete(true,50);
         assert(!engine::running&&engine::cursor==1&&initial==engine::steps);
+        auto wired=graph;wired["v"]=2;wired["startAt"]=1;
+        auto& nodes=wired["graph"];
+        for(auto& step:nodes){step.erase("finish");step.erase("failTo");step["okTo"]=-1;}
+        nodes[1]["okTo"]=0;nodes[1]["failTo"]=2;nodes[0]["okTo"]=2;
+        assert(engine::beginChain(wired,70)&&engine::cursor==1);
+        engine::complete(true,80);assert(engine::cursor==0);
+        engine::complete(true,90);assert(engine::cursor==2);
+        engine::complete(false,100);assert(!engine::running);
+        assert(engine::beginChain(wired,110));engine::complete(false,120);
+        assert(engine::cursor==2);engine::complete(true,130);assert(!engine::running);
+        nodes[0]["on"]=false;
+        assert(engine::beginChain(wired,140));engine::complete(true,150);
+        assert(engine::cursor==2);engine::complete(true,160);
+        nodes[0]["on"]=true;nodes[2]["failTo"]=1;assert(!engine::validChain(wired));
+        nodes[2].erase("failTo");wired["startAt"]=2;assert(!engine::validChain(wired));
+        wired["on"]=false;assert(engine::validChain(wired));
+        nodes[1]["okTo"]=20;assert(!engine::validChain(wired));
+        nodes[1]["okTo"]=1;assert(!engine::validChain(wired));
+        assert(initial==engine::steps);
+        namespace ops=desk::flow::graphOps;
+        auto make=[](const std::string& type,J extra){
+            auto node=engine::migration(type,type,"","");
+            node["gate"]="time";node["delay"]=0;node["okTo"]=-1;node.update(extra);return node;
+        };
+        auto cpuNode=make("probe",{{"sensor","cpu"},{"out","load"}});
+        auto flagNode=make("probe",{{"sensor","bool"},{"out","online"},{"value",true}});
+        auto cmp=make("compare",{{"arg","load"},{"out","idle"},{"op","lt"},{"value",60}});
+        auto logic=make("logic",{{"arg","idle"},{"arg2","online"},{"op","and"},{"out","canRun"}});
+        auto split=make("branch",{{"arg","canRun"}});
+        auto makePart=[](J node){return J{{"on",true},{"name","part"},{"graph",J::array({node})},{"startAt",0}};};
+        auto parallel=make("parallel",{{"parts",J::array({makePart(cpuNode),makePart(flagNode)})}});
+        auto sub=make("sub",{{"parts",J::array({makePart(cmp)})}});
+        auto repeat=make("repeat",{{"parts",J::array({makePart(logic)})},{"loops",3},{"interval",0}});
+        J vars=J::object();
+        auto run=std::make_shared<ops::Session>();run->current.cpu=35;run->until=GetTickCount64()+10000;
+        auto wf=graph;wf["v"]=2;wf["startAt"]=0;wf["graph"]=J::array({parallel,sub,repeat,split});
+        for(int i=0;i<3;i++)wf["graph"][i]["okTo"]=i+1;
+        assert(engine::validChain(wf));
+        for(auto& step:wf["graph"]){assert(ops::execute(step,vars,run,"1"));vars=run->result;}
+        assert(vars["load"]==35&&vars["idle"]==true&&vars["canRun"]==true);
+        assert(ops::message("CPU {load}% {absent}",vars)=="CPU 35% ?");
+        auto logNode=make("log",{{"name","CPU {load}"},{"format",true}});
+        assert(ops::execute(logNode,vars,run,"5")&&run->messages.back().second=="CPU 35");
+        logic["op"]="not";assert(ops::evaluate(logic,vars,run,"4")&&vars["canRun"]==false);
+        assert(!ops::evaluate(split,vars,run,"4"));
+        assert(!ops::execute(split,vars,run,"4")&&run->choseNo);
+        assert(!ops::execute(split,J::object(),run,"4")&&!run->choseNo);
+        assert(ops::lane(makePart(split),vars,run,"4").ok);
+        assert(!ops::lane(makePart(split),J::object(),run,"4").ok);
+        logic["op"]="or";assert(ops::evaluate(logic,vars,run,"4")&&vars["canRun"]==true);
+        auto badGraph=wf;badGraph["graph"][2]["loops"]=11;assert(!engine::validChain(badGraph));
+        badGraph=wf;badGraph["graph"][1]["parts"][0]["graph"][0]=repeat;assert(!engine::validChain(badGraph));
+        badGraph=wf;badGraph["graph"][3]["arg"]="load";assert(!engine::validChain(badGraph));
+        badGraph=wf;badGraph["graph"][0]["parts"][1]["graph"][0]["out"]="load";assert(!engine::validChain(badGraph));
+        run->stop=true;assert(!ops::execute(repeat,vars,run,"5"));
         engine::chain=nullptr;
     }
     if(!pipe){
@@ -418,7 +540,7 @@ int isolatedMigration(bool pipe=false){
         J msg={{"jsonrpc","2.0"},{"method","notifications/initialized"}};
         assert(client.respond(msg).is_null());
         msg["id"]=2;msg["method"]="tools/list";assert(client.respond(msg)["result"]["tools"].size()==1);
-        remember(api::accessKey,2);assert(client.respond(msg)["result"]["tools"].size()==4);
+        remember(api::accessKey,2);assert(client.respond(msg)["result"]["tools"].size()==6);
         auto token=api::stamp();
         J args={{"name","Demo"},{"requestId","test-1"},{"revision",token},{"budgetMiB",512}};
         msg["method"]="tools/call";msg["params"]={{"name","pulse_propose_profile"},{"arguments",args}};
@@ -436,9 +558,32 @@ int isolatedMigration(bool pipe=false){
         assert(r["value"]["on"]==false&&r["value"]["a"]==2&&r["value"]["limit"]==87);
         J part={{"revision",token},{"name","Online"},{"requestId","part"},{"kind","wait"},{"gate","net"}};
         assert(api::prepare("pulse_propose_component",part)["value"]["gate"]=="net");
+        J wf={{"revision",token},{"name","Branch"},{"requestId","wf"},{"trigger","resume"},{"startAt",0},
+              {"steps",J::array({J{{"name","Network"},{"gate","net"},{"kind","wait"},{"okTo",1},{"failTo",2}},
+                  J{{"name","Online"},{"kind","note"},{"okTo",-1}},J{{"name","Offline"},{"kind","note"},{"okTo",-1}}})}};
+        auto proposal=api::prepare("pulse_propose_workflow",wf);
+        assert(proposal["workflow"]==true&&proposal["value"]["on"]==false&&proposal["value"]["graph"].size()==3);
+        auto refuse=[](const J& input){try{api::prepare("pulse_propose_workflow",input);return false;}catch(...){return true;}};
+        for(auto bad:J::array({J{{"kind","script"}},J{{"args","test"}},J{{"okTo",0}},J{{"failTo",9}},J{{"okTo",-1}},J{{"timeout",0}}})){
+            auto input=wf;input["steps"][0].update(bad);assert(refuse(input));
+        }
+        msg["params"]={{"name","pulse_propose_workflow"},{"arguments",wf}};
+        remember(api::accessKey,1);assert(client.respond(msg)["result"]["isError"]==true);
+        remember(api::accessKey,2);assert(!client.respond(msg)["result"].contains("isError"));
+        assert(!stored(api::boxKey).empty()&&api::stamp()==token);
+        api::handle({{"op","dismiss"},{"token",desk::modes::token("d",dashboard::utf(stored(api::boxKey)))}});
+        wf["revision"]="stale";assert(refuse(wf));assert(stored(api::boxKey).empty());
         part["kind"]="script";bool rejected=false;
         try{api::prepare("pulse_propose_component",part);}catch(...){rejected=true;}
         assert(rejected);
+        auto originalRules=stored(dashboard::ruleKey);
+        storeText(dashboard::ruleKey,dashboard::dump(J::array({proposal.at("value")})));
+        auto structure=api::invoke("pulse_inspect_workflow",J{{"index",0},{"revision",api::stamp()}},2);
+        assert(structure.at("canNest")==true&&structure.at("steps").size()==3&&structure.dump().find("Online")==std::string::npos);
+        wf["revision"]=api::stamp();wf["index"]=0;
+        auto replacement=api::prepare("pulse_propose_workflow",wf);
+        assert(replacement.at("index")==0&&replacement.at("value").at("on")==false);
+        storeText(dashboard::ruleKey,originalRules);
         remember(api::accessKey,0);
         assert(client.respond(msg)["error"]["code"]==-32001);
     }
@@ -565,14 +710,14 @@ void updateTests(){
     using dashboard::J;
     namespace app=desk::updates;
     J asset={{"name",app::fileName},{"size",1700000},{"state","uploaded"},
-        {"browser_download_url","https://github.com/Lujker/wsl-pulse/releases/download/v1.10.0/WSL-Pulse-Setup-x64.exe"},
+        {"browser_download_url","https://github.com/Lujker/wsl-pulse/releases/download/v1.11.0/WSL-Pulse-Setup-x64.exe"},
         {"digest","sha256:"+std::string(64,'a')}};
-    J r={{"draft",false},{"prerelease",false},{"tag_name","v1.10.0"},{"assets",J::array({asset})}};
+    J r={{"draft",false},{"prerelease",false},{"tag_name","v1.11.0"},{"assets",J::array({asset})}};
     assert(app::inspectRelease(r,"1.9.9")["phase"]=="available");
-    for(auto v:{"1.9.0","1.10.0-preview.2","1.10.0-preview.6"})assert(app::inspectRelease(r,v)["phase"]=="available");
-    for(auto v:{"1.10.0","2.0.0-preview.1"})assert(app::inspectRelease(r,v)["phase"]=="current");
+    for(auto v:{"1.9.0","1.10.0","1.11.0-preview.4","1.11.0-preview.5"})assert(app::inspectRelease(r,v)["phase"]=="available");
+    for(auto v:{"1.11.0","2.0.0-preview.1"})assert(app::inspectRelease(r,v)["phase"]=="current");
     auto rejected=[](J x){try{app::inspectRelease(x,"1.9.0");return false;}catch(...){return true;}};
-    for(auto tag:{"v1.10.0-rc","v1.10","v1.10.0.1","v2/../a","v01.10.0"}){auto x=r;x["tag_name"]=tag;assert(rejected(x));}
+    for(auto tag:{"v1.11.0-rc","v1.10","v1.11.0.1","v2/../a","v01.10.0"}){auto x=r;x["tag_name"]=tag;assert(rejected(x));}
     for(auto k:{"draft","prerelease"}){auto x=r;x[k]=true;assert(rejected(x));}
     for(auto k:{"browser_download_url","state","name","digest","size"}){auto x=r;x["assets"][0][k]="bad";assert(rejected(x));}
     auto x=r;x["assets"].push_back(asset);assert(rejected(x));

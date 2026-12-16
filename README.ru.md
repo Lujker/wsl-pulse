@@ -16,7 +16,9 @@ Windows 10/11 x64 · Microsoft Edge WebView2 Runtime · Английский и 
 
 Для обновления откройте **О программе → Обновления WSL Pulse**. Если используете службу, после установки [обновите её разрешения](docs/guides/install.ru.md).
 
-[![Проводник и терминал Ubuntu на демонстрационных данных](docs/explorer-ru.png)](docs/explorer-ru.png)
+**[Новое в 1.11.0](https://github.com/Lujker/wsl-pulse/releases/tag/v1.11.0)** · Соберите сценарий на доске, проверьте обе ветки на тестовых данных и выберите, когда запускать его относительно очереди Pulse.
+
+[![Редактор сценариев проверяет нагрузку CPU на демонстрационных данных](docs/workflow-ru.png)](docs/guides/automation.ru.md)
 
 ## Руководства
 

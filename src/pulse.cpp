@@ -1,3 +1,4 @@
+#include "notifications.hpp"
 #include "metrics.hpp"
 #include "capsules.hpp"
 #include "runtime.hpp"
@@ -2202,6 +2203,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR options,int) {
         return 0;
     }
     Apartment apartment;
+    if(pulse::messages::registered())SetCurrentProcessExplicitAppUserModelID(pulse::messages::appId);
     GraphicsSession graphics;
     dpi=int(GetDpiForSystem());
     PWSTR local{};

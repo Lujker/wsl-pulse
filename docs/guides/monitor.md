@@ -57,7 +57,7 @@ Right-click the tray icon for **Keep awake** or **Keep display on**. Each menu s
 
 In **Optimizer**, set a baseline and watch the change in free RAM and WSL usage. The graph covers up to three minutes. Select a leading process to locate it in Resources. Threshold presets take effect after Save. Compare what each profile would skip or restore before applying it. In **History**, select a bar for its RAM peak, CPU, network, WSL and leading processes. The initial selection is the highest recorded RAM reading for the period.
 
-**Automations → History** supports text search, sources and result filters. Categories are inferred from the local event text. Requests that were merely accepted do not count as completed.
+**Automations → Activity log** supports text search, sources and result filters. Categories are inferred from the local event text. Requests that were merely accepted do not count as completed.
 
 ## Review memory pressure
 

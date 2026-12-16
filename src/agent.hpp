@@ -62,19 +62,117 @@ J tools(int level){
         p=common;p.erase("index");p["kind"]={{"type","string"},{"enum",J::array({"note","wait"})}};
         p["gate"]=text;p["delay"]=number;p["limit"]=number;p["timeout"]=number;
         add("pulse_propose_component","Draft a wait or notification for the workflow editor. Optional gate ready/time/net/cpu/ram/port, limit, delay and timeout in seconds. Requires review.",p,J::array({"revision","requestId","name","kind"}));
+        auto wf=common;
+        wf["trigger"]={{"type","string"},{"enum",J::array({"login","daily","memory","resume","app"})}};
+        wf["time"]=text;wf["threshold"]=number;wf["triggerApp"]=text;wf["startAt"]=number;
+        J node={{"kind",{{"type","string"},{"enum",J::array({"note","wait","distro","unit","service","probe","compare","logic","branch","log","sub","repeat","parallel"})}}},
+            {"name",text},{"machine",text},{"gate",{{"type","string"},{"enum",J::array({"time","ready","net","cpu","ram","port"})}}},
+            {"limit",number},{"delay",number},{"timeout",number},{"okTo",number},{"failTo",number}};
+        for(auto keyName:{"sensor","subject","arg","arg2","op","out"})node[keyName]=text;
+        node["sensor"]["enum"]=J::array({"number","bool","cpu","memory","free","vm","disk","battery","ac","hour","online","tcp","serviceUp","appUp","distroUp","unitUp","wslFree","uptime"});
+        node["value"]={{"type",J::array({"integer","boolean"})}};node["format"]=flag;
+        node["loops"]=number;node["interval"]=number;
+        node["parts"]={{"type","array"},{"items",number},{"minItems",1},{"maxItems",4}};
+        wf["steps"]={{"type","array"},{"minItems",1},{"maxItems",20},{"items",{{"type","object"},
+            {"properties",node},{"required",J::array({"name","kind","okTo"})},{"additionalProperties",false}}}};
+        add("pulse_propose_workflow","Draft a disabled workflow for local review. Zero-based startAt and okTo (-1 ends). Omit failTo to stop on error. All steps reachable, no cycles. Daily needs time HH:MM, memory threshold 1..100, app triggerApp. Distro requires machine=name, unit requires machine. No shell, paths or arguments. Delay 0..3600, timeout 1..3600 seconds. Gate limit is CPU %, free MiB or TCP port. Probe writes out. Compare arg with integer value using op ge/gt/le/lt/eq/ne into out. Logic and/or/not takes arg, arg2 and writes out. Branch tests boolean arg. Format true expands {id} in note/log. Parts are saved workflow indices for sub, repeat (loops 1..10, interval seconds) or parallel (2..4). Optional index proposes a replacement.",wf,J::array({"revision","requestId","name","trigger","startAt","steps"}));
+        add("pulse_inspect_workflow","Analyze a saved workflow by zero-based rule index. Returns structure without paths, names, message text or arguments.",{{"revision",text},{"index",number}},J::array({"revision","index"}));
     }
     return result;
 }
+J wiredCopy(const J& original){
+    require(flow::validChain(original));
+    auto wf=original;wf["on"]=true;
+    if(wf.at("v")==1){
+        wf["v"]=2;wf["startAt"]=0;
+        int idx=0,n=int(wf.at("graph").size());
+        for(auto& step:wf["graph"]){
+            int next=++idx<n?idx:-1;
+            step["okTo"]=step.at("on")==true&&step.value("finish",false)?-1:next;
+            if(!step.contains("failTo")&&step.at("skip")==true&&next>=0)step["failTo"]=next;
+            step.erase("finish");step["skip"]=false;
+        }
+    }
+    wf.erase("board");
+    return wf;
+}
+J inspect(const J& args){
+    require(args.size()==2&&args.at("revision")==stamp());
+    auto list=load(ruleKey,J::array());
+    require(list.is_array()&&modes::integer(args.at("index"),0,int(list.size())-1));
+    auto& original=list.at(args.at("index").get<size_t>());
+    auto wf=wiredCopy(original);
+    J outline=J::array();
+    int idx=0;
+    for(auto& e:wf.at("graph")){
+        J info={{"index",idx++}};
+        for(auto prop:{"kind","gate","okTo","failTo","on","delay","timeout","loops","interval"})
+            if(e.contains(prop))info[prop]=e.at(prop);
+        if(e.at("kind")=="probe")info["output"]=flow::graphOps::numeric(e.at("sensor"))?"integer":"boolean";
+        if(flow::graphOps::group(e.at("kind")))info["branches"]=e.at("parts").size();
+        outline.push_back(info);
+    }
+    return {{"startAt",wf.at("startAt")},{"trigger",wf.at("t")},{"enabled",original.at("on")},
+        {"connected",flow::validWires(wf)},{"canNest",flow::validPart(wf)},{"steps",outline}};
+}
 J prepare(const string& kind,const J& args){
     const bool component=kind=="pulse_propose_component";
-    require(component||kind=="pulse_propose_rule"||kind=="pulse_propose_profile");
+    const bool workflow=kind=="pulse_propose_workflow";
+    require(workflow||component||kind=="pulse_propose_rule"||kind=="pulse_propose_profile");
     const bool isProfile=kind=="pulse_propose_profile";
-    require(args.is_object()&&args.dump().size()<=2048&&args.at("revision")==stamp()&&
+    require(args.is_object()&&args.dump().size()<=(workflow?16384u:2048u)&&args.at("revision")==stamp()&&
         library::validName(args.at("name"))&&library::validName(args.at("requestId")));
-    auto schema=tools(2).at(component?3:isProfile?1:2).at("inputSchema").at("properties");
+    auto schema=tools(2).at(workflow?4:component?3:isProfile?1:2).at("inputSchema").at("properties");
     for(auto& [keyName,v]:args.items()){
         require(schema.contains(keyName));auto type=schema.at(keyName).at("type");
-        require(type=="integer"?v.is_number_integer():type=="boolean"?v.is_boolean():v.is_string());
+        require(type=="array"?v.is_array():type=="integer"?v.is_number_integer():type=="boolean"?v.is_boolean():v.is_string());
+    }
+    if(workflow){
+        auto list=load(ruleKey,J::array());require(list.is_array());
+        if(args.contains("index"))require(modes::integer(args.at("index"),0,int(list.size())-1)&&
+            flow::validChain(list.at(args.at("index").get<size_t>())));
+        auto& draftSteps=args.at("steps");
+        require(!draftSteps.empty()&&draftSteps.size()<=20);
+        auto t=args.at("trigger");int trigger=t=="login"?0:t=="daily"?1:t=="memory"?3:t=="resume"?5:t=="app"?4:-1;
+        require(trigger>=0&&(trigger!=1||args.contains("time"))&&(trigger!=3||args.contains("threshold")));
+        auto appName=args.value("triggerApp","");
+        require(trigger!=4||(flow::textOK(appName)&&!appName.empty()));
+        J wf={{"name",args.at("name")},{"windows",true},{"machine",""},{"unit",""},{"script",0},
+              {"on",true},{"v",2},{"t",trigger},{"c",trigger==3?2:0},{"a",2},{"next",-1},
+              {"triggerApp",appName},{"time",args.value("time","09:00")},{"limit",args.contains("threshold")?args.at("threshold"):J(85)},
+              {"startAt",args.at("startAt")},{"graph",J::array()}};
+        auto& allowed=schema.at("steps").at("items").at("properties");
+        for(auto& row:draftSteps){
+            require(row.is_object());
+            for(auto& [keyName,v]:row.items()){
+                require(allowed.contains(keyName));
+                auto& fieldType=allowed.at(keyName).at("type");
+                require(keyName=="value"?v.is_number_integer()||v.is_boolean():fieldType=="array"?v.is_array():
+                    fieldType=="boolean"?v.is_boolean():fieldType=="integer"?v.is_number_integer():v.is_string());
+            }
+            auto type=row.at("kind").get<string>();
+            require(type=="note"||type=="wait"||type=="distro"||type=="unit"||type=="service"||flow::graphOps::operation(type));
+            auto item=flow::migration(type,row.at("name"),row.value("machine",""),"");
+            item["okTo"]=row.at("okTo");item["delay"]=0;item["gate"]="time";
+            for(auto field:{"delay","gate","limit","timeout","failTo"})if(row.contains(field))item[field]=row.at(field);
+            if(flow::graphOps::operation(type)){
+                for(auto prop:{"sensor","subject","out","arg","arg2","op","value","loops","interval"})if(row.contains(prop))item[prop]=row.at(prop);
+                if(type=="probe"&&row.at("sensor")=="appUp")require(row.contains("subject"));
+            }
+            if(row.contains("format"))item["format"]=row.at("format");
+            if(flow::graphOps::group(type)){
+                require(row.at("parts").size()<=4);item["parts"]=J::array();
+                for(auto& ref:row.at("parts")){
+                    require(modes::integer(ref,0,int(list.size())-1));
+                    auto part=wiredCopy(list.at(ref.get<size_t>()));require(flow::validPart(part));
+                    item["parts"].push_back(part);
+                }
+            }
+            wf["graph"].push_back(item);
+        }
+        // Validate as enabled to reject unreachable actions, then return an inert draft.
+        require(flow::validChain(wf));wf["on"]=false;
+        return {{"workflow",true},{"profile",false},{"index",args.value("index",-1)},{"value",wf},{"id",args.at("requestId")}};
     }
     if(component){
         require(args.at("kind")=="note"||args.at("kind")=="wait");
@@ -117,6 +215,7 @@ J invoke(const string& name,const J& params,int level){
     require(level>0&&params.is_object());
     if(name=="pulse_summary"){require(params.empty());return description();}
     require(level==2);
+    if(name=="pulse_inspect_workflow")return inspect(params);
     Guard lock;
     auto proposal=prepare(name,params);
     if(accessLevel()!=2||!stored(boxKey).empty()||stored(lastKey)==wide(proposal.at("id")))throw std::runtime_error("pending");

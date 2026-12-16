@@ -12,13 +12,13 @@
 
 The binaries are unsigned. Use the official releases linked above. Before a manual update or removal of the app, right-click the tray icon and choose **Exit monitor**. Uninstall the setup version from Windows Apps. For the portable version, remove the extracted executable.
 
-The dashboard requires Microsoft Edge WebView2 Runtime. Monitoring works with standard user permissions. [Read the release notes](https://github.com/Lujker/wsl-pulse/releases/tag/v1.10.0)
+The dashboard requires Microsoft Edge WebView2 Runtime. Monitoring works with standard user permissions. [Read the release notes](https://github.com/Lujker/wsl-pulse/releases/tag/v1.11.0)
 
 ## Set up WSL and Docker
 
 Open **WSL → Set up WSL & Docker**. Review the detected components. Install the WSL platform first, restart Windows if requested, then choose a distribution. Complete the first Linux launch to create your user. Docker Desktop is optional. Its installer uses WinGet and may ask you to finish setup in Docker Desktop.
 
-- **First launch.** Open Overview and click a chart. Under **Automations → Startup**, choose which distributions and services to start. Enable keep-alive only where needed.
+- **First launch.** Open Overview and click a chart. Under **Automations → Editor → Workflows → Windows and WSL**, choose which distributions and services to start. Enable keep-alive only where needed.
 
 ## Update Pulse
 

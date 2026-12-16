@@ -13,12 +13,33 @@ size_t cursor{},lastSuccess{}; // One-based index for the readiness gate after a
 bool running=false,started=false,waiting=false,cancelled=false;
 ULONGLONG dueAt{},deadline{},checkAt{};
 std::future<bool> work;
+std::shared_ptr<wstring> scriptReport;
 wstring outcome;
+bool textOK(const string&);
+bool threshold(const string&,int,int,ULONGLONG);
+bool availablePort(int);
+#include "workflow.hpp"
 J config(){
-    return {{"steps",steps},{"workflow",running&&custom()?chain.at("name"):J("")},{"running",running},{"index",cursor},{"result",utf(outcome)}};
+    return {{"steps",steps},{"workflow",running&&custom()?chain.at("name"):J("")},{"running",running},{"index",cursor},{"result",utf(outcome)},{"trace",graphOps::traceLog},{"vars",graphOps::values},{"debugName",custom()?chain.at("name"):J("")},{"paused",graphOps::paused}};
 }
 bool textOK(const string& s){return s.size()<=1024&&s.find('\0')==string::npos&&s.find_first_of("\r\n")==string::npos;}
-bool valid(const J& e){
+void sendMessage(const string& delivery,const string& text,const wstring& title){
+    auto body=wide(text);
+    if(delivery=="log"){recordEvent(title,body);return;}
+    if(delivery=="tray")balloon(body);
+    else {
+        const bool quiet=delivery=="silent";
+        const auto result=pulse::messages::show(title,body,quiet);
+        if(result==pulse::messages::Delivery::Muted)
+            body+=tr(L" · Windows notifications disabled",L" · Уведомления Windows выключены");
+        else if(result==pulse::messages::Delivery::Fallback){
+            if(!quiet)balloon(body);
+            body+=quiet?tr(L" · History only",L" · Только журнал"):tr(L" · Tray",L" · Трей");
+        }
+    }
+    recordEvent(title,body);
+}
+bool valid(const J& e,bool workflow=false){
     try{
         if(!e.is_object()||!e.at("on").is_boolean()||!e.at("skip").is_boolean())return false;
         for(auto k:{"name","machine","kind","origin","args","gate"})if(!textOK(e.at(k).get<string>()))return false;
@@ -29,6 +50,11 @@ bool valid(const J& e){
         if((gate=="cpu"&&e.at("limit")>100)||(gate=="port"&&e.at("limit")==0))return false;
         auto name=wide(e.at("name")),m=wide(e.at("machine"));
         if(!m.empty()&&!bootName(m))return false;
+        if(e.contains("format")&&!e.at("format").is_boolean())return false;
+        if(e.contains("delivery")&&(e.at("kind")!="note"||!graphOps::oneOf(e.at("delivery"),{"windows","silent","tray"})))return false;
+        if(workflow&&e.at("kind")=="builtin")return !m.empty()&&e.at("origin")==""&&e.at("args")==""&&
+            !name.empty()&&name.size()<=128&&e.at("script").is_number_integer()&&e.at("script")>=0&&e.at("script")<=2;
+        if(workflow&&graphOps::operation(e.at("kind")))return graphOps::check(e);
         if(e.at("kind")=="note"||e.at("kind")=="wait")return !name.empty()&&name.size()<=128&&m.empty()&&e.at("args")==""&&e.at("origin")=="";
         if(e.at("kind")=="app")return m.empty()&&localApp(name)&&_wcsicmp(std::filesystem::path(name).filename().c_str(),L"WslPulse.exe");
         if(e.at("args")!="")return false;
@@ -111,21 +137,38 @@ bool launch(const J& e){
     auto q=J{{"unit",e.at("name")},{"machine",e.at("machine")}};
     return activeState(q)==1||executePlan(m,service(q)).done==1;
 }
+// V1 workflows and the sign-in queue retain their implicit order. V2 has explicit ports.
+bool wired(){return custom()&&chain.at("v")==2;}
+size_t destination(const J& e,bool ok){
+    if(!ok&&!e.contains("failTo"))return planSteps().size();
+    int next=e.at(ok?"okTo":"failTo");
+    return next<0?planSteps().size():size_t(next);
+}
 void prepare(ULONGLONG now){
     waiting=false;
     while(cursor<planSteps().size()&&!allowStep(planSteps()[cursor])){
         if(custom()&&planSteps()[cursor]["on"]==true){running=false;outcome=tr(L"Skipped by profile",L"Пропущено профилем");return;}
-        ++cursor;
+        cursor=wired()?destination(planSteps()[cursor],true):cursor+1;
     }
     if(cursor>=planSteps().size()){running=false;return;}
     dueAt=now+1000ull*planSteps()[cursor].at("delay").get<int>();
     deadline=dueAt+1000ull*planSteps()[cursor].at("timeout").get<int>();checkAt=dueAt;
 }
-void complete(bool ok,ULONGLONG now){
+void complete(bool ok,ULONGLONG now,bool choseNo=false){
     auto& e=planSteps().at(cursor);
-    if(custom())lastSuccess=ok?cursor+1:0;
-    outcome=to_wstring(cursor+1)+L" · "+wide(e.at("kind"))+(ok?L" · OK":tr(L" · Failed or timed out",L" · Ошибка или тайм-аут"));
+    bool branch=e.at("kind")=="branch",decided=branch&&(ok||choseNo);
+    if(custom()){
+        lastSuccess=ok||decided?cursor+1:0;
+        graphOps::trace(std::to_string(cursor+1),e.at("kind").get<string>()+(decided?(ok?" · true":" · false"):(ok?" · OK":" · ×")));
+    }
+    outcome=to_wstring(cursor+1)+L" · "+wide(e.at("kind"))+(decided?(ok?tr(L" · Yes",L" · Да"):tr(L" · No",L" · Нет")):ok?L" · OK":tr(L" · Failed or timed out",L" · Ошибка или тайм-аут"));
     recordEvent(custom()?wide(chain.at("name")):tr(L"Pulse queue",L"Очередь Pulse"),outcome);
+    if(branch&&!decided){running=false;return;}
+    if(wired()){
+        auto next=destination(e,ok);
+        if(next>=planSteps().size()){running=false;return;}
+        cursor=next;prepare(now);return;
+    }
     if(ok&&custom()&&e.value("finish",false)){running=false;return;}
     if(!ok&&custom()&&e.contains("failTo")){cursor=e.at("failTo");prepare(now);return;}
     if(!ok&&!e.at("skip").get<bool>()){running=false;return;}
@@ -133,47 +176,123 @@ void complete(bool ok,ULONGLONG now){
 }
 void start(ULONGLONG now){
     if(running||work.valid())return;
-    chain=nullptr;
+    chain=nullptr;graphOps::reset();
     if(IsUserAnAdmin()||!planSteps().is_array()||planSteps().empty()||planSteps().size()>64)return;
     started=true;running=true;cancelled=false;cursor=0;outcome.clear();prepare(now);
 }
+// Bounded DAG. Check disconnected islands as well, even in disabled drafts.
+bool validWires(const J& rule){
+    auto& nodes=rule.at("graph");
+    int n=int(nodes.size());
+    auto index=[&](const J& wireTarget,int low){return wireTarget.is_number_integer()&&wireTarget>=low&&wireTarget<n;};
+    if(!index(rule.at("startAt"),rule.at("on")==true?0:-1))return false;
+    for(auto& step:nodes){
+        if(!index(step.at("okTo"),-1)||step.at("skip")!=false||step.value("finish",false))return false;
+        if(step.contains("failTo")&&!index(step.at("failTo"),0))return false;
+    }
+    std::array<int,20> colors{};
+    auto visit=[&](auto& self,int i)->bool{
+        if(i<0||colors[i]==2)return true;
+        if(colors[i]==1)return false;
+        colors[i]=1;
+        if(!self(self,nodes[i].at("okTo"))||!self(self,nodes[i].value("failTo",-1)))return false;
+        colors[i]=2;return true;
+    };
+    if(!visit(visit,rule.at("startAt")))return false;
+    if(rule.at("on")==true){
+        // A disabled block only forwards its success port.
+        std::array<bool,20> seen{};
+        auto reach=[&](auto& self,int i)->void{
+            if(i<0||seen[i])return;
+            seen[i]=true;self(self,nodes[i].at("okTo"));
+            if(nodes[i].at("on")==true)self(self,nodes[i].value("failTo",-1));
+        };
+        reach(reach,rule.at("startAt"));
+        for(int i=0;i<n;++i)if(!seen[i]&&nodes[i].at("on")==true)return false;
+    }
+    for(int i=0;i<n;++i)if(!visit(visit,i))return false;
+    return true;
+}
+bool validPart(const J& part){
+    if(!part.is_object()||!part.at("name").is_string()||!textOK(part.at("name"))||part.at("name")==""||
+        part.at("on")!=true||!part.at("graph").is_array()||part.at("graph").empty()||part.at("graph").size()>20)return false;
+    bool enabled=false;
+    for(auto& child:part.at("graph")){
+        string kind=child.at("kind");
+        if(!(kind=="wait"||kind=="note"||graphOps::operation(kind))||graphOps::group(kind)||
+            !valid(child,true)||child.at("origin")!="")return false;
+        if(child.at("on")==true)enabled=true;
+    }
+    return enabled&&validWires(part);
+}
 bool validChain(const J& rule){
     try{
-        if(!rule.contains("graph")||rule.at("v")!=1||rule.at("windows")!=true||rule.at("a")!=2||
-           rule.at("next")!=-1||rule.at("t")==2||rule.at("c")==3||!validRule(rule))return false;
+        if(!rule.contains("graph")||(rule.at("v")!=1&&rule.at("v")!=2)||!rule.at("windows").is_boolean()||rule.at("a")!=2||
+           rule.at("next")!=-1||rule.at("c")==3||!validRule(rule))return false;
+        if(rule.at("windows")==false&&(rule.at("t")!=2&&rule.at("t")!=6))return false;
+        if((rule.at("t")==2||rule.at("t")==6)&&rule.at("c")!=0)return false;
         auto& list=rule.at("graph");
         if(!list.is_array()||list.empty()||list.size()>20)return false;
         bool enabled=false;
         for(size_t i=0;i<list.size();++i){
             auto& e=list[i];
-            if(!valid(e)||e.at("origin")!="")return false;
+            if(!valid(e,true)||e.at("origin")!="")return false;
+            if(graphOps::group(e.at("kind")))for(auto& part:e.at("parts"))if(!validPart(part))return false;
             if(e.contains("finish")&&!e.at("finish").is_boolean())return false;
-            if(e.contains("failTo")&&(!e.at("failTo").is_number_integer()||e.at("failTo")<=i||e.at("failTo")>=list.size()))return false;
+            if(rule.at("v")==1&&e.contains("failTo")&&(!e.at("failTo").is_number_integer()||e.at("failTo")<=i||e.at("failTo")>=list.size()))return false;
             if(e.at("on")==true)enabled=true;
         }
-        return enabled;
+        graphOps::Types types;
+        return enabled&&(rule.at("v")==1||validWires(rule))&&graphOps::declare(list,types)&&graphOps::typed(list,types);
     }catch(...){return false;}
 }
 bool beginChain(const J& rule,ULONGLONG now){
     if(running||work.valid()||IsUserAnAdmin()||!validChain(rule))return false;
-    chain=rule;lastSuccess=0;running=true;cancelled=false;cursor=0;outcome.clear();prepare(now);
+    graphOps::reset();chain=rule;lastSuccess=0;running=true;cancelled=false;
+    int entryIndex=wired()?rule.at("startAt").get<int>():0;
+    cursor=entryIndex<0?planSteps().size():size_t(entryIndex);
+    outcome.clear();prepare(now);
     return true;
 }
 void tick(ULONGLONG now){
-    if(!started&&signInSession&&initialized&&schedulesKnown){started=true;start(now);}
     if(!running)return;
+    if(graphOps::task){
+        auto& run=*graphOps::task;
+        std::lock_guard lock(run.guard);
+        run.current=sample;
+        if(cancelled||std::find(rules.begin(),rules.end(),chain)==rules.end())run.stop=true;
+        for(auto& event:run.events)graphOps::trace(event[0],event[1]);
+        run.events.clear();
+    }
     if(work.valid()){
         if(!done(work))return;
-        bool ok=false;try{ok=work.get();}catch(...){}
-        if(!cancelled)complete(ok,now);
+        bool ok=false,choseNo=false;try{ok=work.get();}catch(...){}
+        if(auto run=graphOps::task){
+            if(!cancelled&&load(ruleKey,J::array())==rules&&std::find(rules.begin(),rules.end(),chain)!=rules.end()){
+                if(run->alive()){
+                    choseNo=run->choseNo;
+                    graphOps::values.update(run->result);
+                    for(auto& [channel,text]:run->messages)sendMessage(channel,text,wide(chain.at("name")));
+                }else ok=false;
+            }else cancelled=true;
+            graphOps::task.reset();
+        }
+        if(scriptReport){
+            if(!cancelled&&!scriptReport->empty())recordEvent(wide(chain.at("name")),*scriptReport);
+            scriptReport.reset();
+        }
+        if(!cancelled)complete(ok,now,choseNo);
+        if(!running)graphOps::paused=false;
     }
+    if(graphOps::paused&&!cancelled)return;
     if(!cancelled&&now<checkAt)return;
-    if(cancelled||(custom()?std::find(rules.begin(),rules.end(),chain)==rules.end()||load(ruleKey,J::array())!=rules:load(seqKey,J::array())!=steps)){running=false;outcome=tr(L"Cancelled",L"Остановлено");return;}
+    if(cancelled||(custom()?std::find(rules.begin(),rules.end(),chain)==rules.end()||load(ruleKey,J::array())!=rules:load(seqKey,J::array())!=steps)){running=false;graphOps::paused=false;outcome=tr(L"Cancelled",L"Остановлено");return;}
     if(!running||now<checkAt||job.valid()||busyRuntime()||operation.valid()||unitBusy())return;
     checkAt=now+1000;
     auto& e=planSteps().at(cursor);auto m=wide(e.at("machine"));
     if(!waiting&&e.at("kind")=="app"&&deferStep(now,e)){deadline+=1000;return;}
-    if(!valid(e)||now>deadline||(!m.empty()&&(!available(m)||runtimes.at(m).paused()))){complete(false,now);return;}
+    bool advanced=custom()&&graphOps::operation(e.at("kind"));
+    if(!valid(e,custom())||now>deadline||(!advanced&&!m.empty()&&(!available(m)||runtimes.at(m).paused()))){complete(false,now);return;}
     if(waiting){
         auto state=runtimes.at(m).state;
         if(state==Run::Running)complete(true,now);
@@ -181,15 +300,26 @@ void tick(ULONGLONG now){
         return;
     }
     if(!threshold(e.at("gate"),e.at("limit"),sample.cpu,sample.available))return;
-    if(e.at("gate")=="ready"&&cursor){
+    if(e.at("gate")=="ready"&&(custom()?lastSuccess:cursor)){
         size_t k=custom()?lastSuccess:cursor;
         while(k&&!allowStep(planSteps()[k-1]))--k;
         if(k){auto& prev=planSteps()[k-1];if(prev["kind"]=="app"&&!appRunning(wide(prev["name"])))return;
               if(prev["kind"]=="service"&&winState(prev["name"])!=1)return;}
     }
+    if(advanced){
+        auto run=std::make_shared<graphOps::Session>();run->current=sample;run->until=deadline;
+        graphOps::task=run;
+        try{work=std::async(std::launch::async,graphOps::execute,e,graphOps::values,run,std::to_string(cursor+1));}
+        catch(...){graphOps::task.reset();complete(false,now);}
+        return;
+    }
     if(!m.empty()&&!controllable(m))return;
     if(e.at("kind")=="note"||e.at("kind")=="wait"){
-        if(e.at("kind")=="note")balloon(wide(e.at("name")));
+        if(e.at("kind")=="note"){
+            string text=e.at("name");
+            if(custom()&&e.value("format",false))text=graphOps::message(text,graphOps::values);
+            sendMessage(e.value("delivery","windows"),text,custom()?wide(chain.at("name")):L"WSL Pulse");
+        }
         complete(true,now);return;
     }
     if(e.at("kind")=="distro"){
@@ -197,7 +327,15 @@ void tick(ULONGLONG now){
         if(power(m,true))waiting=true;
     }else{
         if(!m.empty()&&!isUp(m))return;
-        work=std::async(std::launch::async,launch,e);
+        if(e.at("kind")=="builtin"){
+            auto reportOut=std::make_shared<wstring>();
+            work=std::async(std::launch::async,[reportOut,policyCopy=runtimes.at(m).config,idx=e.at("script").get<int>(),ru=russian]{
+                auto result=script(idx,policyCopy,ru);
+                *reportOut=result;
+                return result!=L"WSL offline"&&result!=L"Backup failed"&&result!=L"Backup incomplete"&&result!=L"Check failed";
+            });
+            scriptReport=std::move(reportOut);
+        }else work=std::async(std::launch::async,launch,e);
     }
 }
 // Only lossless, per-user sources are transferable. No command lines enter the web view.
@@ -524,6 +662,17 @@ void nativeWrite(const J& j){
 void change(const J& j){
     auto op=j.at("op").get<string>();
     if(op=="stop"){cancelled=true;return;}
+    if(op=="pause"||op=="resume"){
+        require(running&&custom()&&!cancelled);
+        auto now=GetTickCount64();
+        if(op=="pause"&&!graphOps::paused){graphOps::paused=true;graphOps::pauseStart=now;}
+        if(op=="resume"&&graphOps::paused){
+            auto delta=now-graphOps::pauseStart;
+            dueAt+=std::min(delta,now>dueAt?now-dueAt:delta);deadline+=delta;
+            graphOps::paused=false;
+        }
+        sync();return;
+    }
     if(running||job.valid()||center::task.valid()||((op=="approval"||op=="native"||op=="disable"||op=="transfer"||op=="restore"||op=="task")&&startupJob.valid())||busyRuntime()||operation.valid())return notice(tr(L"Busy",L"Занято"));
     if(op=="save"){save(j);return;}
     if(op=="hook"){applyHook(j);return;}

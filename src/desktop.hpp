@@ -8,7 +8,7 @@ struct Surface {
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> web;
     bool ready=false,failed=false,freeze=false;
-    int targetPage=-1,view=1;
+    int targetPage=-1,view=1,wslPanel=-1;
     wstring focus,initialUrl;
     string webRuntime;
     std::deque<J> inbox;
@@ -40,6 +40,13 @@ std::map<wstring,std::set<string>> unitCatalog;
 std::future<J> catalogJob,startupJob,scmJob,infoJob;
 ULONGLONG nextScm{};
 bool loginHandled=false,firstWindows=true;
+// Match the dashboard subpages. The terminal has its own stream, Explorer only needs capacity.
+constexpr int linuxPeriod(int pageId,int subId,bool focused){
+    if(pageId==2&&subId==11)return 0;
+    if(pageId==6||(pageId==2&&subId==4))return 30000;
+    if(pageId<2)return 5000;
+    return pageId<=3||(pageId==5&&focused)?10000:0;
+}
 ULONGLONG nextMetrics{},nextLinux{},nextInfo{},nextRule{};
 std::future<J> snapshot,linuxScan,serviceScan;
 std::shared_ptr<Sampler> sampler;
@@ -240,16 +247,85 @@ namespace updates {std::array<int,3> version(const string&);}
 #include "equipment.hpp"
 #include "terminal.hpp"
 #include "workspace.hpp"
+// The per-user sequence retains its original storage and transfer metadata.
+// Only login events participate. No other rule or event is reordered.
+std::vector<int> loginOrder(const J& entries){
+    std::vector<int> before,after;
+    int pos=0;
+    for(const auto& row:entries){
+        if(row.is_object()&&row.contains("t")&&row.at("t")==0)
+            (row.contains("beforeQueue")&&row.at("beforeQueue")==true?before:after).push_back(pos);
+        ++pos;
+    }
+    before.push_back(-1);
+    before.insert(before.end(),after.begin(),after.end());
+    return before;
+}
+J reorderLogin(const J& base,const J& order){
+    auto slots=loginOrder(base);
+    if(!order.is_array()||order.size()!=slots.size())throw std::runtime_error("order");
+    std::sort(slots.begin(),slots.end());
+    std::set<int> remaining(slots.begin(),slots.end());
+    J updated=base;
+    size_t dst=1;
+    bool before=true;
+    for(auto& n:order){
+        if(!n.is_number_integer()||n< -1||n>=int(base.size())||!remaining.erase(n.get<int>()))throw std::runtime_error("index");
+        if(n==-1){before=false;continue;}
+        auto row=base.at(n.get<size_t>());
+        if(before)row["beforeQueue"]=true;else row.erase("beforeQueue");
+        updated.at(slots.at(dst++))=std::move(row);
+    }
+    return updated;
+}
+// Insert in reverse at the front so unrelated events cannot split the sign-in batch.
+void enqueueLogin(const std::set<int>& due,bool ready){
+    auto order=loginOrder(rules);
+    for(auto it=order.rbegin();it!=order.rend();++it){
+        if(*it==-1){
+            if(!flow::started&&ready){
+                flow::started=true;
+                if(!flow::steps.empty())queue.push_front({nullptr,-1});
+            }
+        }else if(due.contains(*it))queue.push_front({rules.at(*it),0});
+    }
+}
+void saveLoginOrder(const J& request){
+    if(flow::running||std::any_of(queue.begin(),queue.end(),[](auto& entry){
+        return entry.second==-1||entry.first.value("t",-1)==0;
+    }))return notice(tr(L"Wait for sign-in actions to finish",L"Дождитесь завершения действий при входе"));
+    if(request.at("base")!=rules||load(ruleKey,J::array())!=rules)throw std::runtime_error("changed");
+    auto list=reorderLogin(rules,request.at("order"));
+    if(list.dump().size()>150000)throw std::runtime_error("order");
+    if(list==rules){sync();return;}
+    auto data=dump(list);
+    storeText(ruleKey,data);
+    if(stored(ruleKey)!=data)throw std::runtime_error("save");
+    rules=std::move(list);
+    record(L"Pulse",tr(L"Sign-in order saved for next sign-in",L"Порядок сохранён для следующего входа"));
+    sync();
+}
 void schedule(ULONGLONG now){
-    if(rules.empty()||IsUserAnAdmin())return;
+    if(IsUserAnAdmin())return;
     bool wslReady=inventory.known&&initialized&&schedulesKnown;
+    const bool login=firstWindows&&signInSession;
+    // Allow time for WSL inventory, but do not hold Windows workflows indefinitely.
+    static const ULONGLONG grace=now+15000;
+    if(login&&!wslReady&&now<grace)return;
+    if(signInSession&&!flow::started&&!firstWindows&&initialized&&schedulesKnown){
+        flow::started=true;
+        if(!flow::steps.empty())queue.push_back({nullptr,-1});
+    }
+    if(!login&&rules.empty()&&queue.empty())return;
     if(done(serviceScan)){unitStates=serviceScan.get().get<std::map<string,int>>();}
     if(now>=nextRule){
         nextRule=now+3000;
         SYSTEMTIME tm;GetLocalTime(&tm);
         auto minute=std::format("{:02}:{:02}",tm.wHour,tm.wMinute);
         J check=J::array();
-        for(auto& r:rules){
+        std::set<int> due;
+        for(size_t ruleIndex=0;ruleIndex<rules.size();++ruleIndex){
+            auto& r=rules.at(ruleIndex);
             if(!validRule(r)||!r["on"].get<bool>()||!modes::enabled("r",r))continue;
             bool win=r.value("windows",false),first=win?firstWindows:initial;
             auto m=wide(r["machine"]);if(!win&&(!wslReady||!available(m)))continue;
@@ -260,8 +336,10 @@ void schedule(ULONGLONG now){
             bool fired=eventMatches(r,state,first&&signInSession,woke,up,
                 r["t"]==4&&appRunning(wide(r.value("triggerApp",r.value("app","")))),sample.memory,
                 up&&unitStates.contains(ruleId)?unitStates[ruleId]:-1,minute,now);
-            if(fired&&queue.size()<32)queue.push_back({r,0});
+            if(fired&&login&&r.at("t")==0)due.insert(int(ruleIndex));
+            else if(fired&&queue.size()<64)queue.push_back({r,0});
         }
+        if(login)enqueueLogin(due,initialized&&schedulesKnown);
         if(!check.empty()&&!serviceScan.valid())serviceScan=std::async(std::launch::async,[check](){
             J states=J::object();for(auto& r:check)states[r.dump()]=activeState(r);return states;
         });
@@ -270,6 +348,7 @@ void schedule(ULONGLONG now){
     if(queue.empty()||job.valid()||busyRuntime()||unitBusy()||operation.valid())return;
     if(flow::running)return;
     auto [r,index]=queue.front();queue.pop_front();
+    if(index==-1){flow::start(now);return;}
     if(std::find(rules.begin(),rules.end(),r)==rules.end()||!modes::enabled("r",r))return;
     if(r.contains("graph")){
         bool ok=flow::beginChain(r,now);
@@ -424,15 +503,17 @@ void poll(){
                 snapshot=std::async(std::launch::async,[s=sampler,pageId=view]{auto data=s->read(pageId==1);data["view"]=pageId;return data;});
             }
         }
-        if(mainActive&&(view<=3||view==6||(view==5&&!primary.focus.empty()))&&now>=nextLinux&&!linuxScan.valid()&&inventory.known&&!busyRuntime()&&!job.valid()&&!center::task.valid()){
-            nextLinux=now+(view==6?30000:view<2?5000:10000);
+        const int period=linuxPeriod(view,primary.wslPanel,!primary.focus.empty());
+        if(mainActive&&period&&now>=nextLinux&&!linuxScan.valid()&&inventory.known&&!busyRuntime()&&!job.valid()&&!center::task.valid()){
+            nextLinux=now+period;
+            bool diskOnly=view==2&&primary.wslPanel==4;
             auto names=inventory.entries;
             bool info=now>=nextInfo;
             if(info)nextInfo=now+30000;
-            linuxScan=std::async(std::launch::async,[names,info,tab=view,machine=primary.focus]{
+            linuxScan=std::async(std::launch::async,[names,info,diskOnly,tab=view,machine=primary.focus]{
                 J a=J::array();
                 for(auto& d:names)if(d.running&&eligible(d.name)&&(tab<2||tab==6||d.name==machine))
-                    a.push_back(tab==6?startupUnits(d.name):linuxData(d.name,info,info&&tab==2));
+                    a.push_back(diskOnly?diskUsage(d.name):tab==6?startupUnits(d.name):linuxData(d.name,info,info&&tab==2));
                 return a;
             });
         }
@@ -456,6 +537,14 @@ void editRules(const J& request){
                 details+=L"\n"+summary(r);
                 for(auto& step:r.at("graph"))if(step.at("on")==true){
                     if(step.at("machine")!=""&&!available(wide(step.at("machine"))))throw std::runtime_error("target");
+                    if(flow::graphOps::group(step.at("kind"))){
+                        for(auto& part:step.at("parts"))for(auto& node:part.at("graph")){
+                            if(node.at("on")==true&&node.at("machine")!=""&&!available(wide(node.at("machine"))))
+                                throw std::runtime_error("nested target");
+                        }
+                    }
+                    if(step.at("kind")=="builtin")
+                        details+=L"\n"+wstring(std::array{L"Health check",L"Backup /home",L"Listening ports"}[step.at("script").get<int>()]);
                     details+=L"\n"+wide(step.at("kind"))+L" · "+wide(step.at("machine"))+L" · "+wide(step.at("name"))+L" "+wide(step.at("args"));
                 }
                 if(!approve(details))return;
@@ -503,7 +592,9 @@ void Surface::dispatch(const J& j){
     if(type=="view"){
         int next=std::clamp(j.at("page").get<int>(),0,9);
         bool changed=next!=view;
-        if(next!=view||m!=focus)nextScm=nextMetrics=nextLinux=nextInfo=0;
+        int nextPanel=next==2?j.value("wslPanel",-1):-1;
+        if(next!=view||m!=focus||nextPanel!=wslPanel)nextScm=nextMetrics=nextLinux=nextInfo=0;
+        wslPanel=nextPanel;
         view=next;
         int tile=j.value("tile",-1);
         previewTile=view==4&&tile>=0&&tile<6?tile:-1;
@@ -597,7 +688,8 @@ void Surface::dispatch(const J& j){
             }
             break;
         }
-    }else if(type=="rules")editRules(j);
+    }else if(type=="loginOrder")saveLoginOrder(j);
+    else if(type=="rules")editRules(j);
     else if(type=="lang"){if(russian!=j.at("ru").get<bool>())command(Language);}
     else if(type=="widget")command(Widget);
     else if(type=="login")setupAction(AccountInfo);

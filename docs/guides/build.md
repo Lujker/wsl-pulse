@@ -16,6 +16,7 @@ build\widget.exe --migration-test
 node tests/agent.js
 node tests/dashboard.js
 node tests/workspace.js
+node tests/board.js
 py -3 tests/linux_hooks.py
 ```
 

@@ -20,7 +20,43 @@ In **Services**, select a Windows service to request start or stop or change its
 
 In **Settings → MCP**, start with **Summary only**. Copy **Show JSON** into your trusted client to use `WslPulse.exe --mcp` over stdio. The summary includes aggregate memory, profile options, rule types and startup order. A client may forward data to its provider. The configuration contains your local path. Keep it private.
 
-**Summary and drafts** allows a single proposal for a profile, Windows notification rule, wait or notification block. Review it in Pulse, save through the editor, then dismiss the proposal. The agent cannot run commands or apply a draft. MCP defaults to off and is unavailable when elevated.
+**Summary and drafts** allows a single proposal for a profile, Windows notification rule, wait or notification block, or a full workflow. Review it in Pulse, save through the editor, then dismiss the proposal. The agent cannot run commands or apply a draft. MCP defaults to off and is unavailable when elevated.
+
+Use `pulse_propose_workflow` with the current `pulse_summary` revision and a unique request ID. Review opens a disabled draft. Use zero-based indices for the entry and both outputs. Set `okTo` to -1 to end or omit `failTo` to stop on failure. The tool accepts `wait`, `note`, `distro`, `unit`, `service`, `log`, `probe`, `compare`, `logic`, `branch`, `sub`, `parallel` and `repeat` nodes. Choose apps, scripts and arguments locally in Pulse. Example arguments follow.
+
+```json
+{
+  "name": "Network after resume",
+  "revision": "<pulse_summary.revision>",
+  "requestId": "review-01",
+  "trigger": "resume",
+  "startAt": 0,
+  "steps": [
+    {
+      "kind": "wait",
+      "name": "Network",
+      "gate": "net",
+      "timeout": 60,
+      "okTo": 1,
+      "failTo": 2
+    },
+    {
+      "kind": "note",
+      "name": "Online",
+      "okTo": -1
+    },
+    {
+      "kind": "note",
+      "name": "Offline",
+      "okTo": -1
+    }
+  ]
+}
+```
+
+In 1.11.0 **Summary and drafts** also enables `pulse_inspect_workflow`. Pass the current revision and a zero-based rule index to inspect wiring, step kinds and timing without private names, paths, arguments or message text. To propose replacement of an existing workflow, include its `index` and a complete new workflow. The user reviews the replacement before saving. It starts disabled.
+
+Use `probe` with `sensor` and `out` to name a value. A `compare` node takes `arg`, `op` (gt, ge, lt, le, eq or ne), integer `value` and boolean output name `out`. A `branch` follows `okTo` for true and `failTo` for false. Set `format` to true for substitutions in `note` and `log`. For composition, `parts` contains saved rule indices. See [Workflow canvas](automation.md) for limits.
 
 ## Privacy and integration
 

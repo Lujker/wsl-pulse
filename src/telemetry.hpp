@@ -188,9 +188,35 @@ inline J startupUnits(const wstring& name){
     }
     return result;
 }
+inline void setDiskUsage(J& out,const Output& usage){
+    if(usage&&usage->size()>1){
+        std::wistringstream in(usage->back());wstring dev;double total{},used{};
+        if(in>>dev>>total>>used){out["usedMB"]=used/1024.;out["totalMB"]=total/1024.;}
+    }
+}
+inline J diskUsage(const wstring& name){
+    J out={{"machine",utf(name)},{"diskOnly",true}};
+    if(eligible(name)&&runningNow(name))
+        setDiskUsage(out,capture(systemFile(L"wsl.exe"),prefix(name)+L"df -Pk /",true,true,5500));
+    return out;
+}
+inline void parseCounters(J& out,const std::vector<wstring>& lines){
+    double total=0;
+    for(auto& line:lines){
+        std::wistringstream in(line);wstring nic;double rx{},tx{},ignore{};
+        if(!(in>>nic>>rx))continue;
+        if(!nic.empty()&&nic.front()>=L'0'&&nic.front()<=L'9'&&nic.find(L':')==wstring::npos){
+            out["uptime"]=wcstoul(nic.c_str(),nullptr,10);continue;
+        }
+        if(nic==L"lo:"||!nic.ends_with(L":"))continue;
+        for(int i=0;i<7;i++)in>>ignore;
+        if(in>>tx)total+=rx+tx;
+    }
+    out["bytes"]=total;
+}
 inline J linuxData(const wstring& name,bool wantUnits,bool wantInfo) {
     J out={{"machine",utf(name)},{"procs",J::array()}};
-    if(!eligible(name)||!runningNow(name))return out;
+    if(!eligible(name))return out;
     auto exe=systemFile(L"wsl.exe");
     auto probe=[&](const wstring& args)->Output{
         if(!runningNow(name))return {};
@@ -206,25 +232,10 @@ inline J linuxData(const wstring& name,bool wantUnits,bool wantInfo) {
         if(comm.empty())continue;
         out["procs"].push_back({{"pid",pid},{"ppid",ppid},{"user",utf(owner)},{"token",utf(token)},{"exe",utf(comm)},{"mem",rss/1024.},{"cpu",cpu}});
     }
-    if(auto traffic=probe(L"cat /proc/net/dev")){
-        double total=0;
-        for(auto& line:*traffic){
-            std::wistringstream in(line);wstring nic;double rx{},tx{},ignore{};
-            if(!(in>>nic>>rx)||nic==L"lo:"||!nic.ends_with(L":"))continue;
-            for(int i=0;i<7;i++)in>>ignore;
-            if(in>>tx)total+=rx+tx;
-        }
-        out["bytes"]=total;
-    }
-    auto uptime=probe(L"cat /proc/uptime");
-    if(uptime&&!uptime->empty())out["uptime"]=wcstoul(uptime->front().c_str(),nullptr,10);
+    if(auto counters=probe(L"cat /proc/net/dev /proc/uptime"))parseCounters(out,*counters);
     if(wantUnits)out.update(startupUnits(name));
     if(wantInfo){
-        auto usage=probe(L"df -Pk /");
-        if(usage&&usage->size()>1){
-            std::wistringstream in(usage->back());wstring dev;double total{},used{};
-            if(in>>dev>>total>>used){out["usedMB"]=used/1024.;out["totalMB"]=total/1024.;}
-        }
+        setDiskUsage(out,probe(L"df -Pk /"));
         out["kernel"]=linesJson(probe(L"uname -r"));
         out["ip"]=linesJson(probe(L"hostname -I"));
         out["ports"]=linesJson(probe(L"ss -H -lntu"));

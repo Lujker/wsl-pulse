@@ -16,7 +16,9 @@ Windows 10/11 x64 · Microsoft Edge WebView2 Runtime · English and Russian. Dow
 
 Already using Pulse? Open **About → WSL Pulse updates**. If you use the optional service, [refresh its permissions](docs/guides/install.md) after installation.
 
-[![Storage and an interactive terminal in Ubuntu with sample files](docs/explorer.png)](docs/explorer.png)
+**[New in 1.11.0](https://github.com/Lujker/wsl-pulse/releases/tag/v1.11.0)** · Connect actions on a canvas, test both branches with sample data, then place the workflow before or after your Pulse startup queue.
+
+[![Simulating a CPU threshold on the workflow canvas](docs/workflow.png)](docs/guides/automation.md)
 
 ## Guides
 

@@ -13,11 +13,42 @@ assert.equal(child.status,0,child.stderr)
 const res=child.stdout.trim().split('\n').map(line=>JSON.parse(line))
 assert.deepEqual(res.map(j=>j.id),[1,2,3,4,5])
 assert.equal(res[0].result.protocolVersion,'2025-11-25')
-assert.equal(res[1].result.tools.length,4)
+assert.equal(res[1].result.tools.length,6)
+assert.equal(res[1].result.tools.at(-2).name,'pulse_propose_workflow')
 const summary=JSON.parse(res[2].result.content[0].text)
 assert.ok(summary.revision&&summary.profiles.length===6)
 assert.deepEqual(summary.profiles.map(p=>p.preset),['Original','Work','Development','Gaming','Eco','Night'])
 assert.equal(summary.profiles[3].index,3)
 assert.equal(res[3].result.isError,true)
 assert.deepEqual(res[4].result,{})
-console.log('MCP stdio transport passed')
+// Replay the documented branch through the isolated stdio fixture.
+const example=JSON.parse(require('node:fs').readFileSync('docs/guides/access.md','utf8').split('```json')[1].split('```')[0])
+example.revision=summary.revision
+const submit=rpc('tools/call',6,{name:'pulse_propose_workflow',arguments:example})
+const roundTrip=spawnSync('build/widget.exe',['--test-stdio'],{input:[...requests.slice(0,2),submit,submit,requests[3]].map(j=>JSON.stringify(j)+'\n').join(''),encoding:'utf8',timeout:15000})
+assert.equal(roundTrip.status,0,roundTrip.stderr)
+const [,proposal,repeat,after]=roundTrip.stdout.trim().split('\n').map(line=>JSON.parse(line).result)
+const draft=JSON.parse(proposal.content[0].text)
+assert.ok(draft.queued&&!draft.applied)
+assert.equal(repeat.isError,true)
+const state=JSON.parse(after.content[0].text)
+assert.equal(state.draftPending,true)
+assert.equal(state.revision,summary.revision)
+assert.deepEqual(state.rules,summary.rules)
+const advanced={...example,requestId:'typed-1',steps:[
+ {kind:'probe',name:'CPU',sensor:'cpu',out:'load',okTo:1},
+ {kind:'compare',name:'High',arg:'load',value:60,op:'ge',out:'high',okTo:2},
+ {kind:'branch',name:'Route',arg:'high',okTo:3,failTo:4},
+ {kind:'note',name:'CPU {load}%',format:true,okTo:-1},
+ {kind:'log',name:'CPU {load}%',format:true,okTo:-1}
+]}
+const attempt=arg=>{
+ const input=[...requests.slice(0,2),rpc('tools/call',7,{name:'pulse_propose_workflow',arguments:arg})].map(j=>JSON.stringify(j)+'\n').join('')
+ const result=spawnSync('build/widget.exe',['--test-stdio'],{input,encoding:'utf8',timeout:15000})
+ assert.equal(result.status,0,result.stderr)
+ return JSON.parse(result.stdout.trim().split('\n').at(-1)).result
+}
+assert.equal(JSON.parse(attempt(advanced).content[0].text).queued,true)
+advanced.steps[2].arg='load'
+assert.equal(attempt(advanced).isError,true)
+console.log('MCP stdio, disabled proposal, typed branch and invalid input rejection passed')
