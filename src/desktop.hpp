@@ -110,6 +110,7 @@ void layout(const J& j){
     else return;
     prefs.save();dismiss();locateStrip();drawStrip();
 }
+J canvasState();
 J configuration(){
     J machines=J::array();
     if(inventory.known)for(auto& d:inventory.entries){
@@ -136,6 +137,7 @@ J configuration(){
         {"login",utf(autoLoginSetting())},{"pulse",link.state==LinkState::Owned},{"history",linesJson(lines(stored(L"StartupHistory")))},
         {"rules",rules},{"held",pausedIds},{"selected",utf(selected)},{"pressure",sample.memory}};
     out["flow"]=flow::config();out["parked"]=J::array();for(auto& x:flow::parked)out["parked"].push_back(x.at("id"));
+    out["canvasState"]=canvasState();
     out["layout"]=options();out["startup"]=startup;out["profile"]=profile;out["profileName"]=utf(stored(L"ManagedDistribution"));
     for(auto& line:report)out["report"].push_back(utf(line));
     return out;
@@ -232,12 +234,31 @@ void balloon(const wstring& text){
 template<class T> bool done(std::future<T>& f){return f.valid()&&f.wait_for(std::chrono::milliseconds(0))==std::future_status::ready;}
 #include "center.hpp"
 bool allowStep(const J&);
+namespace modes {
+string token(const string&,const J&);
+bool enabled(const string&,const J&);
+bool machineEnabled(const Policy&);
+}
 bool deferStep(ULONGLONG,const J&);
 #include "sequence.hpp"
 namespace updates {std::array<int,3> version(const string&);}
 #include "first_run.hpp"
 #include "library.hpp"
 #include "modes.hpp"
+J canvasState(){
+    J cfg={{"rules",J::array()},{"hosts",J::array()},{"queue",J::array()},
+        {"draft",!stored(L"AgentDraft.v1").empty()&&setting(L"AgentAccess.v1",0)==2},{"profile",utf(modes::title(modes::active()))}};
+    for(auto& r:rules){
+        try{cfg["rules"].push_back({{"id",flow::routeKey(r)},{"allowed",validRule(r)&&modes::enabled("r",r)}});}
+        catch(...){cfg["rules"].push_back({{"allowed",false}});}
+    }
+    for(auto& e:flow::steps){
+        try{cfg["queue"].push_back(allowStep(e));}catch(...){cfg["queue"].push_back(false);}
+    }
+    for(auto& d:inventory.entries)if(available(d.name)&&!modes::machineEnabled(runtimes.at(d.name).config))
+        cfg["hosts"].push_back(utf(d.name));
+    return cfg;
+}
 #include "agent.hpp"
 #include "timeline.hpp"
 #include "updates.hpp"
@@ -279,11 +300,11 @@ J reorderLogin(const J& base,const J& order){
     return updated;
 }
 // Insert in reverse at the front so unrelated events cannot split the sign-in batch.
-void enqueueLogin(const std::set<int>& due,bool ready){
+void enqueueLogin(const std::set<int>& due,bool queueReady){
     auto order=loginOrder(rules);
     for(auto it=order.rbegin();it!=order.rend();++it){
         if(*it==-1){
-            if(!flow::started&&ready){
+            if(!flow::started&&queueReady){
                 flow::started=true;
                 if(!flow::steps.empty())queue.push_front({nullptr,-1});
             }
@@ -440,11 +461,15 @@ void runStartup(ULONGLONG now){
             (launchApp(path)?tr(L" · Started",L" · Запущено"):tr(L" · Failed",L" · Ошибка")));
     }
 }
-bool editProfile(const wstring& m,const J& j){
+bool editProfile(const wstring& m,const J& j,Policy* candidate=nullptr){
     if(!controllable(m))return false;
     auto& rt=runtimes.at(m);auto p=rt.config;
     auto source=stored(L"Runtime/"+m);
     if((!source.empty()&&source!=p.encode())||j.at("revision")!=utf(p.encode()))return false;
+    if(candidate){
+        p.keep=j.at("keep").get<bool>();p.login=j.at("login").get<bool>();
+        if(p.login&&!rt.config.login&&LoginLink{}.state!=LinkState::Owned)return false;
+    }
     p.delay=j.at("delay");p.recover=p.keep&&j.at("recover").get<bool>();
     auto& list=j.at("plan");if(!list.is_array()||list.size()>profileLimit)return false;
     std::set<string> seen;wstring additions;
@@ -459,6 +484,7 @@ bool editProfile(const wstring& m,const J& j){
         }
         parsed.front().optional=item.at("optional").get<bool>();p.services.push_back(parsed.front());
     }
+    if(candidate){*candidate=p;return p.valid();}
     if(!p.valid()||(!additions.empty()&&!approve(m+tr(L"\nAdd to startup? System units run as Linux root.",L"\nДобавить в автозапуск? Системные службы запускаются от root.")+additions)))return false;
     if(stored(L"Runtime/"+m)!=source||!p.save())return false;
     rt.config=p;record(m,tr(L"Startup updated",L"Автозапуск обновлён"));return true;
@@ -519,7 +545,17 @@ void poll(){
         }
     } catch(...){notice(L"Data unavailable");}
 }
-void editRules(const J& request){
+void describeSteps(wstring& details,const J& nodes,int depth=0){
+    for(auto& step:nodes)if(step.at("on")==true){
+        if(step.at("machine")!=""&&!available(wide(step.at("machine"))))throw std::runtime_error("target");
+        details+=L"\n"+wstring(size_t(depth)*3,L' ')+wide(step.at("kind"))+L" · "+wide(step.at("machine"))+L" · "+wide(step.at("name"))+L" "+wide(step.at("args"));
+        if(step.at("kind")=="builtin")
+            details+=L" · "+wstring(std::array{L"Health check",L"Backup /home",L"Listening ports"}[step.at("script").get<int>()]);
+        if(flow::graphOps::group(step.at("kind")))for(auto& part:step.at("parts"))
+            describeSteps(details,part.at("graph"),depth+1);
+    }
+}
+void editRules(const J& request,wstring* preview=nullptr){
     auto list=request.at("rules");
     if(request.contains("base")&&request.at("base")!=rules)throw std::runtime_error("changed");
     if(!list.is_array()||list.size()>64||list.dump().size()>150000||load(ruleKey,J::array())!=rules)throw std::runtime_error("rules");
@@ -535,19 +571,11 @@ void editRules(const J& request){
             if(r.at("on")==true){
                 wstring details=tr(L"Enable workflow with the following actions?",L"Включить цепочку с этими действиями?");
                 details+=L"\n"+summary(r);
-                for(auto& step:r.at("graph"))if(step.at("on")==true){
-                    if(step.at("machine")!=""&&!available(wide(step.at("machine"))))throw std::runtime_error("target");
-                    if(flow::graphOps::group(step.at("kind"))){
-                        for(auto& part:step.at("parts"))for(auto& node:part.at("graph")){
-                            if(node.at("on")==true&&node.at("machine")!=""&&!available(wide(node.at("machine"))))
-                                throw std::runtime_error("nested target");
-                        }
-                    }
-                    if(step.at("kind")=="builtin")
-                        details+=L"\n"+wstring(std::array{L"Health check",L"Backup /home",L"Listening ports"}[step.at("script").get<int>()]);
-                    details+=L"\n"+wide(step.at("kind"))+L" · "+wide(step.at("machine"))+L" · "+wide(step.at("name"))+L" "+wide(step.at("args"));
-                }
-                if(!approve(details))return;
+                if(r.at("t")==0)details+=tr(L" · Runs at Windows sign-in",L" · Запуск при входе в Windows");
+                if(r.at("t")==7)details+=tr(L" · Manual only",L" · Только вручную");
+                describeSteps(details,r.at("graph"));
+                if(preview)*preview+=L"\n"+details;
+                else if(!approve(details))return;
             }
             continue;
         }
@@ -562,15 +590,25 @@ void editRules(const J& request){
                 if(a==1)prompt+=L" · "+wide(r["unit"]);
                 if(a==4)prompt+=L" · "+wstring(std::array{L"Health check",L"Backup /home",L"Listening ports"}[r["script"].get<int>()]);
             }
-            if(!approve(prompt))return;
+            if(preview)*preview+=L"\n"+prompt;
+            else if(!approve(prompt))return;
         }
     }
+    if(preview)return;
     auto data=dump(list);storeText(ruleKey,data);
     if(stored(ruleKey)!=data)throw std::runtime_error("save");
     rules=list;initial=false;nextRule=0;record(L"Rules",tr(L"Saved",L"Сохранено"));
 }
+#include "studio.hpp"
 void Surface::dispatch(const J& j){
     string type=j.at("cmd");auto m=wide(j.value("machine",""));
+    if(type=="studioLoad"){send({{"studio",studio::layout()}});return;}
+    if(type=="studio"){
+        try{studio::apply(j);send({{"studioResult",true},{"studio",studio::layout()},{"config",configuration()}});}
+        catch(const Prompt&){throw;}
+        catch(...){send({{"studioResult",false},{"config",configuration()}});}
+        return;
+    }
     if(type=="ready"){
         ready=true;
         send({{"version",PULSE_VERSION},{"webRuntime",webRuntime},{"center",center::state()},{"exports",load(L"Exports.v1",J::array())},{"init",load(L"Desktop.v1",J::object())},{"page",targetPage},{"pinned",pinned},{"startupPage",targetPage==3},{"config",configuration()}});
@@ -688,6 +726,29 @@ void Surface::dispatch(const J& j){
             }
             break;
         }
+    }else if(type=="runManual"){
+        const auto index=j.at("index").get<size_t>();
+        if(index>=rules.size()||rules.at(index)!=j.at("rule")||rules!=load(ruleKey,J::array()))
+            return notice(tr(L"Workflow changed",L"Сценарий изменился"));
+        auto candidate=rules.at(index);
+        // dispatch owns busy during both the initial request and its confirmed replay.
+        if(candidate.at("t")!=7||candidate.at("on")!=true||!flow::validChain(candidate)||
+           !modes::enabled("r",candidate)||flow::running||job.valid()||flow::work.valid()||workspace::work.valid()||
+           admin::waiting||center::task.valid()||busyRuntime()||unitBusy()||operation.valid()||IsUserAnAdmin())
+            return notice(tr(L"Check the workflow, profile and running actions",L"Проверьте сценарий, профиль и выполняющиеся действия"));
+        auto prompt=wstring(tr(L"Run once?",L"Выполнить один раз?"))+L"\n"+summary(candidate);
+        describeSteps(prompt,candidate.at("graph"));
+        if(!approve(prompt))return;
+        if(load(ruleKey,J::array())!=rules||index>=rules.size()||rules.at(index)!=candidate||
+           !modes::enabled("r",candidate)||!flow::beginChain(candidate,GetTickCount64()))
+            return notice(tr(L"Cannot start workflow",L"Не удалось запустить сценарий"));
+        if(j.contains("breaks")&&j.at("breaks").is_array()&&j.at("breaks").size()<=100){
+            for(auto& point:j.at("breaks"))if(point.is_string()&&point.get<string>().size()<25)flow::stops.insert(point.get<string>());
+            if(flow::running&&flow::stops.contains(flow::location(flow::cursor))){
+                flow::graphOps::paused=true;flow::graphOps::pauseStart=GetTickCount64();
+            }
+        }
+        recordEvent(L"Pulse",summary(candidate)+tr(L" · Manual start",L" · Запуск вручную"));sync();
     }else if(type=="loginOrder")saveLoginOrder(j);
     else if(type=="rules")editRules(j);
     else if(type=="lang"){if(russian!=j.at("ru").get<bool>())command(Language);}
@@ -846,8 +907,9 @@ LRESULT Surface::message(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                             accepted=challenge;
                             request=std::move(original);
                             dispatch(request);
-                        }else sync();
-                    }else notice(tr(L"Confirmation expired",L"Время подтверждения истекло"));
+                        }else if(original.value("cmd","")=="studio")send({{"studioResult",false}});
+                        else sync();
+                    }else {send({{"studioResult",false}});notice(tr(L"Confirmation expired",L"Время подтверждения истекло"));}
                 }else dispatch(request);
             }catch(const Prompt& prompt){
                 // Keep the validated request in the host. A reply can only replay that request once.
@@ -924,6 +986,7 @@ HRESULT Surface::attach(HWND h,ICoreWebView2Controller* c){
     auto at=html.find(L"</head>");
     if(at==wstring::npos)return E_FAIL;
     html.insert(at,L"<style>"+resourceText(108)+L"</style><script>\n"+resourceText(106)+L"\n"+resourceText(107)+L"\n</script>");
+    html.insert(at,L"<script>\n"+resourceText(111)+L"\n</script>");
     return web->NavigateToString(html.c_str());
 }
 bool Surface::show(int target){

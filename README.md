@@ -16,9 +16,9 @@ Windows 10/11 x64 · Microsoft Edge WebView2 Runtime · English and Russian. Dow
 
 Already using Pulse? Open **About → WSL Pulse updates**. If you use the optional service, [refresh its permissions](docs/guides/install.md) after installation.
 
-**[New in 1.11.0](https://github.com/Lujker/wsl-pulse/releases/tag/v1.11.0)** · Connect actions on a canvas, test both branches with sample data, then place the workflow before or after your Pulse startup queue.
+**[New in 1.12.2](https://github.com/Lujker/wsl-pulse/releases/tag/v1.12.2)** · See Windows, the Pulse queue and each distribution on one board. Expand a group, connect steps and simulate the route before applying changes.
 
-[![Simulating a CPU threshold on the workflow canvas](docs/workflow.png)](docs/guides/automation.md)
+[![Automation board with Windows, Ubuntu and the component library](docs/board.png)](docs/guides/automation.md)
 
 ## Guides
 

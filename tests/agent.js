@@ -13,8 +13,8 @@ assert.equal(child.status,0,child.stderr)
 const res=child.stdout.trim().split('\n').map(line=>JSON.parse(line))
 assert.deepEqual(res.map(j=>j.id),[1,2,3,4,5])
 assert.equal(res[0].result.protocolVersion,'2025-11-25')
-assert.equal(res[1].result.tools.length,6)
-assert.equal(res[1].result.tools.at(-2).name,'pulse_propose_workflow')
+assert.equal(res[1].result.tools.length,8)
+assert.equal(res[1].result.tools.at(-4).name,'pulse_propose_workflow')
 const summary=JSON.parse(res[2].result.content[0].text)
 assert.ok(summary.revision&&summary.profiles.length===6)
 assert.deepEqual(summary.profiles.map(p=>p.preset),['Original','Work','Development','Gaming','Eco','Night'])
@@ -42,13 +42,27 @@ const advanced={...example,requestId:'typed-1',steps:[
  {kind:'note',name:'CPU {load}%',format:true,okTo:-1},
  {kind:'log',name:'CPU {load}%',format:true,okTo:-1}
 ]}
-const attempt=arg=>{
- const input=[...requests.slice(0,2),rpc('tools/call',7,{name:'pulse_propose_workflow',arguments:arg})].map(j=>JSON.stringify(j)+'\n').join('')
+const attempt=(arg,name='pulse_propose_workflow')=>{
+ const input=[...requests.slice(0,2),rpc('tools/call',7,{name,arguments:arg})].map(j=>JSON.stringify(j)+'\n').join('')
  const result=spawnSync('build/widget.exe',['--test-stdio'],{input,encoding:'utf8',timeout:15000})
  assert.equal(result.status,0,result.stderr)
  return JSON.parse(result.stdout.trim().split('\n').at(-1)).result
 }
 assert.equal(JSON.parse(attempt(advanced).content[0].text).queued,true)
+assert.equal(summary.canvas.manualTrigger,7)
+assert.equal(summary.canvas.contextStartsWorkflow,false)
+const manual={...advanced,trigger:'manual',folders:['AI','Services'],canvasHost:'Demo'}
+assert.equal(JSON.parse(attempt(manual).content[0].text).queued,true)
+assert.equal(attempt({...manual,folders:['a/b']}).isError,true)
+const wrap=steps=>[{kind:'sub',name:'Group',okTo:-1,parts:[{name:'Private name',startAt:0,steps}]}]
+const nested={...manual,steps:wrap(wrap(manual.steps))}
+const checked=JSON.parse(attempt(nested,'pulse_check_workflow').content[0].text)
+assert.equal(checked.valid,true);assert.equal(checked.queued,false)
+assert.equal(checked.steps[0].parts[0].steps[0].parts[0].steps.length,5)
+assert.ok(!JSON.stringify(checked).includes('Private name'))
+assert.equal(JSON.parse(attempt(nested).content[0].text).queued,true)
+assert.equal(attempt({...manual,steps:wrap(wrap(wrap(nested.steps)))}).isError,true)
+assert.equal(attempt({...manual,folders:['a','b','c','d','e']}).isError,true)
 advanced.steps[2].arg='load'
 assert.equal(attempt(advanced).isError,true)
 console.log('MCP stdio, disabled proposal, typed branch and invalid input rejection passed')

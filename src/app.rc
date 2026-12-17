@@ -28,6 +28,7 @@ BEGIN
 END
 
 101 RCDATA "src\\dashboard.html"
+111 RCDATA "src\\studio.js"
 102 RCDATA "src\\linux_hooks.py"
 104 RCDATA "src\\linux_inspect.py"
 105 RCDATA "src\\linux_storage.py"

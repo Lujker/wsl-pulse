@@ -14,7 +14,17 @@ string entry(const string& kind,const J& row){
     if(kind=="q")return token(kind,J::array({row.at("kind"),row.at("machine"),row.at("name"),row.at("args")}));
     if(kind=="a")return token(kind,row.at("path"));
     auto copy=row;copy.erase("on");copy.erase("beforeQueue");
-    if(copy.contains("graph"))copy.erase("board"); // Layout must not alter profile exclusions.
+    // Neither position nor visual grouping may reset profile exclusions.
+    if(copy.contains("graph")){
+        copy.erase("folders");copy.erase("canvasHost");copy.erase("canvasId");
+        auto stripLayout=[](auto& self,J& graph,int depth)->void{
+            graph.erase("board");
+            if(depth>=4)return;
+            for(auto& step:graph.at("graph"))if(step.contains("parts"))
+                for(auto& part:step.at("parts"))if(part.is_object()&&part.contains("graph"))self(self,part,depth+1);
+        };
+        stripLayout(stripLayout,copy,0);
+    }
     return token(kind,copy);
 }
 J defaults(){
@@ -327,7 +337,7 @@ void modeMenu(HMENU root){
     }
     AppendMenuW(list,MF_SEPARATOR,0,nullptr);
     AppendMenuW(list,MF_STRING,5030,tr(L"Edit profiles",L"Настроить профили"));
-    AppendMenuW(list,MF_STRING,5031,tr(L"Optimizer",L"Оптимизатор"));
+    AppendMenuW(list,MF_STRING,5031,tr(L"Optimizer",L"Оптимизация"));
     AppendMenuW(root,MF_POPUP,reinterpret_cast<UINT_PTR>(list),tr(L"Profiles",L"Профили"));
 }
 void chooseMode(int i){

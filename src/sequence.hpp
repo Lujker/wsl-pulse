@@ -7,7 +7,56 @@ J steps=load(seqKey,J::array());
 // Workflows run on the same executor, but never replace the approved sign-in sequence.
 J chain;
 bool custom(){return chain.is_object();}
-const J& planSteps(){return custom()?chain.at("graph"):steps;}
+// A subgraph borrows the parent executor. Only read-only computations and
+// messages may use worker lanes. Host actions always go through tick().
+struct Frame {size_t at;ULONGLONG entered,expires;};
+std::vector<Frame> stackPath;
+const J& planSteps(){
+    if(!custom())return steps;
+    auto* nodes=&chain.at("graph");
+    for(auto& frame:stackPath)nodes=&nodes->at(frame.at).at("parts").at(0).at("graph");
+    return *nodes;
+}
+std::string location(size_t position){
+    std::string path;
+    for(auto& f:stackPath)path+=std::to_string(f.at+1)+"/";
+    return path+std::to_string(position+1);
+}
+constexpr auto runsKey=L"CanvasRuns.v1";
+J recent=load(runsKey,J::array()),eventsInRun=J::array();
+ULONGLONG runAt{},enteredAt{};
+string runId;
+std::set<string> stops;
+bool singleStep=false;
+string routeKey(const J& item){
+    auto copy=item;
+    for(auto field:{"board","folders","canvasHost","beforeQueue","on"})copy.erase(field);
+    auto dropLayout=[](auto& self,J& parent,int depth)->void{
+        if(depth>=4||!parent.contains("graph"))return;
+        for(auto& child:parent.at("graph"))if(child.contains("parts"))
+            for(auto& part:child.at("parts"))if(part.is_object()){
+                part.erase("board");self(self,part,depth+1);
+            }
+    };
+    dropLayout(dropLayout,copy,0);
+    return modes::token("g",copy);
+}
+void openRun(ULONGLONG now){
+    stackPath.clear();stops.clear();singleStep=false;eventsInRun=J::array();
+    runAt=enteredAt=now;runId=custom()?routeKey(chain):modes::token("q",steps);
+}
+void mark(size_t index,const string& code,ULONGLONG now){
+    if(eventsInRun.size()<128)eventsInRun.push_back(J::array({location(index),code,now>=enteredAt?now-enteredAt:0}));
+}
+void closeRun(const string& code,ULONGLONG now){
+    if(runId.empty())return;
+    if(!recent.is_array())recent=J::array();
+    SYSTEMTIME tm{};GetLocalTime(&tm);
+    recent.push_back({{"id",runId},{"status",code},{"duration",now>=runAt?now-runAt:0},
+        {"time",std::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02}",tm.wYear,tm.wMonth,tm.wDay,tm.wHour,tm.wMinute,tm.wSecond)},{"events",eventsInRun}});
+    while(recent.size()>16||(!recent.empty()&&recent.dump().size()>22000))recent.erase(recent.begin());
+    storeText(runsKey,dump(recent));runId.clear();
+}
 
 size_t cursor{},lastSuccess{}; // One-based index for the readiness gate after a branch.
 bool running=false,started=false,waiting=false,cancelled=false;
@@ -20,7 +69,7 @@ bool threshold(const string&,int,int,ULONGLONG);
 bool availablePort(int);
 #include "workflow.hpp"
 J config(){
-    return {{"steps",steps},{"workflow",running&&custom()?chain.at("name"):J("")},{"running",running},{"index",cursor},{"result",utf(outcome)},{"trace",graphOps::traceLog},{"vars",graphOps::values},{"debugName",custom()?chain.at("name"):J("")},{"paused",graphOps::paused}};
+    return {{"runs",recent},{"current",location(cursor)},{"runId",runId},{"elapsed",running?GetTickCount64()-runAt:0},{"queueId",modes::token("q",steps)},{"steps",steps},{"workflow",running&&custom()?chain.at("name"):J("")},{"running",running},{"index",cursor},{"result",utf(outcome)},{"trace",graphOps::traceLog},{"vars",graphOps::values},{"debugName",custom()?chain.at("name"):J("")},{"paused",graphOps::paused}};
 }
 bool textOK(const string& s){return s.size()<=1024&&s.find('\0')==string::npos&&s.find_first_of("\r\n")==string::npos;}
 void sendMessage(const string& delivery,const string& text,const wstring& title){
@@ -76,7 +125,7 @@ bool write(const J& next){
     if(load(seqKey,J::array())!=next)return false;
     steps=next;return true;
 }
-void save(const J& j){
+void save(const J& j,wstring* preview=nullptr){
     require(!running&&steps==j.at("old"));
     auto list=j.at("steps");require(list.is_array()&&list.size()<=64&&list.dump().size()<=100000);
     J verified=J::array();wstring details;
@@ -96,6 +145,7 @@ void save(const J& j){
     }
     for(auto& before:steps)if(before.at("origin")!="")
         require(std::any_of(list.begin(),list.end(),[&](auto& x){return before.at("origin")==x.at("origin")&&x.at("name")==before.at("name");}));
+    if(preview){*preview+=L"\n"+wstring(tr(L"Sign-in sequence",L"Очередь входа"))+details;return;}
     if(!approve(tr(L"Save sign-in sequence?",L"Сохранить порядок запуска при входе?")+details))return;
     require(write(list));outcome.clear();record(L"Pulse",tr(L"Sequence saved",L"Очередь сохранена"));
 }
@@ -138,45 +188,63 @@ bool launch(const J& e){
     return activeState(q)==1||executePlan(m,service(q)).done==1;
 }
 // V1 workflows and the sign-in queue retain their implicit order. V2 has explicit ports.
-bool wired(){return custom()&&chain.at("v")==2;}
+bool wired(){return custom()&&(!stackPath.empty()||chain.at("v")==2);}
 size_t destination(const J& e,bool ok){
     if(!ok&&!e.contains("failTo"))return planSteps().size();
     int next=e.at(ok?"okTo":"failTo");
     return next<0?planSteps().size():size_t(next);
 }
+void complete(bool ok,ULONGLONG now,bool choseNo=false,string reason="");
+void finish(bool ok,ULONGLONG now,const string& reason){
+    if(!stackPath.empty()){
+        auto frame=stackPath.back();stackPath.pop_back();
+        cursor=frame.at;enteredAt=frame.entered;deadline=frame.expires;lastSuccess=0;
+        complete(ok,now,false,reason);return;
+    }
+    running=false;graphOps::paused=false;closeRun(reason,now);
+}
 void prepare(ULONGLONG now){
-    waiting=false;
+    waiting=false;enteredAt=now;
     while(cursor<planSteps().size()&&!allowStep(planSteps()[cursor])){
-        if(custom()&&planSteps()[cursor]["on"]==true){running=false;outcome=tr(L"Skipped by profile",L"Пропущено профилем");return;}
+        const bool excluded=planSteps()[cursor]["on"]==true;
+        mark(cursor,excluded?"profile":"disabled",now);
+        if(custom()&&excluded){outcome=tr(L"Skipped by profile",L"Пропущено профилем");finish(false,now,"profile");return;}
         cursor=wired()?destination(planSteps()[cursor],true):cursor+1;
     }
-    if(cursor>=planSteps().size()){running=false;return;}
+    if(cursor>=planSteps().size()){finish(true,now,"ok");return;}
     dueAt=now+1000ull*planSteps()[cursor].at("delay").get<int>();
-    deadline=dueAt+1000ull*planSteps()[cursor].at("timeout").get<int>();checkAt=dueAt;
+    deadline=dueAt+1000ull*planSteps()[cursor].at("timeout").get<int>();
+    if(!stackPath.empty())deadline=std::min(deadline,stackPath.back().expires);
+    checkAt=std::min(dueAt,deadline+1);
+    if(singleStep||stops.contains(location(cursor))){
+        graphOps::paused=true;graphOps::pauseStart=now;singleStep=false;
+    }
 }
-void complete(bool ok,ULONGLONG now,bool choseNo=false){
+void complete(bool ok,ULONGLONG now,bool choseNo,string reason){
     auto& e=planSteps().at(cursor);
     bool branch=e.at("kind")=="branch",decided=branch&&(ok||choseNo);
+    if(reason.empty())reason=decided?(ok?"yes":"no"):ok?"ok":"failed";
+    mark(cursor,reason,now);
     if(custom()){
         lastSuccess=ok||decided?cursor+1:0;
-        graphOps::trace(std::to_string(cursor+1),e.at("kind").get<string>()+(decided?(ok?" · true":" · false"):(ok?" · OK":" · ×")));
+        graphOps::trace(location(cursor),e.at("kind").get<string>()+" · "+reason);
     }
-    outcome=to_wstring(cursor+1)+L" · "+wide(e.at("kind"))+(decided?(ok?tr(L" · Yes",L" · Да"):tr(L" · No",L" · Нет")):ok?L" · OK":tr(L" · Failed or timed out",L" · Ошибка или тайм-аут"));
+    outcome=wide(location(cursor))+L" · "+wide(e.at("kind"))+(decided?(ok?tr(L" · Yes",L" · Да"):tr(L" · No",L" · Нет")):ok?L" · OK":tr(L" · Failed or timed out",L" · Ошибка или тайм-аут"));
     recordEvent(custom()?wide(chain.at("name")):tr(L"Pulse queue",L"Очередь Pulse"),outcome);
-    if(branch&&!decided){running=false;return;}
+    if(branch&&!decided){finish(false,now,reason);return;}
     if(wired()){
         auto next=destination(e,ok);
-        if(next>=planSteps().size()){running=false;return;}
+        if(next>=planSteps().size()){finish(ok||decided,now,ok||decided?"ok":reason);return;}
         cursor=next;prepare(now);return;
     }
-    if(ok&&custom()&&e.value("finish",false)){running=false;return;}
+    if(ok&&custom()&&e.value("finish",false)){finish(true,now,"ok");return;}
     if(!ok&&custom()&&e.contains("failTo")){cursor=e.at("failTo");prepare(now);return;}
-    if(!ok&&!e.at("skip").get<bool>()){running=false;return;}
+    if(!ok&&!e.at("skip").get<bool>()){finish(false,now,reason);return;}
     ++cursor;prepare(now);
 }
 void start(ULONGLONG now){
     if(running||work.valid())return;
-    chain=nullptr;graphOps::reset();
+    chain=nullptr;graphOps::reset();openRun(now);
     if(IsUserAnAdmin()||!planSteps().is_array()||planSteps().empty()||planSteps().size()>64)return;
     started=true;running=true;cancelled=false;cursor=0;outcome.clear();prepare(now);
 }
@@ -213,20 +281,41 @@ bool validWires(const J& rule){
     for(int i=0;i<n;++i)if(!visit(visit,i))return false;
     return true;
 }
-bool validPart(const J& part){
+bool validPart(const J& part,int depth=1,bool host=false){
+    if(depth>4)return false;
     if(!part.is_object()||!part.at("name").is_string()||!textOK(part.at("name"))||part.at("name")==""||
         part.at("on")!=true||!part.at("graph").is_array()||part.at("graph").empty()||part.at("graph").size()>20)return false;
     bool enabled=false;
     for(auto& child:part.at("graph")){
         string kind=child.at("kind");
-        if(!(kind=="wait"||kind=="note"||graphOps::operation(kind))||graphOps::group(kind)||
-            !valid(child,true)||child.at("origin")!="")return false;
+        if(!valid(child,true)||child.at("origin")!="")return false;
+        if(!host&&(!(kind=="wait"||kind=="note"||graphOps::operation(kind))||graphOps::group(kind)))return false;
+        if(graphOps::group(kind))for(auto& nested:child.at("parts"))
+            if(!validPart(nested,depth+1,kind=="sub"))return false;
         if(child.at("on")==true)enabled=true;
     }
     return enabled&&validWires(part);
 }
+// A visual path never changes execution order or grants an execution target.
+bool validPlacement(const J& rule){
+    if(rule.contains("canvasHost")){
+        const auto host=rule.at("canvasHost").get<string>();
+        if(!host.empty()&&(!textOK(host)||!bootName(wide(host))))return false;
+    }
+    if(rule.contains("folders")){
+        const auto& names=rule.at("folders");
+        if(!names.is_array()||names.size()>4)return false;
+        for(const auto& item:names){
+            auto title=item.get<string>();
+            if(title.empty()||!textOK(title)||wide(title).size()>48||title.front()==' '||title.back()==' '||
+               title.find('/')!=string::npos||title.find_first_of("\t")!=string::npos)return false;
+        }
+    }
+    return true;
+}
 bool validChain(const J& rule){
     try{
+        if(!validPlacement(rule))return false;
         if(!rule.contains("graph")||(rule.at("v")!=1&&rule.at("v")!=2)||!rule.at("windows").is_boolean()||rule.at("a")!=2||
            rule.at("next")!=-1||rule.at("c")==3||!validRule(rule))return false;
         if(rule.at("windows")==false&&(rule.at("t")!=2&&rule.at("t")!=6))return false;
@@ -237,7 +326,7 @@ bool validChain(const J& rule){
         for(size_t i=0;i<list.size();++i){
             auto& e=list[i];
             if(!valid(e,true)||e.at("origin")!="")return false;
-            if(graphOps::group(e.at("kind")))for(auto& part:e.at("parts"))if(!validPart(part))return false;
+            if(graphOps::group(e.at("kind")))for(auto& part:e.at("parts"))if(!validPart(part,1,e.at("kind")=="sub"))return false;
             if(e.contains("finish")&&!e.at("finish").is_boolean())return false;
             if(rule.at("v")==1&&e.contains("failTo")&&(!e.at("failTo").is_number_integer()||e.at("failTo")<=i||e.at("failTo")>=list.size()))return false;
             if(e.at("on")==true)enabled=true;
@@ -248,7 +337,7 @@ bool validChain(const J& rule){
 }
 bool beginChain(const J& rule,ULONGLONG now){
     if(running||work.valid()||IsUserAnAdmin()||!validChain(rule))return false;
-    graphOps::reset();chain=rule;lastSuccess=0;running=true;cancelled=false;
+    graphOps::reset();chain=rule;openRun(now);lastSuccess=0;running=true;cancelled=false;
     int entryIndex=wired()?rule.at("startAt").get<int>():0;
     cursor=entryIndex<0?planSteps().size():size_t(entryIndex);
     outcome.clear();prepare(now);
@@ -281,18 +370,31 @@ void tick(ULONGLONG now){
             if(!cancelled&&!scriptReport->empty())recordEvent(wide(chain.at("name")),*scriptReport);
             scriptReport.reset();
         }
-        if(!cancelled)complete(ok,now,choseNo);
+        if(!cancelled)complete(ok,now,choseNo,(!ok&&!choseNo&&now>deadline)?"timeout":"");
+        if(!running)return;
         if(!running)graphOps::paused=false;
     }
-    if(graphOps::paused&&!cancelled)return;
+    if(graphOps::paused&&!cancelled){
+        if(custom()&&(std::find(rules.begin(),rules.end(),chain)==rules.end()||load(ruleKey,J::array())!=rules))
+            cancelled=true;
+        else return;
+    }
     if(!cancelled&&now<checkAt)return;
-    if(cancelled||(custom()?std::find(rules.begin(),rules.end(),chain)==rules.end()||load(ruleKey,J::array())!=rules:load(seqKey,J::array())!=steps)){running=false;graphOps::paused=false;outcome=tr(L"Cancelled",L"Остановлено");return;}
+    if(cancelled||(custom()?std::find(rules.begin(),rules.end(),chain)==rules.end()||load(ruleKey,J::array())!=rules:load(seqKey,J::array())!=steps)){mark(cursor,"cancelled",now);closeRun("cancelled",now);stackPath.clear();running=false;graphOps::paused=false;outcome=tr(L"Cancelled",L"Остановлено");return;}
     if(!running||now<checkAt||job.valid()||busyRuntime()||operation.valid()||unitBusy())return;
+    if(custom()&&(!modes::enabled("r",chain)||!allowStep(planSteps()[cursor]))){
+        mark(cursor,"profile",now);outcome=tr(L"Skipped by profile",L"Пропущено профилем");
+        stackPath.clear();running=false;closeRun("profile",now);return;
+    }
     checkAt=now+1000;
     auto& e=planSteps().at(cursor);auto m=wide(e.at("machine"));
     if(!waiting&&e.at("kind")=="app"&&deferStep(now,e)){deadline+=1000;return;}
     bool advanced=custom()&&graphOps::operation(e.at("kind"));
-    if(!valid(e,custom())||now>deadline||(!advanced&&!m.empty()&&(!available(m)||runtimes.at(m).paused()))){complete(false,now);return;}
+    if(now>deadline){complete(false,now,false,"timeout");return;}
+    if(!valid(e,custom())){complete(false,now,false,"invalid");return;}
+    if(!m.empty()&&(!available(m)||runtimes.at(m).paused())){
+        complete(false,now,false,available(m)?"paused":"missing");return;
+    }
     if(waiting){
         auto state=runtimes.at(m).state;
         if(state==Run::Running)complete(true,now);
@@ -306,10 +408,15 @@ void tick(ULONGLONG now){
         if(k){auto& prev=planSteps()[k-1];if(prev["kind"]=="app"&&!appRunning(wide(prev["name"])))return;
               if(prev["kind"]=="service"&&winState(prev["name"])!=1)return;}
     }
+    if(custom()&&e.at("kind")=="sub"){
+        auto entry=e.at("parts").at(0).at("startAt").get<size_t>();
+        stackPath.push_back({cursor,enteredAt,deadline});
+        cursor=entry;lastSuccess=0;prepare(now);return;
+    }
     if(advanced){
         auto run=std::make_shared<graphOps::Session>();run->current=sample;run->until=deadline;
         graphOps::task=run;
-        try{work=std::async(std::launch::async,graphOps::execute,e,graphOps::values,run,std::to_string(cursor+1));}
+        try{work=std::async(std::launch::async,graphOps::execute,e,graphOps::values,run,location(cursor));}
         catch(...){graphOps::task.reset();complete(false,now);}
         return;
     }
@@ -662,13 +769,15 @@ void nativeWrite(const J& j){
 void change(const J& j){
     auto op=j.at("op").get<string>();
     if(op=="stop"){cancelled=true;return;}
-    if(op=="pause"||op=="resume"){
+    if(op=="pause"||op=="resume"||op=="step"){
         require(running&&custom()&&!cancelled);
         auto now=GetTickCount64();
         if(op=="pause"&&!graphOps::paused){graphOps::paused=true;graphOps::pauseStart=now;}
-        if(op=="resume"&&graphOps::paused){
+        if((op=="resume"||op=="step")&&graphOps::paused){
+            singleStep=op=="step";
             auto delta=now-graphOps::pauseStart;
-            dueAt+=std::min(delta,now>dueAt?now-dueAt:delta);deadline+=delta;
+            dueAt+=delta;deadline+=delta;checkAt+=delta;
+            for(auto& frame:stackPath)frame.expires+=delta;
             graphOps::paused=false;
         }
         sync();return;

@@ -16,9 +16,9 @@ Windows 10/11 x64 · Microsoft Edge WebView2 Runtime · Английский и 
 
 Для обновления откройте **О программе → Обновления WSL Pulse**. Если используете службу, после установки [обновите её разрешения](docs/guides/install.ru.md).
 
-**[Новое в 1.11.0](https://github.com/Lujker/wsl-pulse/releases/tag/v1.11.0)** · Соберите сценарий на доске, проверьте обе ветки на тестовых данных и выберите, когда запускать его относительно очереди Pulse.
+**[Новое в 1.12.2](https://github.com/Lujker/wsl-pulse/releases/tag/v1.12.2)** · На общей доске видны Windows, очередь Pulse и каждый дистрибутив. Раскройте группу, соедините шаги и проверьте маршрут до применения изменений.
 
-[![Редактор сценариев проверяет нагрузку CPU на демонстрационных данных](docs/workflow-ru.png)](docs/guides/automation.ru.md)
+[![Общая доска с Windows, Ubuntu и библиотекой компонентов](docs/board-ru.png)](docs/guides/automation.ru.md)
 
 ## Руководства
 

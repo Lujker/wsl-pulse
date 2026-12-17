@@ -66,7 +66,7 @@ int liveDashboard(){
                     got=true;std::wcout<<L"Dashboard [charts,rows,sparks,controls,linux,icons] "<<(json?json:L"null")<<std::endl;
                     if(SUCCEEDED(code)&&json){
                         auto counts=dashboard::J::parse(dashboard::utf(json),nullptr,false);
-                        ok=counts.is_array()&&counts.size()>=6&&counts[0]==5&&counts[1]>0&&counts[2]>=3&&counts[3]==13&&counts[6]>=32&&counts[7]=="rgb(30, 30, 31)";
+                        ok=counts.is_array()&&counts.size()>=6&&counts[0]==5&&counts[1]>0&&counts[2]>=3&&counts[3]==12&&counts[6]>=32&&counts[7]=="rgb(30, 30, 31)";
                     }
                     return S_OK;
                 }).Get());
@@ -74,6 +74,24 @@ int liveDashboard(){
         Sleep(25);
     }
     std::cout<<"complete ready="<<desk::ready<<" callback="<<got<<" asked="<<asked<<std::endl;
+    if(!ok||!desk::web)return 4;
+    bool checkedMap=false;
+    desk::web->ExecuteScript(L"document.querySelector('[data-a=\"page:3\"]').click()",nullptr);
+    auto mapDeadline=GetTickCount64()+8000;
+    while(!checkedMap&&GetTickCount64()<mapDeadline){
+        bool response=false;
+        desk::web->ExecuteScript(L"document.querySelector('#studioMount > div')?.shadowRoot?.querySelectorAll('.shortcuts button').length || 0",
+        Microsoft::WRL::Callback<ICoreWebView2ExecuteScriptCompletedHandler>([&](HRESULT code,LPCWSTR json)->HRESULT{
+            response=true;checkedMap=SUCCEEDED(code)&&json&&_wtoi(json)==2;return S_OK;
+        }).Get());
+        while(!response&&GetTickCount64()<mapDeadline){
+        MSG msg{};
+        while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessageW(&msg);}
+        Sleep(25);
+        }
+    }
+    if(!checkedMap||!ok)return 6;
+    std::cout<<"Embedded studio and pinned destinations passed"<<std::endl;
     if(!desk::show(5))return 5;
     ShowWindow(desk::window,SW_HIDE);
     auto deadline=GetTickCount64()+20000;
@@ -314,6 +332,29 @@ int isolatedMigration(bool pipe=false){
     if(!pipe){
         using dashboard::J;
         {
+            const auto prior=desk::rules,oldSteps=desk::flow::steps;
+            desk::rules=desk::flow::steps=J::array();
+            auto empty=J::array();
+            J request={{"layout",{{"v",6},{"nodes",empty},{"links",empty}}},{"token",0},{"base",empty},{"rules",empty},
+                       {"old",empty},{"steps",empty},{"plans",empty}};
+            desk::studio::apply(request);
+            assert(desk::studio::layout().at("token")==1&&stored(dashboard::ruleKey).empty()&&stored(desk::flow::seqKey).empty());
+            bool conflict=false;
+            try{desk::studio::apply(request);}catch(const std::runtime_error&){conflict=true;}
+            assert(conflict);
+            request["token"]=1;
+            request["steps"]=J::array({desk::flow::migration("note","Hello","","")});
+            desk::busy=true;
+            try{desk::studio::apply(request);assert(false);}catch(const desk::Prompt& prompt){desk::accepted=prompt.text;}
+            assert(desk::studio::layout().at("token")==1&&stored(desk::flow::seqKey).empty());
+            desk::studio::apply(request);
+            assert(desk::studio::layout().at("token")==2&&desk::flow::steps==request["steps"]);
+            desk::busy=false;
+            desk::rules=prior;desk::flow::steps=oldSteps;
+            storeText(desk::flow::seqKey,L"");
+            storeText(desk::studio::storage,L"");
+        }
+        {
             namespace fs=std::filesystem;
             namespace ws=desk::workspace;
             assert(ws::containerId(wstring(64,L'a'))&&!ws::containerId(wstring(63,L'a')+L";")&&!ws::containerId(L"short"));
@@ -386,6 +427,36 @@ int isolatedMigration(bool pipe=false){
            {"c",0},{"a",2},{"next",-1},{"limit",85},{"script",0},{"v",1},{"graph",J::array({wait,first,alt})}};
         auto initial=engine::steps;
         assert(engine::validChain(graph));
+        {
+            auto manual=graph;manual["t"]=7;
+            auto profileKey=desk::modes::entry("r",manual);
+            manual["canvasHost"]="Demo";manual["folders"]=J::array({"AI","Services"});
+            assert(engine::validChain(manual)&&desk::modes::entry("r",manual)==profileKey);
+            assert(desk::loginOrder(J::array({manual}))==std::vector<int>({-1}));
+            dashboard::Event state;
+            assert(!dashboard::eventMatches(manual,state,true,true,true,true,100,0,"09:00",100000));
+            if(!pipe&&!IsUserAnAdmin()){
+                auto previous=desk::rules;
+                auto saved=stored(dashboard::ruleKey);
+                desk::rules=J::array({manual});
+                storeText(dashboard::ruleKey,desk::dump(desk::rules));
+                desk::Surface surface;surface.ready=true;desk::busy=true;
+                J req={{"cmd","runManual"},{"index",0},{"rule",manual}};
+                try{surface.dispatch(req);}catch(const desk::Prompt& q){desk::accepted=q.text;}
+                assert(!desk::accepted.empty()&&!engine::running);
+                storeText(dashboard::ruleKey,L"[]");
+                surface.dispatch(req);assert(!engine::running);
+                storeText(dashboard::ruleKey,desk::dump(desk::rules));
+                surface.dispatch(req);assert(engine::running&&engine::chain==manual&&desk::accepted.empty());
+                desk::busy=false;
+                engine::complete(true,40);engine::complete(true,50);
+                assert(!engine::running);
+                desk::rules=previous;storeText(dashboard::ruleKey,saved);
+            }
+            manual["folders"]=J::array({"A","B","C","D","E"});assert(!engine::validChain(manual));
+            manual["folders"]=J::array({"a/b"});assert(!engine::validChain(manual));
+            manual.erase("graph");assert(!dashboard::validRule(manual));
+        }
         auto nativeEvent=graph;
         nativeEvent["windows"]=false;nativeEvent["machine"]="Demo";nativeEvent["t"]=6;
         nativeEvent["graph"][0]["kind"]="builtin";nativeEvent["graph"][0]["machine"]="Demo";nativeEvent["graph"][0]["script"]=1;
@@ -484,6 +555,33 @@ int isolatedMigration(bool pipe=false){
         assert(vars["load"]==35&&vars["idle"]==true&&vars["canRun"]==true);
         assert(ops::message("CPU {load}% {absent}",vars)=="CPU 35% ?");
         auto logNode=make("log",{{"name","CPU {load}"},{"format",true}});
+        {
+            auto route=wf;
+            auto nested=make("wait",J::object());
+            for(int depth=1;depth<=5;++depth){
+                nested=make("sub",{{"parts",J::array({makePart(nested)})}});
+                route["graph"]=J::array({nested});
+                assert(engine::validChain(route)==(depth<=4));
+                if(depth!=2)continue;
+                auto before=desk::rules;
+                auto saved=stored(dashboard::ruleKey);
+                desk::rules=J::array({route});storeText(dashboard::ruleKey,desk::dump(desk::rules));
+                assert(engine::beginChain(route,20));
+                engine::stops.insert("1/1/1");
+                engine::tick(21);engine::tick(22);
+                assert(ops::paused&&engine::stackPath.size()==2);
+                ops::paused=false;engine::tick(23);
+                assert(!engine::running&&engine::stackPath.empty());
+                assert(engine::recent.back()["events"][0][0]=="1/1/1");
+                assert(engine::recent.back()["status"]=="ok");
+                assert(engine::beginChain(route,30));engine::tick(31);
+                engine::cancelled=true;engine::tick(32);
+                assert(!engine::running&&engine::recent.back()["status"]=="cancelled");
+                assert(engine::beginChain(route,40));engine::tick(41);engine::tick(42);engine::tick(4000000);
+                assert(!engine::running&&engine::recent.back()["status"]=="timeout");
+                desk::rules=before;storeText(dashboard::ruleKey,saved);
+            }
+        }
         assert(ops::execute(logNode,vars,run,"5")&&run->messages.back().second=="CPU 35");
         logic["op"]="not";assert(ops::evaluate(logic,vars,run,"4")&&vars["canRun"]==false);
         assert(!ops::evaluate(split,vars,run,"4"));
@@ -540,7 +638,7 @@ int isolatedMigration(bool pipe=false){
         J msg={{"jsonrpc","2.0"},{"method","notifications/initialized"}};
         assert(client.respond(msg).is_null());
         msg["id"]=2;msg["method"]="tools/list";assert(client.respond(msg)["result"]["tools"].size()==1);
-        remember(api::accessKey,2);assert(client.respond(msg)["result"]["tools"].size()==6);
+        remember(api::accessKey,2);assert(client.respond(msg)["result"]["tools"].size()==8);
         auto token=api::stamp();
         J args={{"name","Demo"},{"requestId","test-1"},{"revision",token},{"budgetMiB",512}};
         msg["method"]="tools/call";msg["params"]={{"name","pulse_propose_profile"},{"arguments",args}};
@@ -580,6 +678,20 @@ int isolatedMigration(bool pipe=false){
         storeText(dashboard::ruleKey,dashboard::dump(J::array({proposal.at("value")})));
         auto structure=api::invoke("pulse_inspect_workflow",J{{"index",0},{"revision",api::stamp()}},2);
         assert(structure.at("canNest")==true&&structure.at("steps").size()==3&&structure.dump().find("Online")==std::string::npos);
+        auto base=proposal.at("value");
+        J change={{"index",0},{"requestId","test-change"},{"revision",api::stamp()},{"copyAs","Check"},{"node",0},{"delay",7},
+                  {"trigger","manual"},{"folders",J::array({"Work","Tests"})}};
+        auto edited=api::prepare("pulse_revise_workflow",change);
+        assert(edited["index"]==-1&&edited["value"]["on"]==false&&edited["value"]["t"]==7);
+        assert(edited["value"]["graph"][0]["delay"]==7&&dashboard::load(dashboard::ruleKey,J::array())[0]==base);
+        change["okTo"]=0;
+        bool cycleRejected=false;try{api::prepare("pulse_revise_workflow",change);}catch(...){cycleRejected=true;}
+        assert(cycleRejected);
+        auto savedRuns=stored(desk::flow::runsKey);
+        J trace=J::array({J::array({"1","ok",30}),J::array({"2","private",42}),J::array({"secret","ok",1})});
+        storeText(desk::flow::runsKey,desk::dump(J::array({J{{"id",desk::flow::routeKey(base)},{"events",trace}}})));
+        assert(api::inspect(J{{"index",0},{"revision",api::stamp()}}).at("trace").size()==1);
+        storeText(desk::flow::runsKey,savedRuns);
         wf["revision"]=api::stamp();wf["index"]=0;
         auto replacement=api::prepare("pulse_propose_workflow",wf);
         assert(replacement.at("index")==0&&replacement.at("value").at("on")==false);
@@ -710,12 +822,12 @@ void updateTests(){
     using dashboard::J;
     namespace app=desk::updates;
     J asset={{"name",app::fileName},{"size",1700000},{"state","uploaded"},
-        {"browser_download_url","https://github.com/Lujker/wsl-pulse/releases/download/v1.11.0/WSL-Pulse-Setup-x64.exe"},
+        {"browser_download_url","https://github.com/Lujker/wsl-pulse/releases/download/v1.12.2/WSL-Pulse-Setup-x64.exe"},
         {"digest","sha256:"+std::string(64,'a')}};
-    J r={{"draft",false},{"prerelease",false},{"tag_name","v1.11.0"},{"assets",J::array({asset})}};
+    J r={{"draft",false},{"prerelease",false},{"tag_name","v1.12.2"},{"assets",J::array({asset})}};
     assert(app::inspectRelease(r,"1.9.9")["phase"]=="available");
-    for(auto v:{"1.9.0","1.10.0","1.11.0-preview.4","1.11.0-preview.5"})assert(app::inspectRelease(r,v)["phase"]=="available");
-    for(auto v:{"1.11.0","2.0.0-preview.1"})assert(app::inspectRelease(r,v)["phase"]=="current");
+    for(auto v:{"1.9.0","1.10.0","1.11.0-preview.4","1.11.0-preview.5","1.11.0","1.12.1-preview.1","1.12.2-preview.1","1.12.2-preview.2","1.12.2-preview.3"})assert(app::inspectRelease(r,v)["phase"]=="available");
+    for(auto v:{"1.12.2","2.0.0-preview.1"})assert(app::inspectRelease(r,v)["phase"]=="current");
     auto rejected=[](J x){try{app::inspectRelease(x,"1.9.0");return false;}catch(...){return true;}};
     for(auto tag:{"v1.11.0-rc","v1.10","v1.11.0.1","v2/../a","v01.10.0"}){auto x=r;x["tag_name"]=tag;assert(rejected(x));}
     for(auto k:{"draft","prerelease"}){auto x=r;x[k]=true;assert(rejected(x));}
@@ -726,6 +838,14 @@ void updateTests(){
     assert(app::verified(path,expected));expected["sha"]=std::string(64,'0');assert(!app::verified(path,expected));
 }
 int main(int argc,char** argv) {
+    if(argc==2&&std::string(argv[1])=="--validate-workflow"){
+        std::string line;
+        if(!std::getline(std::cin,line)||line.size()>48000)return 2;
+        auto item=dashboard::J::parse(line,nullptr,false);
+        if(!desk::flow::validChain(item))return 3;
+        item["on"]=true;
+        return desk::flow::validChain(item)?0:4;
+    }
     if(argc==2&&std::string(argv[1])=="--setup-smoke"){
         namespace wizard=desk::firstRun;
         auto t=wizard::tools();

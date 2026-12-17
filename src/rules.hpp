@@ -33,10 +33,11 @@ inline bool validRule(const J& r) {
             return r.at(k).is_number_integer()&&r.at(k)>=lo&&r.at(k)<=hi;
         };
         if(!r.is_object()||!r.at("on").is_boolean()||r.dump().size()>(r.contains("graph")?48000u:4096u)||
-           !check("t",0,6)||!check("a",0,6)||!check("next",-1,6)||!check("c",0,4)||
+           !check("t",0,7)||!check("a",0,6)||!check("next",-1,6)||!check("c",0,4)||
            !check("limit",1,100)||!check("script",0,2)||
            r.at("name").get<string>().empty())return false;
         int t=r["t"],c=r["c"],a=r["a"],b=r["next"];
+        if(t==7&&(!r.contains("graph")||!r.value("windows",false)||c!=0))return false;
         bool unit=t==2||c==3||a==1||b==1;
         if(r.value("windows",false)){
             if(r.at("machine")!=""||t==6||(c!=0&&c!=2&&c!=3)||a<1||a>3||(b!=-1&&(b<1||b>3)))return false;
@@ -64,6 +65,8 @@ struct Event {
     string clock;
 };
 inline bool eventMatches(const J& r,Event& last,bool login,bool wake,bool up,bool app,int memory,int active,const string& minute,ULONGLONG now) {
+    // Manual workflows have no automatic source, including the first sign-in tick.
+    if(r.at("t")==7)return false;
     const bool pressure=memory>r.at("limit").get<int>();
     const bool fired[]={last.first&&login,minute==r.value("time","")&&minute!=last.clock,
         active==0&&last.serviceActive==1,!last.first&&pressure&&!last.pressure,

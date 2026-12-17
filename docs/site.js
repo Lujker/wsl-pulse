@@ -10,7 +10,7 @@ function setLanguage(ru) {
     link.href = `https://github.com/Lujker/wsl-pulse/blob/main/docs/guides/${link.dataset.guide}${ru ? '.ru' : ''}.md`;
   }
   const workflow = document.getElementById('workflow');
-  workflow.href = ru ? 'workflow-ru.png' : 'workflow.png';
+  workflow.href = ru ? 'board-ru.png' : 'board.png';
   workflow.querySelector('img').src = workflow.href;
   const explorer = document.getElementById('explorer');
   const screenshot = ru ? 'explorer-ru.png' : 'explorer.png';
