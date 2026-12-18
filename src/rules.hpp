@@ -99,7 +99,17 @@ inline int activeState(const J& r){
     auto state=states[plan[0].unit.id()];
     return state==L"active"?1:(state==L"inactive"||state==L"failed")?0:-1;
 }
+inline bool launchBlocked(const wstring& path){
+    auto leaf=std::filesystem::path(path).filename().wstring();
+    if(!_wcsicmp(leaf.c_str(),L"Docker Desktop.exe")||!_wcsicmp(leaf.c_str(),L"docker.exe"))return guestBlocked(L"docker-desktop");
+    if(!_wcsicmp(leaf.c_str(),L"wsl.exe")){
+        auto list=query(false);
+        return !list||std::any_of(list->begin(),list->end(),guestBlocked);
+    }
+    return false;
+}
 inline bool launchApp(const wstring& app){
+    if(launchBlocked(app))return false;
     if(!localApp(app))return false;
     STARTUPINFOW si{};si.cb=sizeof(si);PROCESS_INFORMATION pi{};
     wstring args=L"\""+app+L"\"";

@@ -19,6 +19,7 @@ const {pathToFileURL}=require('node:url')
     window.sent=[]
     window.chrome.webview={postMessage:j=>sent.push(j),addEventListener:(k,cb)=>window.emit=data=>cb({data})}
  })
+ await require('./legacy-views')(p)
  await p.goto(pathToFileURL(path.resolve(__dirname,'../src/dashboard.html')).href)
  const click=a=>p.locator('[data-a="'+a+'"]').first().click()
  const shot=async n=>{if(process.env.PULSE_FORMS)await p.screenshot({path:path.join(process.env.PULSE_FORMS,n+'.png')})}

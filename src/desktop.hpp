@@ -7,8 +7,8 @@ struct Surface {
     HWND window{};
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> web;
-    bool ready=false,failed=false,freeze=false;
-    int targetPage=-1,view=1,wslPanel=-1;
+    bool ready=false,failed=false,freeze=false,persistView=true;
+    int targetPage=-1,view=1,wslPanel=-1,overviewSensors=0;
     wstring focus,initialUrl;
     string webRuntime;
     std::deque<J> inbox;
@@ -63,7 +63,7 @@ void resumeProcesses(){
 std::deque<std::pair<J,int>> queue;
 
 J rules=load(ruleKey,J::array());
-wstring jobName;
+wstring jobName,serviceJob;
 namespace flow {J config();extern J parked;extern std::future<bool> work;}
 namespace center {extern std::future<J> task;J disk(const wstring&);J state();}
 namespace admin {extern bool waiting;namespace persistent {extern Handle installer;}}
@@ -110,13 +110,43 @@ void layout(const J& j){
     else return;
     prefs.save();dismiss();locateStrip();drawStrip();
 }
+namespace emergency {extern std::set<wstring> bootErrors,stopping;void scheduleBoot(const wstring&,bool);}
+// Distinguish an explicit start from routine health checks.
+string activity(const wstring& name){
+    auto& stops=emergency::stopping;
+    if(stops.contains(name)||stops.contains(L"WSL")||stops.contains(L"WSL + Docker Desktop")||
+       (name==L"docker-desktop"&&stops.contains(L"Docker Desktop")))return "force";
+    if(!runtimes.contains(name))return {};
+    const auto& rt=runtimes.at(name);
+    if(rt.state==Run::Stopping)return rt.relaunch?"restart":"stop";
+    if(rt.state==Run::Pending&&rt.armed)return "pending";
+    if(rt.state==Run::Starting)return "start";
+    return {};
+}
+void syncActivity(){
+    static std::map<wstring,string> old;
+    std::map<wstring,string> now;
+    if(inventory.known)for(auto& d:inventory.entries){
+        auto op=activity(d.name);if(!op.empty())now[d.name]=op;
+    }
+    if(old==now)return;
+    old=std::move(now);nextMetrics=0;
+}
 J canvasState();
 J configuration(){
     J machines=J::array();
     if(inventory.known)for(auto& d:inventory.entries){
         auto name=d.name;J m={{"name",utf(name)},{"running",d.running},{"managed",available(name)}};
+        m["bootError"]=emergency::bootErrors.contains(name);
+        m["activity"]=activity(name);
+        m["blocked"]=guestBlocked(name);
+        if(m["blocked"]==true)m["hold"]=utf(stored(L"Hold/"+name));
         if(available(name)){
+            if(stored(L"BootPaused/"+name)==L"yes"&&stored(L"Hold/"+name)!=L"manual")m["bootError"]=true;
             auto& r=runtimes.at(name);auto& p=r.config;
+            if(schedulesKnown&&stored(L"Hold/"+name)==L"manual"&&
+               std::any_of(schedules.begin(),schedules.end(),[&](auto& t){return t.ours&&t.target==name&&t.enabled;}))
+                m["bootError"]=true;
             m["recover"]=p.recover;m["boot"]=hasBoot(name);m["revision"]=utf(p.encode());
             m["start"]=p.login;m["keep"]=p.keep;m["delay"]=p.delay;m["paused"]=r.paused();
             m["hooks"]={{"boot",utf(stored(L"BootScript/"+name))},{"cron",utf(stored(L"CronScript/"+name))},{"period",utf(stored(L"CronPeriod/"+name))}};
@@ -136,6 +166,11 @@ J configuration(){
     J out={{"machines",machines},{"known",inventory.known},{"lang",russian?1:0},{"widget",widget},
         {"login",utf(autoLoginSetting())},{"pulse",link.state==LinkState::Owned},{"history",linesJson(lines(stored(L"StartupHistory")))},
         {"rules",rules},{"held",pausedIds},{"selected",utf(selected)},{"pressure",sample.memory}};
+    out["confirmEmergency"]=setting(L"ConfirmEmergency",1)!=0;
+    out["manualStop"]=setting(L"ManualStop",1)!=0;
+    if(job.valid()&&!serviceJob.empty())out["serviceJob"]={{"machine",utf(jobName)},{"unit",utf(serviceJob)}};
+    out["stopping"]=!emergency::stopping.empty();
+    out["logical"]=GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
     out["flow"]=flow::config();out["parked"]=J::array();for(auto& x:flow::parked)out["parked"].push_back(x.at("id"));
     out["canvasState"]=canvasState();
     out["layout"]=options();out["startup"]=startup;out["profile"]=profile;out["profileName"]=utf(stored(L"ManagedDistribution"));
@@ -195,7 +230,10 @@ bool controllable(const wstring& m){
 bool power(const wstring& name,bool start,bool restart=false){
     if(!controllable(name))return false;
     auto& r=runtimes.at(name);
-    if(start)r.resume();else r.suspend(true,restart);
+    if(start){
+        if(!emergency::stopping.empty())return false;
+        emergency::scheduleBoot(name,false);r.resume();
+    }else r.suspend(true,restart);
     nextScan=nextLinux=nextInfo=0;return true;
 }
 bool policy(const wstring& name,bool keep,bool enabled){
@@ -211,7 +249,7 @@ bool policy(const wstring& name,bool keep,bool enabled){
     }
     if(!p.save())return false;
     r.config=p;
-    if(keep){
+    if(keep&&!r.paused()){
         if(enabled)r.resume();
         else {r.armed=false;r.lease.reset();r.state=Run::Idle;}
     }
@@ -221,7 +259,7 @@ void record(const wstring& name,const wstring& message){
     recordEvent(name,message);notice(message);nextInfo=nextScan=nextLinux=0;
 }
 void runUnit(const wstring& m,Plan steps){
-    jobName=m;
+    jobName=m;serviceJob=steps.front().unit.id();nextMetrics=0;
     job=std::async(std::launch::async,[m,steps,ru=russian](){
         auto result=executePlan(m,steps);
         return steps.front().unit.id()+(result.done==steps.size()?(ru?L" · Готово":L" · OK"):(ru?L" · Ошибка":L" · Failed"));
@@ -268,6 +306,8 @@ J canvasState(){
 #include "equipment.hpp"
 #include "terminal.hpp"
 #include "workspace.hpp"
+#include "emergency.hpp"
+#include "process_batch.hpp"
 // The per-user sequence retains its original storage and transfer metadata.
 // Only login events participate. No other rule or event is reordered.
 std::vector<int> loginOrder(const J& entries){
@@ -383,8 +423,8 @@ void schedule(ULONGLONG now){
             auto id=r.at("unit").get<string>();
             if(winState(id)!=0)ok=false;
             else{
-                jobName=L"Windows";
-                job=std::async(std::launch::async,windowsControl,wide(id),true,russian);
+                jobName=L"Windows";serviceJob=wide(id);
+                job=std::async(std::launch::async,windowsControl,wide(id),true,russian,false);
             }
         }else if(act==2)balloon(title);
         else if(act==3)ok=launchApp(wide(r["app"]));
@@ -493,10 +533,15 @@ void poll(){
     try{
         auto now=GetTickCount64();
         if(busy)return;
-        admin::tick();center::finish();firstRun::tick();workspace::tick();
+        if(done(batch::detail)){
+            auto line=batch::detail.get();
+            information(line.empty()?tr(L"Process unavailable",L"Процесс недоступен"):line);
+        }
+        if(done(batch::worker))batch::report(batch::worker.get());
+        emergency::tick();admin::tick();center::finish();firstRun::tick();workspace::tick();
         updates::tick(now);
         if(done(job)){
-            auto msg=job.get();
+            auto msg=job.get();serviceJob.clear();
             if(!queue.empty()&&queue.front().second==1&&
                (msg.ends_with(L" · Failed")||msg.ends_with(L" · Ошибка")||msg==L"Check failed"||
                 msg==L"WSL offline"||(jobName==L"Windows"&&!msg.ends_with(L" · Request accepted")&&!msg.ends_with(L" · Запрос принят"))||msg.starts_with(L"Backup ")))queue.pop_front();
@@ -522,11 +567,12 @@ void poll(){
         }
         bool mainActive=primary.visible()&&!primary.freeze;
         if(!primary.visible())return;
+        syncActivity();
         if(now>=nextMetrics&&!snapshot.valid()){
             nextMetrics=now+modes::refresh(interval)*1000;sync();
             if(mainActive&&view<=1){
                 if(!sampler)sampler=std::make_shared<Sampler>();
-                snapshot=std::async(std::launch::async,[s=sampler,pageId=view]{auto data=s->read(pageId==1);data["view"]=pageId;return data;});
+                snapshot=std::async(std::launch::async,[s=sampler,pageId=view,widgets=primary.overviewSensors]{auto data=s->read(pageId==1,pageId==0?widgets:0);data["view"]=pageId;return data;});
             }
         }
         const int period=linuxPeriod(view,primary.wslPanel,!primary.focus.empty());
@@ -538,7 +584,7 @@ void poll(){
             if(info)nextInfo=now+30000;
             linuxScan=std::async(std::launch::async,[names,info,diskOnly,tab=view,machine=primary.focus]{
                 J a=J::array();
-                for(auto& d:names)if(d.running&&eligible(d.name)&&(tab<2||tab==6||d.name==machine))
+                for(auto& d:names)if(d.running&&eligible(d.name)&&!guestBlocked(d.name)&&(tab<2||tab==6||d.name==machine))
                     a.push_back(diskOnly?diskUsage(d.name):tab==6?startupUnits(d.name):linuxData(d.name,info,info&&tab==2));
                 return a;
             });
@@ -602,6 +648,13 @@ void editRules(const J& request,wstring* preview=nullptr){
 #include "studio.hpp"
 void Surface::dispatch(const J& j){
     string type=j.at("cmd");auto m=wide(j.value("machine",""));
+    if(type=="cancelDownload"){
+        if(center::task.valid()&&center::progress.cancel(j.at("transfer").get<ULONGLONG>()))
+            send({{"centerProgress",center::progress.snapshot()}});
+        else notice(tr(L"Download finished. Registration cannot be interrupted.",L"Загрузка закончилась. Регистрацию прерывать нельзя."));
+        return;
+    }
+    if(type=="targetCheck"){center::probe(j);return;}
     if(type=="studioLoad"){send({{"studio",studio::layout()}});return;}
     if(type=="studio"){
         try{studio::apply(j);send({{"studioResult",true},{"studio",studio::layout()},{"config",configuration()}});}
@@ -627,11 +680,44 @@ void Surface::dispatch(const J& j){
         return;
     }
     if(IsUserAnAdmin())return;
+    if(type=="serviceEvents"){
+        if(!batch::detail.valid()&&nativeServices.is_array())for(auto& row:nativeServices)if(row.at("id")==j.at("unit")){
+            batch::detail=std::async(std::launch::async,batch::serviceEvents,wide(row["id"]),wide(row["name"]),russian);break;
+        }
+        return;
+    }
+    if(type=="processFolder"||type=="processCommand"){batch::inspect(j,type=="processFolder");return;}
+    if(type=="emergency"){emergency::stop(j);return;}
+    if(type=="stopOptions"){
+        auto field=j.at("field").get<string>();
+        if(field!="confirmEmergency"&&field!="manualStop")return;
+        bool value=j.at("value");
+        if(field=="confirmEmergency"&&!value&&!approve(tr(L"Disable emergency confirmation? Unsaved changes may be lost.",L"Отключить подтверждение? Возможна потеря несохранённых данных.")))return;
+        remember(field=="confirmEmergency"?L"ConfirmEmergency":L"ManualStop",value);sync();return;
+    }
+    if(type=="bootRepair"&&available(m)&&(emergency::bootErrors.contains(m)||stored(L"BootPaused/"+m)==L"yes"||(hasBoot(m)&&stored(L"Hold/"+m)==L"manual"))){
+        if(changeBoot(window,m,stored(L"Hold/"+m)==L"manual"?-4:-5))emergency::bootErrors.erase(m);
+        scanScheduler();sync();return;
+    }
+    if(type=="dockerResume"&&emergency::stopping.empty()){
+        auto cli=workspace::dockerClient();
+        if(cli.empty()||job.valid()||!approve(tr(L"Resume and start Docker Desktop?",L"Снять паузу и запустить Docker Desktop?")))return;
+        jobName=L"Docker Desktop";
+        job=std::async(std::launch::async,[cli]()->wstring{
+            if(!capture(cli,L"docker.exe desktop start --detach",true,true,10000))return L"Docker Desktop · Failed";
+            return L"Docker Desktop · OK";
+        });
+        clearGuest(L"docker-desktop");
+        return;
+    }
     if(type=="view"){
         int next=std::clamp(j.at("page").get<int>(),0,9);
         bool changed=next!=view;
         int nextPanel=next==2?j.value("wslPanel",-1):-1;
         if(next!=view||m!=focus||nextPanel!=wslPanel)nextScm=nextMetrics=nextLinux=nextInfo=0;
+        int sensors=next==0?j.value("overviewSensors",0)&3:0;
+        if(sensors!=overviewSensors)nextMetrics=0;
+        overviewSensors=sensors;
         wslPanel=nextPanel;
         view=next;
         int tile=j.value("tile",-1);
@@ -641,7 +727,7 @@ void Surface::dispatch(const J& j){
         freeze=j.at("freeze").get<bool>();
         if(changed&&view<=1)archive::publish();
         if(changed&&(view==8||view==9)){modes::publish();modes::status();}
-        if(j.contains("prefs")&&j["prefs"].is_object()){
+        if(persistView&&j.contains("prefs")&&j["prefs"].is_object()){
             auto prefsText=dump(j["prefs"]);if(prefsText.size()<24000&&stored(L"Desktop.v1")!=prefsText)storeText(L"Desktop.v1",prefsText);
         }
         return;
@@ -717,11 +803,13 @@ void Surface::dispatch(const J& j){
         for(auto& row:nativeServices)if(row["id"]==id&&
           (start?(row["state"]==SERVICE_STOPPED&&row["mode"]!=SERVICE_DISABLED):
                  (row["state"]==SERVICE_RUNNING&&row["stop"]==true))){
-            if(admin::active)return admin::service(row,start?admin::Action::Start:admin::Action::Stop);
-            if(approve(wstring(start?tr(L"Start service?",L"Запустить службу?"):tr(L"Stop service?",L"Остановить службу?"))+
+            bool restart=j.value("restart",false)&&!start;
+            if(restart&&(admin::protectedName(wide(id))||row["mode"]==SERVICE_DISABLED))return;
+            if(admin::active)return admin::service(row,restart?admin::Action::Restart:start?admin::Action::Start:admin::Action::Stop);
+            if(approve(wstring(restart?tr(L"Restart service?",L"Перезапустить службу?"):start?tr(L"Start service?",L"Запустить службу?"):tr(L"Stop service?",L"Остановить службу?"))+
                 L"\n\n"+wide(row["name"])+L"\n"+wide(id))){
                 jobName=L"Windows";
-                job=std::async(std::launch::async,windowsControl,wide(id),start,russian);
+                job=std::async(std::launch::async,windowsControl,wide(id),start,russian,restart);
                 nextScm=0;
             }
             break;
@@ -771,26 +859,13 @@ void Surface::dispatch(const J& j){
         of.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST;
         if(GetOpenFileNameW(&of)&&localApp(file))send({{"app",utf(file)}});
     }else if(type=="process"){
-        if(job.valid())return;
-        auto items=j.at("items");bool end=j.at("end").get<bool>();
-        if(!items.is_array()||items.empty()||items.size()>256)return;
-        auto first=items.at(0);auto id=first.at("id").get<string>();
-        bool resume=held.contains(id)||suspended.contains(id);
-        if(!resume&&!approve((end?tr(L"End selected processes?",L"Завершить процессы?"):tr(L"Suspend process?",L"Приостановить процесс?"))+
-            wstring(L"\n")+wide(first.at("exe"))+L" · "+to_wstring(items.size())))return;
-        if(!m.empty()){
-            if(items.size()!=1||!available(m))return;
-            auto pid=first.at("pid").get<DWORD>();auto token=first.at("token").get<string>();
-            if(signalLinux(m,pid,token,end,resume)){
-                if(resume||end)suspended.erase(id);else suspended[id]={m,pid,token};
-            }else notice(tr(L"Process unavailable",L"Процесс недоступен"));
-        }else for(auto& p:items)if(!changeProcess(p.at("id"),p.at("pid"),end))notice(tr(L"Access denied or process changed",L"Нет доступа или процесс изменился"));
-        nextLinux=nextMetrics=0;
+        batch::dispatch(j);
     }else if(available(m)){
         bool ok=false;
         if(type=="profile"){
             ok=editProfile(m,j);if(ok)send({{"saved",utf(m)}});
         }
+        if(type=="boot"&&runtimes.at(m).paused()&&j.at("delay")!=-1)return notice(tr(L"Resume before enabling boot",L"Сначала снимите паузу"));
         if(type=="boot"&&schedulesKnown&&!searching.valid()&&bootName(m)){
             int delay=j.at("delay");
             if(((delay==-1&&hasBoot(m))||((delay==0||delay==15||delay==30||delay==60||delay==120)&&controllable(m)))&&
@@ -805,7 +880,7 @@ void Surface::dispatch(const J& j){
             if((type=="restart"||!j.at("start").get<bool>())&&std::any_of(console::sessions.begin(),console::sessions.end(),[&](const auto& pair){
                 return pair.second->machine==m&&!pair.second->finished;
             })&&!approve(m+tr(L"\nThis will end the open terminal sessions and their processes. Continue?",L"\nОткрытые сеансы терминала и их процессы завершатся. Продолжить?")))return;
-            int pause=j.value("pause",0);
+            int pause=j.value("pause",setting(L"ManualStop",1)?-1:0);
             if(pause!=0&&pause!=30&&pause!=60&&pause!=-1&&pause!=-2)return;
             if(view==9&&type=="power"&&j.at("start")==false){
                 auto& p=runtimes.at(m).config;
@@ -816,6 +891,7 @@ void Surface::dispatch(const J& j){
             if(ok&&type=="power"&&j.at("start")==false){
                 if(view==9)modes::measure(GetTickCount64());
                 if(pause&&pause!=-2)runtimes.at(m).holdFor(pause);
+                if(pause==-1)emergency::scheduleBoot(m,true);
                 std::erase_if(queue,[&](auto& queued){return queued.first.value("machine","")==utf(m);});
             }
         }
@@ -914,7 +990,9 @@ LRESULT Surface::message(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             }catch(const Prompt& prompt){
                 // Keep the validated request in the host. A reply can only replay that request once.
                 pending=std::move(request);challenge=prompt.text;expires=GetTickCount64()+120000;
-                send({{"prompt",utf(challenge)},{"serial",++serial}});
+                J review={{"prompt",utf(challenge)},{"serial",++serial}};
+                if(pending.value("cmd","")=="center"&&center::installOp(pending.value("op","")))review["installationReview"]=pending;
+                send(review);
             }catch(...){notice(tr(L"Unable to apply changes. Check the selected values.",L"Проверьте выбранные значения."));sync();}
             accepted.clear();busy=false;
             if(window&&!inbox.empty())PostMessageW(window,WM_APP+89,0,0);

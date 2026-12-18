@@ -89,6 +89,8 @@ struct Counters {
         }
         drives.swap(next);sampled=now;
     }
+    DWORD peakProcess{};
+    double peakEngine{};
     PDH_HQUERY queryHandle{};PDH_HCOUNTER disk{},gpu{};
     struct Extra {const char* name;const wchar_t* path;double scale;PDH_HCOUNTER handle{};};
     Extra extra[12]={
@@ -113,7 +115,8 @@ struct Counters {
         PdhCollectQueryData(queryHandle);
     }
     ~Counters(){if(queryHandle)PdhCloseQuery(queryHandle);}
-    void read(J& out){
+    void read(J& out,bool identify=false){
+        peakProcess=0;peakEngine=0;
         auto cpu=readCpu();
         if(cpu&&lastCpu&&cpu->kernel>=lastCpu->kernel&&cpu->user>=lastCpu->user&&cpu->idle>=lastCpu->idle){
             auto kernel=cpu->kernel-lastCpu->kernel,user=cpu->user-lastCpu->user,idle=cpu->idle-lastCpu->idle;
@@ -161,6 +164,11 @@ struct Counters {
                 auto end=id.find(L"_engtype_",pos);
                 auto node=id.substr(pos,end-pos);
                 engines[node]+=value;
+                if(identify&&value>peakEngine&&id.starts_with(L"pid_")){
+                    wchar_t* stop=nullptr;
+                    auto candidate=wcstoul(id.c_str()+4,&stop,10);
+                    if(candidate&&stop==id.c_str()+pos){peakProcess=candidate;peakEngine=value;}
+                }
                 if(end!=wstring::npos)types[node]=id.substr(end+9);
             }
         }

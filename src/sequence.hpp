@@ -170,6 +170,7 @@ bool threshold(const string& gate,int limit,int cpu,ULONGLONG freeBytes){
 bool launch(const J& e){
     auto name=wide(e.at("name")),m=wide(e.at("machine"));
     if(e.at("kind")=="app"){
+        if(launchBlocked(name))return false;
         if(appRunning(name)&&e.at("args")=="")return true;
         if(e.at("args")=="")return launchApp(name);
         auto cmd=quotedArg(name)+L" "+wide(e.at("args"));

@@ -25,6 +25,8 @@
 #include <powrprof.h>
 #include <aclapi.h>
 #include <wbemidl.h>
+#include <winevt.h>
+#pragma comment(lib,"wevtapi.lib")
 #include <dxgi1_2.h>
 #include "graph_ring.hpp"
 #pragma comment(lib,"wbemuuid.lib")
@@ -282,16 +284,17 @@ wstring runtimeText(Run state) {
     case Run::Running:return tr(L"Running",L"Работает");
     case Run::Starting:return tr(L"Starting…",L"Запуск…");
     case Run::Pending:return tr(L"Waiting",L"Ожидание");
-    case Run::Paused:return tr(L"Paused until reboot",L"Пауза до перезагрузки");
+    case Run::Paused:return tr(L"Pulse auto-start on hold",L"Автозапуск Pulse приостановлен");
     case Run::Stopped:return tr(L"Stopped",L"Остановлен");
     case Run::Failed:return tr(L"Launch failed",L"Ошибка запуска");
     case Run::Unhealthy:return tr(L"Check services",L"Проверьте службы");
     case Run::Conflict:return tr(L"Check startup tasks",L"Проверьте задачи");
-    case Run::Stopping:return tr(L"Pausing…",L"Пауза…");
+    case Run::Stopping:return tr(L"Stopping…",L"Остановка…");
     default:return tr(L"Idle",L"Ожидание");
     }
 }
 namespace desk {
+    namespace emergency {void scheduleBoot(const wstring&,bool);extern std::set<wstring> stopping;}
     bool autoMachine(const Policy&);
     std::set<wstring> omitted(const Policy&);
     namespace awake {extern HMENU root;void menuItems(HMENU);void picked(int);}
@@ -346,6 +349,10 @@ void updateLogin() {
         if(r.pending.valid()) {
             if(r.pending.wait_for(std::chrono::milliseconds(0))!=std::future_status::ready) continue;
             auto result=r.pending.get();
+            if(r.superseded){
+                r.superseded=false;r.lease.reset();r.state=Run::Paused;r.armed=false;r.relaunch=false;nextScan=0;continue;
+            }
+            if(r.state==Run::Stopping&&!r.relaunch&&stored(L"Hold/"+name)==L"manual")blockGuest(name,true);
             if(result.lease) r.lease=result.lease;
             if(r.state!=result.state || !result.detail.empty())
                 recordEvent(name,runtimeText(result.state)+L" "+result.detail);
@@ -1521,8 +1528,12 @@ void startOperation(int id) {
             if(id!=StopProfile) storeText(L"Economy/"+machine,L"");
             if(id==StartProfile) {
                 if(rt.lease && rt.lease->alive()) rt.lease.reset();
-                rt.resume();
-            } else rt.suspend(true,id==RestartProfile);
+                if(!desk::emergency::stopping.empty())return;
+                desk::emergency::scheduleBoot(machine,false);rt.resume();
+            } else {
+                rt.suspend(true,id==RestartProfile);
+                if(id==StopProfile&&setting(L"ManualStop",1)){rt.holdFor(-1);desk::emergency::scheduleBoot(machine,true);}
+            }
             report={runtimeText(rt.state)};
         }
         recordEvent(machine,label(id));InvalidateRect(panel,nullptr,FALSE);return;
@@ -1799,13 +1810,16 @@ void setupAction(int id) {
         if(id==RuntimeNow) {
             if(r->lease && r->lease->alive()) {info(tr(L"Already running.",L"Уже работает."));return;}
             if(!configCheck(r->config,true,false) || !confirm(describe(r->config)+tr(L"\n\nStart now?",L"\n\nЗапустить сейчас?"))) return;
-            r->resume();recordEvent(selected,tr(L"Start requested",L"Запрос запуска"));
+            if(!desk::emergency::stopping.empty())return;
+            desk::emergency::scheduleBoot(selected,false);r->resume();recordEvent(selected,tr(L"Start requested",L"Запрос запуска"));
         } else {
-            int i=chooseMenu({tr(L"Pause recovery until reboot",L"Пауза до перезагрузки"),
-                tr(L"Pause and terminate distribution…",L"Пауза и завершение ОС…")},-1);
+            int i=chooseMenu({tr(L"Pause recovery until reboot",L"Приостановить восстановление до перезагрузки"),
+                tr(L"Stop distribution…",L"Остановить дистрибутив…")},-1);
             if(i<0 || (i && !confirm(selected+wstring(tr(L"\nAll work in this distribution will stop. Save files first. Continue?",
                 L"\nВсе процессы в этой ОС завершатся. Сохраните файлы. Продолжить?"))))) return;
-            r->suspend(i!=0);recordEvent(selected,runtimeText(r->state));
+            r->suspend(i!=0);
+            if(i&&setting(L"ManualStop",1)){r->holdFor(-1);desk::emergency::scheduleBoot(selected,true);}
+            recordEvent(selected,runtimeText(r->state));
         }
     }
     if(id==UnitScan && !probing.valid()) {
@@ -1968,12 +1982,24 @@ void command(int id) {
     mainUI.hot=-1;
     InvalidateRect(panel,nullptr,FALSE);
 }
+namespace desk {void emergencyMenu(int);}
 void menu() {
     dismiss();
     auto m=CreatePopupMenu();
     AppendMenuW(m,MF_STRING,4,tr(L"Open WSL Pulse",L"Открыть WSL Pulse"));
     AppendMenuW(m,MF_STRING,Startup,tr(L"Startup and automation",L"Запуск и автоматизация"));
     AppendMenuW(m,MF_STRING,Settings,label(Settings).c_str());
+    auto stops=CreatePopupMenu();
+    AppendMenuW(stops,MF_STRING,5232,L"Docker Desktop");
+    std::vector<wstring> stopNames;
+    unsigned pos=0;
+    for(auto& d:inventory.entries){
+        if(pos>=100)break;
+        stopNames.push_back(d.name);
+        if(eligible(d.name)&&d.running)AppendMenuW(stops,MF_STRING,5300+pos,d.name.c_str());
+        ++pos;
+    }
+    AppendMenuW(m,MF_POPUP,reinterpret_cast<UINT_PTR>(stops),tr(L"Force stop",L"Завершить принудительно"));
     desk::modeMenu(m);
     desk::awake::menuItems(m);
     if(hasController()) AppendMenuW(m,MF_STRING,Controls,tr(L"Service profile",L"Профиль служб"));
@@ -1984,7 +2010,12 @@ void menu() {
     int picked=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,panel,nullptr);
     desk::awake::root=nullptr;
     DestroyMenu(m);PostMessageW(panel,WM_NULL,0,0);
-    if(picked>=5200&&picked<5220)desk::awake::picked(picked);
+    if(picked>=5300&&picked<5400){
+        auto i=size_t(picked-5300);
+        if(i<stopNames.size()&&i<inventory.entries.size()&&stopNames[i]==inventory.entries[i].name)desk::emergencyMenu(picked);
+    }
+    else if(picked==5232)desk::emergencyMenu(picked);
+    else if(picked>=5200&&picked<5220)desk::awake::picked(picked);
     else if(picked>=5000&&picked<5032)desk::chooseMode(picked-5000);else command(picked);
 }
 #include "desktop.hpp"
@@ -2195,6 +2226,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR options,int) {
     if(wstring(options).starts_with(L"--pulse-service "))return int(desk::admin::persistent::setup(options));
     if(wstring(options).starts_with(L"--pulse-admin "))return desk::admin::worker(options);
     if(wstring(options)==L"--mcp")return desk::agent::run();
+    allowGuest=[](const wstring& name){return !guestBlocked(name);};
     if(wstring(options).starts_with(L"--pulse-boot ")) return bootHelper(options);
     SetProcessDPIAware();
     Handle lock(CreateMutexW(nullptr,FALSE,L"Local\\WslPulseDesktop"));

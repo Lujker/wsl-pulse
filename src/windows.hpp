@@ -211,13 +211,33 @@ inline int switchBoot(ITaskService* service,ITaskFolder* folder,const wstring& n
     folder->DeleteTask(id,0);
     return 21;
 }
+// Change only this account's exact Pulse boot action. Never adopt a task
+// by display name, or re-enable tasks that were disabled by someone else.
+inline bool setBootHold(const wstring& name,bool hold){
+    if(!bootName(name))return true;
+    auto mark=L"BootPaused/"+name;
+    if(!hold&&stored(mark)!=L"yes")return true;
+    Apartment apt;
+    auto service=scheduler();ComPtr<ITaskFolder> folder;ComPtr<IRegisteredTask> task;
+    if(!service||FAILED(service->GetFolder(_bstr_t(L"\\"),&folder)))return false;
+    auto hr=folder->GetTask(_bstr_t(bootTask(name).c_str()),&task);
+    if(hr==HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)){if(!hold)storeText(mark,L"");return true;}
+    ComPtr<ITaskDefinition> def;
+    VARIANT_BOOL on{};
+    if(FAILED(hr)||FAILED(task->get_Definition(&def))||!owned(def.Get(),name)||FAILED(task->get_Enabled(&on)))return false;
+    if(hold&&on==VARIANT_FALSE)return true;
+    if(FAILED(task->put_Enabled(hold?VARIANT_FALSE:VARIANT_TRUE)))return false;
+    storeText(mark,hold?L"yes":L"");
+    return true;
+}
 inline int bootHelper(const wstring& options) {
     Apartment init;
     std::wistringstream in(options);wstring flag,sid,name,extra;int delay{};
     if(!(in>>flag>>sid>>name>>delay) || in>>extra || flag!=L"--pulse-boot" || !IsUserAnAdmin() ||
-        sid!=userSid() || !bootName(name) || delay< -3 || delay>300) return 1;
+        sid!=userSid() || !bootName(name) || delay< -5 || delay>300) return 1;
     auto s=scheduler();ComPtr<ITaskFolder> folder;
     if(!s || FAILED(s->GetFolder(_bstr_t(L"\\"),&folder))) return 2;
+    if(delay==-4||delay==-5)return setBootHold(name,delay==-4)?0:11;
     if(delay==-2 || delay==-3) return switchBoot(s.Get(),folder.Get(),name,delay==-3);
     ComPtr<IRegisteredTask> old,registered;
     _bstr_t id(bootTask(name).c_str());

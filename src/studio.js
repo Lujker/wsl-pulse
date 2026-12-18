@@ -91,7 +91,7 @@ function createPulseStudio(host,io){
 #pulse-studio .summary{width:100%;height:calc(100% - 38px);padding:4px 16px;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;cursor:grab;touch-action:none}
 #pulse-studio .summary span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #pulse-studio .summary .minor{color:var(--mut);font-size:12px}
-#pulse-studio .node.off .summary{text-decoration:line-through;color:var(--mut)}
+#pulse-studio .node.off>.summary{text-decoration:line-through;color:var(--mut)}
 #pulse-studio .node.child .heading{height:35px}
 #pulse-studio .node.child .summary{height:calc(100% - 35px);font-size:13px;padding:3px 12px}
 #pulse-studio .child .move b{font-size:13px}
@@ -171,7 +171,7 @@ function createPulseStudio(host,io){
 #pulse-studio .mark.failure i{background:#ff8e88}
 #pulse-studio .result{display:grid;gap:5px;border-top:1px solid var(--edge);padding-top:9px}
 #pulse-studio .result:empty{display:none}
-#pulse-studio .prop{align-self:start;display:grid;gap:8px}
+#pulse-studio .prop{align-self:start;display:grid;grid-template-columns:minmax(0,1fr);width:100%;min-width:0;gap:8px}
 #pulse-studio .three{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 #pulse-studio .three label{font-size:11px}
 #pulse-studio .three input{padding:4px}
@@ -318,6 +318,24 @@ function createPulseStudio(host,io){
 #pulse-studio .items button svg{flex-shrink:0}
 #pulse-studio .items button .copy small{overflow-wrap:anywhere}
 @container(max-width:660px){#pulse-studio .work{position:relative}#pulse-studio aside{position:absolute;inset:0 0 0 auto;z-index:5;display:flex;width:min(280px,80%)}#pulse-studio .view{min-height:210px}}
+#pulse-studio .launchList{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding-block:6px;border-top:1px solid var(--edge)}
+#pulse-studio .launchList>b{font-size:12px;color:#a6d9f4;margin:3px 0}
+#pulse-studio .launchRow{display:flex;align-items:center;gap:3px;padding:4px 6px;border-radius:6px;background:#303135}
+#pulse-studio .launchRow[draggable=true]{cursor:grab}
+#pulse-studio .launchRow.landing{box-shadow:inset 0 2px var(--cyan)}
+#pulse-studio .launchRow.queueBoundary{background:#223943}
+#pulse-studio .launchRow>svg{color:#929ba4;flex:none}
+#pulse-studio .launchRow button{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;justify-items:start;text-align:left;gap:2px;flex:1;padding:2px;font-size:12px}
+#pulse-studio .launchRow button span,#pulse-studio .launchRow button small{display:block;min-width:0;line-height:1.35;width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#pulse-studio .launchRow select{flex:0 0 46px;min-width:0;width:46px;padding:2px;min-height:26px}
+#pulse-studio .runtime{padding-block:8px;border-block:1px solid var(--edge)}
+#pulse-studio .prop [data-live-run]:empty{display:none}
+#pulse-studio .prop [data-live-run]{display:grid;gap:4px;overflow-wrap:anywhere}
+#pulse-studio .presets{display:grid;gap:5px}
+#pulse-studio .presets button{justify-content:start;padding:5px 7px;font-size:12px}
+#pulse-studio .component textarea{display:block;width:100%;height:160px;background:#1c1d20;border:1px solid #444;color:#d6e0e6;padding:6px;resize:vertical;font:12px Consolas,monospace}
+#pulse-studio .testRoute small{white-space:pre-wrap;overflow-wrap:anywhere}
+#pulse-studio .orderBadge{position:absolute;left:8px;top:-11px;border:1px solid #477284;color:#abe2ff;border-radius:7px;background:#22353c;padding:1px 5px;font-size:11px;z-index:5;pointer-events:none}
 </style>`;
 const root=shadow.querySelector('#pulse-studio'),q=s=>root.querySelector(s),view=q('.view'),stage=q('.stage'),aside=q('aside');
 const shapes={x:'M5 5l14 14M19 5L5 19',minus:'M5 12h14',scan:'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5', 'undo-2':'M8 4L3 9l5 5M3 9h11a6 6 0 010 12h-2','redo-2':'M16 4l5 5-5 5M21 9H10a6 6 0 000 12h2',terminal:'M4 5l7 7-7 7m9-1h7',layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',container:'M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M8 5l9 5',blocks:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','arrow-up-right':'M5 19L19 5M6 5h13v13','log-in':'M15 4h6v16h-6m-5-3l5-5-5-5m5 5H2','grip-vertical':'M9 5h.3M15 5h.3M9 12h.3M15 12h.3M9 19h.3M15 19h.3','chevrons-down-up':'M7 3l5 5 5-5M7 21l5-5 5 5','chevrons-up-down':'M7 8l5-5 5 5M7 16l5 5 5-5'};
@@ -358,7 +376,7 @@ const fingerprint=a=>{
 const records={services:[],startup:[],linux:[]},catalogs={ws:[],auto:[]};
 let base=io.read(),pending=false,stale=false,units=[],distros=[],protectedIds=new Set(),s;
 const envName=p=>{for(let a=node(p);a;a=node(a.p))if(a.host)return a.host;return 'Windows'};
-const statusOf=n=>{const m=io.current(n.host);return !m?'Недоступно':m.paused?'Приостановлено':m.running?'Работает':'Остановлен'};
+const statusOf=n=>{const m=io.current(n.host);return !m?'Недоступно':m.running?'Работает':'Остановлен'};
 const unitName=id=>id.slice(id.indexOf('/')+1).replace(/\.service$/,'');
 const listUnits=m=>records.linux.filter(r=>r[4]===m).map(r=>r[1]);
 let catalogStamp='';const catalogKey=()=>[records.services.length,records.linux.length,records.startup.length].join(':');
@@ -368,6 +386,30 @@ function inventory(){
  units=records.linux.map(r=>r[1]);
  distros=base.machines.filter(m=>m.managed&&!m.linked).map(m=>m.name)
 }
+ function loadSteps(parent,steps,graph){
+ const add=(t,p,title,i)=>{const a=make(s.next++,t,22+(i%2)*237,66+Math.floor(i/2)*113,p,title);s.nodes.push(a);return a}
+ const wire=(a,b,when='success')=>{s.links.push([a,b]);s.rules[a+'-'+b]={when,delay:0}}
+  const ids=steps.map((x,i)=>{
+   const t=({unit:'svc',service:'ws',script:'cmd',note:'note',app:'app',distro:'distro',wait:'wait'})[x.kind]||'custom';
+   const n=add(t,parent,t==='svc'?unitName(x.name):t==='app'?x.name.split('\\').pop():x.name||x.kind,i);
+   Object.assign(n,{step:i,on:x.on!==false,delay:x.delay||0,timeout:x.timeout,machine:x.machine,mode:t==='ws'?'Вручную':'В составе группы'});
+   if(t==='svc')Object.assign(n,{unit:x.name,scope:x.name.split('/')[0]});
+   if(t==='ws')n.service=x.name;
+   if(t==='app')Object.assign(n,{path:x.name,args:x.args});
+   if(t==='cmd'||t==='note'){n.detail=x.name;n.env=x.machine||'Windows'}
+   if(t==='custom')n.legacy=true;
+   if(t==='distro')n.value='Запустить';
+   hydrateStep(n,x);
+   return n.id
+  });
+  if(graph)steps.forEach((x,i)=>{
+   const next=graph.v===2?x.okTo:x.on!==false&&x.finish?-1:i+1;
+   const bad=x.failTo??(graph.v===1&&x.skip?i+1:-1)
+   if(ids[next])wire(ids[i],ids[next],bad===next?'end':'success');
+   if(ids[bad]&&bad!==next)wire(ids[i],ids[bad],'fail')
+  })
+ };
+
 function project(){
  const prior=base.layout;
  s=valid(prior)?structuredClone(prior):{v:6,page:'setup',nodes:[
@@ -410,24 +452,6 @@ function project(){
    list.forEach((u,i)=>Object.assign(add('svc',f.id,unitName(u.id),i),{unit:u.id,scope:u.id.split('/')[0],machine:m.name,required:!optional,planIndex:u.index}))
   }
  }
- const loadSteps=(parent,steps,graph)=>{
-  const ids=steps.map((x,i)=>{
-   const t=({unit:'svc',service:'ws',script:'cmd',note:'note',app:'app',distro:'distro',wait:'wait'})[x.kind]||'custom';
-   const n=add(t,parent,t==='svc'?unitName(x.name):t==='app'?x.name.split('\\').pop():x.name||x.kind,i);
-   Object.assign(n,{step:i,on:x.on!==false,delay:x.delay||0,timeout:x.timeout,machine:x.machine,mode:t==='ws'?'Вручную':'В составе группы'});
-   if(t==='svc')Object.assign(n,{unit:x.name,scope:x.name.split('/')[0]});
-   if(t==='ws')n.service=x.name;
-   if(t==='app')Object.assign(n,{path:x.name,args:x.args});
-   if(t==='cmd'||t==='note'){n.detail=x.name;n.env=x.machine||'Windows'}
-   if(t==='custom')n.legacy=true;
-   return n.id
-  });
-  if(graph)steps.forEach((x,i)=>{
-   const next=graph.v===2?x.okTo:x.finish?-1:i+1;
-   if(ids[next])wire(ids[i],ids[next]);
-   if(ids[x.failTo])wire(ids[i],ids[x.failTo],'fail')
-  })
- };
  const queue=node(6);
  if(queue.hash!==fingerprint(base.steps)){
   for(const a of children(6))drop(a);
@@ -456,7 +480,15 @@ function project(){
   if(!roots.length){node(6).x=403;node(6).y=17}
  }
  if(!node(s.sel))s.sel=1;
- protectedIds=new Set(s.nodes.filter(n=>n.fixed||n.binding).map(n=>n.id));
+ for(const n of s.nodes){
+   if(n.binding&&base.rules[n.index])loadMeta(n,base.rules[n.index])
+   if(n.step==null)continue
+   let owner=node(n.p)
+   while(owner&&!owner.binding)owner=node(owner.p)
+   const step=under(n,6)?base.steps[n.step]:base.rules[owner?.index]?.graph?.[n.step]
+   hydrateStep(n,step)
+ }
+ protectedIds=new Set(s.nodes.filter(n=>n.fixed||n.binding||n.origin).map(n=>n.id));
 }
 function changeBase(next){
  return !same([base.rules,base.steps,base.machines.map(x=>[x.name,x.revision]),base.token],[next.rules,next.steps,next.machines.map(x=>[x.name,x.revision]),next.token])
@@ -471,6 +503,10 @@ function refresh(){
  }
  inventory();
  if(adding&&!libDrag&&q('.items')&&catalogStamp!==catalogKey()){catalogStamp=catalogKey();filterPalette(searchTerm)}
+ const live=q('[data-live-run]')
+ if(live){const next=liveTools();if(live._last!==next){live.innerHTML=next;live._last=next}}
+ const reportNode=q('[data-report]')
+ if(reportNode)reportNode.textContent=(io.live().report||[]).join(' · ')
  for(const el of stage.querySelectorAll('[data-health]'))el.textContent=statusOf(node(+el.dataset.health))
 }
 function reload(next){
@@ -527,7 +563,7 @@ function valid(t){
   return true
  })&&t.links.every(l=>l.length===2&&l.every(i=>byId.has(i)))
 }
-function status(t='Ctrl + клик — несколько блоков · Ctrl+G — группа · Shift + протяжка — рамка',i='mouse-pointer-2'){q('footer').innerHTML=ico(i)+esc(t);icons()}
+function status(t='Ctrl + ЛКМ — несколько блоков · Ctrl+G — группа · Shift + протяжка — рамка',i='mouse-pointer-2'){q('footer').innerHTML=ico(i)+esc(t);icons()}
 function steps(n){const k=children(n.id).length;return k+' '+(k%10===1&&k!==11?'шаг':k%10>=2&&k%10<=4&&(k<10||k>=20)?'шага':'шагов')}
 function reset(){armed=null;edge=null;adding=null;multi=[];stop()}
 let report={},pickedTest=0;
@@ -569,6 +605,7 @@ function text(n){
  if(n.host)return '<span class="sub" data-health="'+n.id+'">'+statusOf(n)+'</span><small>'+(!n.managed?'Внешнее управление':n.login?'При входе':n.keep?'Удержание':'Вручную')+'</small>';
  if(n.id===6)return '<span>'+steps(n)+'</span><small>Пользовательская очередь</small>';
  if(n.t==='frame'||n.t==='folder'&&!n.profile)return '<span>'+steps(n)+'</span><small>'+esc(n.dry?'Только моделирование':!n.on?'Отключено':n.t==='frame'?'Без своего запуска':n.trigger||'Вручную')+'</small>';
+ if(n.raw)return '<span>'+esc(proOptions()[n.raw.kind]||n.raw.kind)+'</span><small>'+esc(n.raw.out?'→ '+n.raw.out:n.raw.arg||n.raw.machine||'')+'</small>'
  if(n.lib)return '<span>'+esc(n.value||n.detail)+'</span><small>'+esc(!executable.has(n.t)?'Только моделирование':n.env||'Локально')+'</small>';
  if(n.demo)return '<span class="sample">Пример · входов '+inbound(n).length+'</span>';
  if(n.profile)return '<span class="minor">'+steps(n)+'</span><span>'+ (n.required===false?'По выбору':'Обязательные')+'</span>';
@@ -587,9 +624,11 @@ function anchored(n){
 }
 function card(n){
  const a=group(n),name=esc(n.title);
+ const rank=loginRanks.get(n.id);
  return '<div class="node '+(n.p?'child ':'')+(n.open?'expanded ':'')+(isSelected(n.id)?'chosen ':'')+(n.on?'':'off')+'" data-node="'+n.id+'" style="'+position(n)+'">'+
  '<div class="heading"><button class="move" data-move="'+n.id+'" aria-label="'+name+'" '+(n.title.length>13?'title="'+name+'"':'')+'>'+ico(types[n.t][0])+'<b>'+name+'</b></button>'+
  (a?(n.open&&size(n).w>245?'<button data-inside="'+n.id+'" class="insert">'+ico('plus')+'Шаг</button>':'')+'<button class="fold" data-fold="'+n.id+'" aria-expanded="'+!!n.open+'" aria-label="'+(n.open?'Свернуть ':'Раскрыть ')+name+'">'+ico(n.open?'chevrons-down-up':'chevrons-up-down')+'</button>':'')+'</div>'+
+ (rank!=null&&loginRanks.size>1?'<span class="orderBadge">'+tr2('Вход','Sign-in')+' · '+(rank+1)+'</span>':'')+
  (n.open?layer(n.id)+anchored(n):'<button class="summary" data-move="'+n.id+'">'+text(n)+'</button>')+(n.pause?'<span class="pinpoint"></span>':'')+
  (n.t==='frame'?'':pin(n,false)+pin(n,true))+(inbound(n).length>1?gate(n,'join'):'')+'</div>';
 }
@@ -769,6 +808,7 @@ function palette(){
  const groups=s.nodes.filter(group),all=Object.fromEntries([[0,'Общая доска'],...groups.map(n=>[n.id,n.title])]);
  const who=Object.fromEntries([[0,'Без связи'],...s.nodes.filter(n=>n.t!=='frame').map(n=>[n.id,(n.p?node(n.p).title+' / ':'')+n.title])]);
  aside.innerHTML='<div class="libtop"><b>Компоненты</b><small>'+entries.length+'</small><span class="spacer"></span><button data-a="back" aria-label="Закрыть библиотеку">'+ico('x')+'</button></div>'+
+ '<details><summary>'+tr2('Шаблоны и скрипты','Templates and scripts')+'</summary><div class="presets">'+io.templates().map((t,i)=>'<button data-template="'+i+'">'+ico('plus')+esc(t)+'</button>').join('')+'</div></details>'+
  '<input type="search" data-find aria-label="Поиск компонентов" placeholder="Поиск по библиотеке…" value="'+esc(searchTerm)+'">'+
  '<div class="dirs">'+[['all','Все'],...families.map((a,i)=>[String(i),a[0]]),['local','Из профиля']].map(([k,t])=>'<button data-family="'+k+'" aria-pressed="'+(k===category)+'">'+t+'</button>').join('')+'</div>'+
  '<div class="targetLabel">Добавить в '+selectField('','p',all,String(adding.p),'place')+'</div>'+
@@ -865,14 +905,331 @@ function conditions(n){
  '<button class="choice tint" data-a="trial">'+ico('play')+(group(n)?'Проверить группу':'Проверить блок')+'</button>'+(s.links.some(l=>l[0]===n.id)&&!group(n)?'<button data-a="branch">'+ico('workflow')+'Проверить ветку</button>':'')+'<div class="result">'+evidence(n)+'</div></div>'
 }
 const flexible=n=>!n.profile&&['frame','folder'].includes(n.t);
+// Runtime controls are anchored to their owner. Only explicit commands run immediately.
+const tr2=(ru,en)=>io.lang?ru:en
+const pickList=(ru,en)=>io.lang?ru:en
+const nativeButton=(key,caption)=>'<button class="choice" data-native="'+key+'">'+esc(caption)+'</button>'
+const hostPlan=h=>s.nodes.filter(a=>under(a,h.id)&&a.t==='svc'&&(node(a.p)?.profile||a.p===h.id||a.planIndex!=null)&&!inbound(a).length)
+ .sort((a,b)=>(a.planIndex??1e6)-(b.planIndex??1e6))
+function loginNodes(){
+ const subs=s.nodes.filter(n=>!n.dry&&!n.profile&&(
+    n.t==='folder'&&n.trigger==='При входе'||!n.p&&n.t==='signin'||n.binding&&!group(n)&&base.rules[n.index]?.t===0))
+ const rank=n=>n.loginRank??n.index??1e5
+ subs.sort((a,b)=>rank(a)-rank(b))
+ return [...subs.filter(n=>n.beforeQueue),node(6),...subs.filter(n=>!n.beforeQueue)]
+}
+function ordered(scope){
+ if(scope==='login')return loginNodes()
+ if(scope==='queue')return membersOf(6).filter(n=>n.t!=='comment').sort((a,b)=>(a.queueRank??a.step??1e5)-(b.queueRank??b.step??1e5))
+ return hostPlan(node(+scope))
+}
+function sequence(scope,title){
+ const rows=ordered(scope)
+ const linked=scope==='queue'&&s.links.some(l=>l.every(id=>rows.some(n=>n.id===id))&&rule(key(l)).when!=='ref'&&rule(key(l)).on!==false)
+ return '<section class="launchList"><b>'+title+'</b>'+
+ (linked?'<small>'+tr2('Порядок определяют связи. Измените их на холсте.','Connections define the order. Edit them on the canvas.')+'</small>':'')+
+ rows.map((n,i)=>'<div class="launchRow '+(n.id===6?'queueBoundary':'')+'" data-lane="'+scope+'" data-orderid="'+n.id+'" '+(linked?'':'draggable="true"')+'>'+
+ (linked?'':ico('grip-vertical'))+'<button data-visit="'+n.id+'" title="'+esc(n.title)+'"><span>'+esc(n.title)+'</span><small>'+
+ esc(!n.on?tr2('Отключено','Disabled'):scope==='login'?n.id===6?tr2('Очередь','Queue'):n.beforeQueue?tr2('До очереди','Before queue'):tr2('После очереди','After queue'):scope==='queue'?(n.delay||0)+' s · '+gateLabels()[n.gate||'time']:n.required===false?'Eco':tr2('Основная','Required'))+'</small></button>'+
+ (rows.length<2||linked?'':'<select aria-label="'+tr2('Позиция','Position')+'" data-position="'+n.id+'">'+rows.map((_,j)=>'<option value="'+j+'" '+(i===j?'selected':'')+'>'+(j+1)+'</option>').join('')+'</select>')+'</div>').join('')+
+ (!rows.length?'<small>'+tr2('Добавьте действие кнопкой + на карточке.','Use + on the card to add a step.')+'</small>':'')+'</section>'
+}
+function reorder(scope,id,to){
+ const list=ordered(scope),from=list.findIndex(a=>a.id===id)
+ if(from===to||from<0||to<0||to>=list.length)return
+ remember();list.splice(to,0,list.splice(from,1)[0])
+ const boundary=list.findIndex(a=>a.id===6)
+ list.forEach((a,i)=>{
+   if(scope==='login'){if(a.id!==6){a.loginRank=i;a.beforeQueue=i<boundary}}
+   else if(scope==='queue')a.queueRank=i
+   else a.planIndex=i
+ })
+ const top=aside.scrollTop;finish(tr2('Порядок изменён в черновике','Draft order updated'));aside.scrollTop=top
+}
+let laneDrag=null
+aside.addEventListener('dragstart',e=>{
+ const row=e.target.closest('[data-lane]')
+ if(!row||!row.draggable)return
+ laneDrag=[row.dataset.lane,+row.dataset.orderid];e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',row.dataset.orderid)
+})
+aside.addEventListener('dragover',e=>{
+ const row=e.target.closest('[data-lane]')
+ if(!row||laneDrag?.[0]!==row.dataset.lane)return
+ e.preventDefault();row.classList.add('landing')
+})
+aside.addEventListener('dragleave',e=>e.target.closest('[data-lane]')?.classList.remove('landing'))
+aside.addEventListener('dragend',()=>{laneDrag=null;aside.querySelectorAll('.landing').forEach(el=>el.classList.remove('landing'))})
+aside.addEventListener('drop',e=>{
+ const row=e.target.closest('[data-lane]')
+ if(!row||laneDrag?.[0]!==row.dataset.lane)return
+ e.preventDefault();const [lane,id]=laneDrag;laneDrag=null;row.classList.remove('landing')
+ reorder(lane,id,ordered(lane).findIndex(a=>a.id===+row.dataset.orderid))
+})
+function distributionTools(n){
+ const m=io.current(n.host),live=io.live()
+ return sequence(n.id,tr2('Службы и таймеры','Services and timers'))+
+ '<button class="choice tint" data-unitadd="'+n.id+'">'+ico('plus')+tr2('Служба или таймер','Service or timer')+'</button>'+
+ '<details><summary>'+tr2('До входа в Windows','Before Windows sign-in')+'</summary><div class="prop"><small>'+tr2('Системная задача · применяется отдельно с подтверждением','System task · separate confirmation')+'</small>'+
+ (m?.boot?nativeButton('unboot',tr2('Удалить задачу','Remove task')):'')+
+ '<select data-boot>'+[0,15,30,60,120].map(v=>'<option value="'+v+'">'+v+' s</option>').join('')+'</select>'+
+ nativeButton('boot',m?.boot?tr2('Изменить задержку','Update delay'):tr2('Включить до входа','Enable before sign-in'))+'</div></details>'+
+ nativeButton('check',tr2('Проверить сохранённый план','Check saved plan'))+
+ (live.hasProfile&&live.profileName===n.host?'<details><summary>'+tr2('Управление профилем','Profile controls')+'</summary><div class="prop">'+
+ pickList(['Запуск','Eco','Перезапуск','Остановить','Состояние'],['Start','Eco','Restart','Stop','Status']).map((v,i)=>nativeButton('profile'+i,v)).join('')+
+ '<small data-report>'+esc((live.report||[]).join(' · '))+'</small></div></details>':'')
+}
+function liveTools(){
+ const f=io.live().flow
+ return (f.running?'<b>'+esc(f.workflow||tr2('Очередь Pulse','Pulse queue'))+' · #'+esc(f.current||String(f.index+1))+'</b>'+
+ (f.workflow?nativeButton(f.paused?'resume':'pause',f.paused?tr2('Продолжить','Resume'):tr2('Пауза','Pause'))+(f.paused?nativeButton('step',tr2('Шаг','Step')):''):'')+
+ nativeButton('stop',tr2('Остановить','Stop')):'')+
+ (f.result?'<small>'+esc(f.result)+'</small>':'')+
+ (f.workflow?'<small>'+esc(Object.entries(f.vars||{}).map(([k,v])=>k+' = '+v).join(' · '))+'</small>'+
+ (f.trace||[]).slice(-5).reverse().map(([path,value])=>'<small>#'+esc(path)+' · '+esc(value)+'</small>').join(''):'')
+}
+function launchTools(n){
+ const login=sequence('login',tr2('При входе в Windows','At Windows sign-in'))
+ if(n.id!==6)return login
+ const queue=ordered('queue')
+ return sequence('queue',tr2('Шаги очереди','Queue steps'))+
+ '<small>'+queue.length+' / 64 · ≥ '+queue.reduce((t,x)=>t+(x.on?x.delay||0:0),0)+' s</small>'+
+ (queue.length?nativeButton('runQueue',tr2('Запустить очередь','Run queue')):'')+login
+}
+const gateLabels=()=>({time:tr2('Задержка','Delay'),ready:tr2('Готовность предыдущего','Previous ready'),cpu:'CPU ≤ %',ram:tr2('Свободно ≥ MiB','Free ≥ MiB'),net:tr2('Есть сеть','Network online'),port:tr2('Локальный TCP','Local TCP')})
+function execution(n){
+ const queue=under(n,6)
+ const gate=n.gate||'time'
+ return '<section class="prop runtime"><b>'+tr2('Выполнение','Execution')+'</b>'+
+ (n.t==='wait'?'':number(tr2('Задержка, с','Delay, s'),'delay',n.delay||0))+
+ selectField(tr2('Условие старта','Start gate'),'gate',gateLabels(),gate)+
+ (['cpu','ram','port'].includes(gate)?number(gateLabels()[gate],'limit',n.limit??50,gate==='cpu'?100:65535,gate==='port'?1:0):'')+
+ number(tr2('Таймаут, с','Timeout, s'),'timeout',n.timeout||90,3600,1)+
+ (queue?toggle(tr2('Пропустить при ошибке','Skip on failure'),'skip',!!n.skip):'')+
+ (n.t==='note'?selectField(tr2('Доставка','Delivery'),'delivery',{windows:'Windows',silent:tr2('Без звука','Silent'),tray:tr2('Трей','Tray')},n.delivery||'windows')+
+ (queue?'':toggle(tr2('Подставлять переменные','Expand variables'),'format',!!n.format)):'')+
+ (n.origin?'<small>'+tr2('Перенесено из автозагрузки. Восстановление — в исходной записи.','Transferred from Startup. Restore in the original entry.')+'</small>':'')+'</section>'
+}
+function triggerFields(n){
+ const t=[0,1,2,3,4,5,6,7].find(i=>triggerName(i)===n.trigger)
+ const env=n.sourceHost||''
+ let html=''
+ if(t===6||t===2||n.legacy){
+    html+=selectField(tr2('Источник','Source'),'sourceHost',Object.fromEntries([...(t===6?[]:[['','Windows']]),...[...new Set([...distros,env].filter(Boolean))].map(x=>[x,x])]),env)
+ }
+ if(t===4)html+=entry(tr2('Процесс при запуске','Process to watch'),'watchApp',n.watchApp,'maxlength="1024"')
+ if(t===3||n.condition===2)html+=number(tr2('Занято ОЗУ выше, %','Memory above, %'),'pressure',n.pressure??85,100,1)
+ if(t===2||n.legacy&&[n.condition===3,n.op1===1,n.op2===1].some(Boolean)){
+   const labels=env?listUnits(env).map(x=>[x,x]):records.services.map(a=>[a[1],a[0]])
+   html+=selectField(tr2('Служба','Service'),'watchUnit',Object.fromEntries([[n.watchUnit||'',n.watchUnit||'—'],...labels]),n.watchUnit||'')
+ }
+ if(!n.legacy&&[0,1,4,5].includes(t))html+=toggle(tr2('Условие по ОЗУ','Memory condition'),'memoryCondition',n.condition===2)
+ return html
+}
+function simpleRule(n){
+ const all=pickList(['Запустить WSL','Запустить службу','Уведомить','Приложение','Скрипт','Проверить','Остановить WSL'],['Start WSL','Start service','Notify','Launch app','Script','Check','Stop WSL'])
+ const actions=Object.fromEntries(all.map((v,i)=>[i,v]).filter(([i])=>n.sourceHost||[1,2,3].includes(i)))
+ const cond=pickList(['Всегда','WSL выключена','Порог ОЗУ','Служба выключена','WSL работает'],['Always','WSL stopped','Memory threshold','Service stopped','WSL running'])
+ return '<div class="prop">'+entry(tr2('Название','Name'),'title',n.title,'maxlength="100"')+toggle('Включено','on',n.on)+
+ selectField('Запуск','trigger',choices([0,1,2,3,4,5,6].map(triggerName)),n.trigger)+(n.trigger===triggerName(1)?entry('Ежедневно','atTime',n.atTime,'type="time"'):'')+
+ selectField(tr2('Условие','Condition'),'condition',Object.fromEntries(cond.map((v,i)=>[i,v]).filter(([i])=>n.sourceHost||[0,2,3].includes(i))),String(n.condition))+
+ triggerFields(n)+selectField(tr2('Действие','Action'),'op1',actions,String(n.op1))+
+ selectField(tr2('Затем','Then'),'op2',{'-1':'—',...actions},String(n.op2))+
+ ([n.op1,n.op2].includes(3)?entry('EXE','path',n.path,'maxlength="1024"')+nativeButton('browse',tr2('Выбрать EXE','Choose EXE')):'')+
+ ([n.op1,n.op2].includes(4)?selectField(tr2('Скрипт','Script'),'builtin',io.templates().slice(-3),String(n.builtin)):'')+
+ '<button data-condition-check="1">'+tr2('Проверить условие','Test condition')+'</button><small data-condition-result></small>'+
+ removeRule(n)+'</div>'
+}
+function removeRule(n){
+ return '<button class="danger" data-delete-rule="'+n.id+'">'+ico('trash-2')+tr2('Удалить сценарий','Delete workflow')+'</button>'
+}
+function loadMeta(n,r){
+ Object.assign(n,{condition:r.c,pressure:r.limit,watchApp:r.triggerApp||r.app||'',watchUnit:r.unit||'',sourceHost:r.windows?'':r.machine||''})
+ if(!r.graph)Object.assign(n,{op1:r.a,op2:r.next,builtin:r.script,path:r.app||''})
+}
+function hydrateStep(n,x){
+ if(!x)return
+ for(const field of ['gate','limit','skip','delivery','format','origin'])if(x[field]!==undefined)n[field]=x[field]
+ if(n.t==='custom')n.raw=structuredClone(x)
+}
+const timingFields=['gate','limit','skip','delivery','format']
+function copyTiming(n,x){
+ for(const prop of timingFields)if(n[prop]!==undefined)x[prop]=n[prop]
+ return x
+}
+const kindsAdvanced=['probe','compare','logic','branch','log','builtin','repeat','parallel','sub']
+const advancedNames=()=>pickList(['Датчик','Сравнение','Логика','Развилка','Запись в журнал','Встроенный скрипт','Повтор','Параллельные ветви','Подграф'],['Sensor','Comparison','Logic','Branch','Log entry','Built-in script','Repeat','Parallel branches','Subgraph'])
+const proOptions=()=>Object.fromEntries(kindsAdvanced.map((k,i)=>[k,advancedNames()[i]]))
+function technical(x,path='',len=0){
+ const type=x.kind,prefix=path?'raw.'+path+'.':'raw.'
+ const field=(k,label,opts)=>opts?selectField(label,prefix+k,opts,String(x[k]??''),'tech'):
+  '<label>'+label+'<input data-tech="'+prefix+k+'" '+(typeof x[k]==='number'?'type="number" step="1"':'type="text"')+' value="'+esc(x[k]??'')+'"></label>'
+ const options=Object.fromEntries([[-1,tr2('Конец','End')],...Array.from({length:len},(_,i)=>[i,'#'+(i+1)])])
+ let out=field('name',tr2('Название','Name'))
+ if(path)out+=field('delay',tr2('Задержка, с','Delay, s'))+field('timeout',tr2('Таймаут','Timeout'))+field('gate',tr2('Условие','Gate'),gateLabels())+field('limit',tr2('Порог','Threshold'))+
+ field('okTo',tr2('Успех','Success'),options)+field('failTo',tr2('Ошибка','Failure'),{'':'—',...Object.fromEntries(Object.entries(options).filter(([k])=>k!=='-1'))})
+ if(type==='probe')out+=field('sensor',tr2('Датчик','Sensor'),io.sensors())+(['appUp','unitUp','serviceUp'].includes(x.sensor)?field('subject',tr2('Объект','Subject')):'')
+ if(type==='probe'&&['number','tcp','bool'].includes(x.sensor)||type==='compare')out+=field('value',tr2('Значение','Value'),x.sensor==='bool'?{'true':'True','false':'False'}:null)
+ if(['builtin','distro','unit','script'].includes(type)||['unitUp','distroUp','wslFree','uptime'].includes(x.sensor))out+=field('machine','WSL',choices([...new Set([x.machine,...distros].filter(Boolean))]))
+ if(type==='builtin')out+=field('script',tr2('Скрипт','Script'),io.templates().slice(-3))
+ if(['compare','branch','logic'].includes(type))out+=field('arg',tr2('Вход','Input'))
+ if(type==='compare')out+=field('op',tr2('Сравнение','Comparison'),{gt:'>',ge:'≥',lt:'<',le:'≤',eq:'=',ne:'≠'})
+ if(type==='logic')out+=field('op',tr2('Логика','Logic'),{and:'AND',or:'OR',not:'NOT'})+(x.op==='not'?'':field('arg2',tr2('Второй вход','Second input')))
+ if(['probe','compare','logic'].includes(type))out+=field('out',tr2('Результат','Output'))
+ if(type==='repeat')out+=field('loops',tr2('Повторы','Repeats'))+field('interval',tr2('Интервал, с','Interval, s'))
+ if(type==='app')out+=field('args',tr2('Аргументы','Arguments'))
+ if(type==='note')out+=field('delivery',tr2('Канал','Channel'),{windows:'Windows',silent:'Silent',tray:'Tray'})
+ for(const [j,g] of (x.parts||[]).entries()){
+   const sub=(path?path+'.':'')+'parts.'+j
+   out+='<section class="launchList"><b>'+esc(g.name)+'</b>'+field('parts.'+j+'.startAt',tr2('Начало','Start'),Object.fromEntries(g.graph.map((_,i)=>[i,'#'+(i+1)])))+
+    g.graph.map((r,i)=>'<details><summary>#'+(i+1)+' · '+esc(r.name)+'</summary>'+technical(r,sub+'.graph.'+i,g.graph.length)+'</details>').join('')+
+    (g.graph.length<20?'<div class="row"><select data-kind>'+['probe','compare','logic','branch','log','note','wait'].map(k=>'<option value="'+k+'">'+esc(proOptions()[k]||k)+'</option>').join('')+'</select><button data-append="'+sub+'">'+ico('plus')+'</button></div>':'')+'</section>'
+ }
+ return '<div class="prop">'+out+'</div>'
+}
+function changeTechnical(el){
+ const n=node(s.sel),parts=el.dataset.tech.split('.'),key=parts.pop()
+ let dest=n;for(const k of parts)dest=dest[k]
+ const v=el.value
+ remember()
+ if(key==='failTo'&&v==='')delete dest[key]
+ else dest[key]=['okTo','startAt','failTo','timeout','delay','script','loops','interval','limit','value'].includes(key)?(key==='value'&&dest.sensor==='bool'?v==='true':Math.trunc(+v)):v
+ if(key==='sensor'){
+    const host=['unitUp','distroUp','wslFree','uptime'].includes(v)
+    dest.machine=host?dest.machine||distros[0]||'':''
+    if(v==='bool')dest.value=false
+    if(v==='number'||v==='tcp')dest.value=v==='tcp'?8080:0
+ }
+ if(key==='script'&&dest.kind==='builtin'){dest.name=io.templates().slice(-3)[+v];dest.timeout=+v===1?950:90;if(dest===n.raw)n.timeout=dest.timeout}
+ if(key==='machine'&&dest.kind==='distro')dest.name=v
+ if(dest===n.raw)n.title=dest.name
+ if(['sensor','script','op','name'].includes(key)){
+    const pos=aside.scrollTop;finish(tr2('Черновик изменён','Draft updated'));aside.scrollTop=pos
+ }else{save();status(tr2('Черновик изменён','Draft updated'))}
+}
+function newRaw(kind){
+ const row={kind,on:true,machine:'',name:proOptions()[kind]||kind,delay:0,gate:'time',limit:50,skip:false,timeout:90,args:'',origin:''}
+ if(kind==='probe')Object.assign(row,{sensor:'cpu',out:'cpu'+s.next})
+ if(kind==='compare')Object.assign(row,{op:'ge',arg:'load',value:80,out:'high'+s.next})
+ if(kind==='logic')Object.assign(row,{op:'and',arg:'a',arg2:'b',out:'both'+s.next})
+ if(kind==='branch')row.arg='high'
+ if(kind==='builtin')Object.assign(row,{script:0,machine:distros[0]||'',name:io.templates().at(-3)})
+ if(kind==='log')row.format=true
+ if(['sub','parallel','repeat'].includes(kind)){
+    row.parts=Array.from({length:kind==='parallel'?2:1},(_,i)=>({name:row.name+' '+(i+1),on:true,v:2,startAt:0,graph:[{...newRaw('log'),okTo:-1}]}))
+    if(kind==='repeat')Object.assign(row,{loops:2,interval:1})
+ }
+ return row
+}
+function importWorkflow(r,index){
+ const previous=index>=0?s.nodes.find(a=>a.binding&&a.index===index):null
+ if(index>=0&&!previous)return status(tr2('Сценарий изменился','Workflow changed'))
+ if(previous&&!flexible(previous))return status(tr2('Выберите отдельный сценарий','Select a standalone workflow'))
+ if(s.nodes.length+(r.graph?.length||0)>=2048)return
+ remember()
+ const g=previous||make(s.next++,'folder',20,30,0,r.name)
+ if(previous){
+   erase(s.nodes.filter(n=>under(n,g.id)).map(n=>n.id))
+   s.links=s.links.filter(l=>{if(l[1]!==g.id)return true;delete s.rules[key(l)];return false})
+ }else{
+   const first=children(0)
+   g.y=Math.max(40,...first.map(a=>a.y+size(a).h+44));s.nodes.push(g)
+ }
+ Object.assign(g,{title:r.name,on:false,open:true,trigger:triggerName(r.t),atTime:r.time,beforeQueue:!!r.beforeQueue,legacy:!r.graph,template:structuredClone(r)})
+ loadMeta(g,r)
+ if(r.t===0){s.links.push([1,g.id]);s.rules['1-'+g.id]={when:'start',delay:0}}
+ if(r.graph)loadSteps(g.id,r.graph,r)
+ s.sel=g.id;s.page='setup';s.panel=true;makeRoom(g);finish(tr2('Добавлен выключенный черновик','Disabled draft added'));focusCard(g)
+}
+function focusCard(n){
+ if(!n)return
+ reveal(n.id)
+ const pos=at(n),d=size(n)
+ zoom=Math.max(.44,Math.min(1, (view.clientWidth-48)/d.w,(view.clientHeight-48)/d.h))
+ tx=24-pos.x*zoom;ty=24-pos.y*zoom;camera()
+ aside.scrollTop=0
+}
+function focus(intent){
+ if(!intent||pending)return
+ if(intent.value)return importWorkflow(intent.value,intent.index??-1)
+ const n=intent.queue?node(6):intent.host?s.nodes.find(x=>x.host===intent.host):intent.index!=null?s.nodes.find(x=>x.binding&&x.index===intent.index):node(intent.id||1)
+ if(intent.script&&n){adding={p:n.id};insert('cmd');const a=node(s.sel);a.env=intent.script;a.detail='';a.title=tr2('Скрипт WSL','WSL script');a.gate='ready';finish(tr2('Укажите путь','Enter a path'));return focusCard(a)}
+ focusCard(n||node(1))
+}
+function runNative(k,n){
+ const machine=n.host
+ if(k==='boot'||k==='unboot')return io.exec('boot',{machine,delay:k==='unboot'?-1:Number(q('[data-boot]').value)})
+ if(k==='check')return io.exec('check',{machine})
+ if(k.startsWith('profile'))return io.exec('control',{index:Number(k.slice(7)),machine})
+ if(['resume','pause','step','stop'].includes(k))return io.exec('flow',{op:k})
+ if(k==='manual'||k==='runQueue'){
+   if(identity()!==savedKey||stale||changeBase(io.read()))return status(tr2('Сначала примените изменения','Apply changes first'))
+   if(io.live().flow.running)return status(tr2('Идёт выполнение','Already running'))
+   if(k==='runQueue')return io.exec('flow',{op:'start',old:base.steps})
+   const r=base.rules[n.index]
+   if(!r?.on||r.t!==7)return status(tr2('Включите ручной сценарий','Enable manual workflow'))
+   return io.exec('runManual',{index:n.index,rule:r,breaks:membersOf(n.id).filter(a=>a.pause&&a.step!=null).map(a=>String(a.step+1))})
+ }
+ return io.action(k,n,base,answerFile)
+}
+
+function componentBox(row){
+ const step=row||newRaw('note')
+ if(!row)step.name=tr2('Готово','Ready')
+ return '<details class="component"><summary>'+tr2('Компонент JSON','JSON component')+'</summary><small>'+
+ tr2('Версия 1 · добавляется выключенный черновик','Version 1 · adds a disabled draft')+'</small>'+
+ '<textarea spellcheck="false" maxlength="16000">'+esc(JSON.stringify({version:1,step},null,2))+'</textarea>'+
+ '<button data-json-add="1">'+tr2('Добавить копию','Add copy')+'</button></details>'
+}
+function compiledGroup(n){
+ const {layout,rules}=compileBoard()
+ return rules[layout.nodes.find(x=>x.id===n.id)?.index]
+}
+function testForm(){
+ return '<details class="testRoute"><summary>'+tr2('Проверка маршрута','Test route')+'</summary><div class="prop">'+
+ '<label>CPU %<input type="number" min="0" max="100" value="35" data-sample-cpu></label>'+
+ '<label>RAM %<input type="number" min="0" max="100" value="70" data-sample-ram></label>'+
+ selectField(tr2('Результат шага','Step outcome'),'event',{ok:tr2('Успех','Success'),fail:tr2('Сбой','Failure'),timeout:tr2('Таймаут','Timeout'),cancel:tr2('Отмена','Cancel')},'ok','sandbox')+
+ '<label>'+tr2('Номер шага','Step number')+'<input data-sample-index type="number" min="1" max="20" value="1"></label>'+
+ '<button data-preview-route="1">'+tr2('Рассчитать без запуска','Preview without running')+'</button><small role="status"></small></div></details>'
+}
+function testRoute(n,b){
+ const box=b.closest('details'),out=box.querySelector('small')
+ try{
+   const r=compiledGroup(n)
+   if(!r?.graph)throw Error(tr2('Добавьте шаги в исполняемый сценарий','Add steps to an executable workflow'))
+   const mode=box.querySelector('select').value,i=+q('[data-sample-index]').value-1
+   if(mode!=='ok'&&!r.graph[i])throw Error(tr2('Укажите номер шага','Check the step number'))
+   const clamp=v=>Math.min(100,Math.max(0,+v))
+   const args={failed:new Set(mode==='fail'?[i]:[]),timeoutAt:mode==='timeout'?i:-1,cancelAt:mode==='cancel'?i:-1,sample:{cpu:clamp(q('[data-sample-cpu]').value),memory:clamp(q('[data-sample-ram]').value)}}
+   const sim=io.simulate(r,args)
+   out.textContent=[sim.result.map(x=>'#'+(x.i+1)+' '+r.graph[x.i].name+(x.bad?' ×':x.no?' · 0':' ✓')+(x.warning?' · '+x.warning:'')).join(' → '),
+    sim.delay+' s',...Object.entries(sim.vars).map(([k,v])=>k+' = '+v),...sim.messages.map(x=>x[1])].join('\n')
+ }catch(e){out.textContent=e.message}
+}
+function jsonCopy(b){
+ const n=node(s.sel),parent=flexible(n)&&!n.legacy?n:node(n.p)
+ try{
+   const x=io.parseComponent(b.parentElement.querySelector('textarea').value,parent?membersOf(parent.id).length:0)
+   if(!parent||parent.t!=='folder'||parent.profile||parent.legacy)return importWorkflow({name:x.name,t:7,a:2,c:0,next:-1,windows:true,machine:'',on:false,v:1,graph:[x]},-1)
+   if(s.nodes.length>=2048)return
+   remember()
+   const list=membersOf(parent.id),last=list.at(-1),top=Math.max(65,...children(parent.id).map(a=>a.y+size(a).h+20))
+   loadSteps(parent.id,[x])
+   const a=s.nodes.at(-1);delete a.step;a.y=top;parent.on=false;parent.open=true
+   if(last&&!s.links.some(l=>l[0]===last.id)){
+     s.links.push([last.id,a.id]);s.rules[last.id+'-'+a.id]={when:'success',delay:0}
+   }
+   s.sel=a.id;makeRoom(parent);finish(tr2('Добавлена копия · сценарий отключён','Copy added · workflow disabled'));focusCard(a)
+ }catch{status(tr2('Проверьте JSON компонента и число шагов','Check component JSON and step count'))}
+}
 function groupForm(n){
  const exec=n.t==='folder',ls=links(n.id),has=ls.length>0;
  return '<div class="prop">'+entry('Название группы','title',n.title,'maxlength="24"')+
- '<div class="deploy">'+toggle('Режим сценария','scenario',exec)+(n.binding&&exec?toggle('Включено','on',n.on):'')+
+ '<div class="deploy">'+toggle('Режим сценария','scenario',exec)+(exec?toggle('Включено','on',n.on):'')+
  (n.binding&&!exec?'<small class="warning">Сценарий будет отключён. Шаги сохранятся.</small>':'')+
  (exec&&!n.binding?toggle('Только моделирование','dry',!!n.dry):'')+
- (exec?selectField('Запуск','trigger',choices([...new Set(['Вручную','При входе','По расписанию','По связи',n.trigger].filter(Boolean))]),n.trigger||'Вручную')+
- (n.trigger==='При входе'?toggle('Перед очередью Pulse','beforeQueue',n.beforeQueue):'')+
+ (exec?selectField('Запуск','trigger',choices([...new Set([...Array.from({length:8},(_,i)=>triggerName(i)),'По связи',n.trigger].filter(Boolean))]),n.trigger||'Вручную')+
+ triggerFields(n)+(n.trigger==='При входе'?toggle('Перед очередью Pulse','beforeQueue',n.beforeQueue):'')+
  (n.trigger==='По расписанию'?entry('Ежедневно','atTime',n.atTime||'09:00','type="time"'):'')+
  (n.trigger==='По связи'&&!inbound(n).length?'<small>Подключи выход другого блока к левому порту группы.</small>':'')+
  selectField('Группа готова','criterion',{all:'Все обязательные шаги',any:'Хотя бы один шаг'},criterion(n))+
@@ -883,7 +1240,8 @@ function groupForm(n){
  '<button class="choice" data-fold="'+n.id+'">'+ico('layers')+(n.open?'Свернуть':'Раскрыть')+'</button>'+
  (!exec&&!n.binding?'<button class="choice" data-a="ungroup">'+ico('ungroup')+'Разгруппировать</button>':'')+
  (!children(n.id).length?'<button class="danger" data-a="remove">'+ico('trash-2')+'Удалить пустую группу</button>':'')+
- (n.binding?'<button data-native="advanced">Подробный редактор</button>'+(n.trigger==='Вручную'?'<button data-native="manual">Выполнить</button>':''):'')+'</div>'+childList(n)+(has?'<div class="connected">'+ls.map(line).join('')+'</div>':'')
+ (exec?testForm()+componentBox()+'<div data-live-run>'+liveTools()+'</div><details><summary>'+tr2('Действия и условия','Actions and conditions')+'</summary><div class="presets">'+kindsAdvanced.map((k,i)=>'<button data-technical="'+k+'">'+ico('plus')+advancedNames()[i]+'</button>').join('')+'</div></details>':'')+
+ (n.binding||n.template?removeRule(n)+(n.binding&&n.trigger==='Вручную'?'<button data-native="manual">Выполнить</button>':''):'')+'</div>'+childList(n)+(has?'<div class="connected">'+ls.map(line).join('')+'</div>':'')
 }
 function extra(n){
  const t=n.t,d=defs[t],parts=[];
@@ -911,6 +1269,11 @@ function extra(n){
 }
 function serviceForm(n){
  const linux=n.t==='svc',list=linux?listUnits(n.machine):catalogs.ws;
+ if(linux&&(node(n.p)?.host||node(n.p)?.profile||n.planIndex!=null)){
+   return '<div class="prop">'+entry(tr2('Юнит systemd','systemd unit'),'unit',n.unit,'list="planUnits" maxlength="255"')+
+    '<datalist id="planUnits">'+list.map(x=>'<option value="'+esc(x)+'"></option>').join('')+'</datalist>'+
+    '<small>'+tr2('Служба или таймер · system/имя.service или user/имя.timer','Service or timer · system/name.service or user/name.timer')+'</small></div>'
+ }
  return '<div class="prop">'+selectField('Среда службы','serviceEnv',choices(['Windows',...distros]),linux?n.machine:'Windows')+
  (linux?selectField('Юнит systemd','unit',choices([...new Set([n.unit||units[0],...list])]),n.unit||units[0])+
  '<small>'+esc(n.unit||units[0])+' · '+(n.scope==='system'?'система':'пользователь')+'</small>'+
@@ -924,28 +1287,30 @@ function appForm(n){
  '<small>'+esc(({Windows:'Штатная автозагрузка Windows. Pulse не запускает повторно.',Pulse:'Запуск через Pulse при входе.',Вручную:'Отдельный запуск из редактора.','В составе группы':'Запуск в рамках родительской группы.'})[n.mode]||'Действие запускается входящим сигналом.')+'</small></div>'
 }
 function params(n){
- if(n.id===11)return '<div class="sign"><b>Automatic sign-in · '+esc(base.login)+'</b><button data-native="login">Управление</button></div><div class="prop">'+links(n.id).map(line).join('')+'<button class="choice" data-a="next">'+ico('plus')+'Добавить действие</button></div>';
+ if(n.id===11)return launchTools(n)+'<div class="sign"><b>Automatic sign-in · '+esc(base.login)+'</b><button data-native="login">Управление</button></div><div class="prop">'+links(n.id).map(line).join('')+'<button class="choice" data-a="next">'+ico('plus')+'Добавить действие</button></div>';
  if(n.host&&!n.managed)return '<div class="proof"><b>'+esc(n.host)+'</b>'+statusOf(n)+' · Внешнее управление</div>';
  if(n.profile)return '<div class="prop">'+childList(n)+'<button data-a="inside">Добавить блок</button></div>';
- if(n.legacy)return '<div class="proof">'+esc(n.title)+'<button data-native="advanced">Подробный редактор</button></div>';
+ if(n.raw)return '<div class="prop">'+toggle('Включено','on',n.on)+technical(n.raw)+execution(n)+toggle('Точка останова','pause',n.pause)+'<button class="danger" data-a="remove">'+ico('trash-2')+'Удалить блок</button></div>'
+ if(n.legacy)return simpleRule(n)
  if(flexible(n))return groupForm(n);
  const lock=n.fixed,ls=links(n.id);
- return '<div class="prop">'+(lock?'<small>Показаны настройки входа и запуска Pulse.</small>':toggle('Включено','on',n.on))+
- (n.host?toggle('При входе','login',n.login)+toggle('Поддерживать работу','keep',n.keep)+toggle('Восстанавливать','recover',n.recover)+number('Задержка, с','seconds',n.seconds,300)+'<button data-native="profile">Дополнительно</button>':'')+
- (n.id===1?'<div class="proof"><b>WSL Pulse · '+(base.pulse?'вкл.':'выкл.')+'</b><button data-native="pulse">Запуск при входе</button></div>':'')+
- (n.id===6?'<button data-native="queue">Порядок и условия запуска</button>'+childList(n):'')+
+ return '<div class="prop">'+(lock?'':toggle('Включено','on',n.on))+
+ (n.host?toggle('При входе','login',n.login)+toggle('Поддерживать работу','keep',n.keep)+toggle('Восстанавливать','recover',n.recover)+number('Задержка, с','seconds',n.seconds,300)+distributionTools(n):'')+
+ (n.id===1?launchTools(n)+'<div class="proof"><b>WSL Pulse · '+(base.pulse?'вкл.':'выкл.')+'</b><button data-native="pulse">Запуск при входе</button></div>':'')+
+ (n.id===6?'<div data-live-run>'+liveTools()+'</div>'+launchTools(n):'')+
  (n.profile||n.id===1?childList(n):'')+
  (['queue','folder','cmd','note','probe','backup'].includes(n.t)||n.lib?entry('Название','title',n.title,'maxlength="24"'):'')+
  (['cmd','note'].includes(n.t)?entry(n.t==='cmd'?'Команда':'Текст','detail',n.detail):'')+extra(n)+
- (n.binding&&!group(n)?'<button data-native="advanced">Подробный редактор</button>'+(base.rules[n.index]?.t===7?'<button data-native="manual">Выполнить</button>':''):'')+
- (n.t==='svc'&&node(n.p)?.profile?toggle('Обязательный шаг','required',n.required!==false):'')+
+ (n.binding&&!group(n)?removeRule(n)+(base.rules[n.index]?.t===7?'<button data-native="manual">Выполнить</button>':''):'')+
+ (!group(n)&&!n.fixed&&!n.origin&&!node(n.p)?.profile&&!(n.t==='svc'&&node(n.p)?.host)&&defs[n.t]?.cat!==0||n.origin?execution(n):'')+
+ (n.t==='svc'&&(node(n.p)?.profile||node(n.p)?.host)?toggle('Обязательный шаг','required',n.required!==false):'')+
  (n.t==='note'?'<button class="choice" data-a="var">'+ico('braces')+'Вставить результат</button><small>{{result}} — результат входящего шага</small>':'')+
  (['ws','svc'].includes(n.t)?serviceForm(n):['app','auto'].includes(n.t)?appForm(n):'')+(n.t==='wait'?number('Длительность, с','delay',n.delay):'')+
  (group(n)?'<button class="choice" data-a="inside">'+ico('plus')+'Добавить в группу</button>':'')+
  '</div><div class="prop"><div class="connected"><small>Связи · '+ls.length+'</small>'+ls.map(line).join('')+'</div>'+
  '<label>Добавить связь<select data-to="yes"><option value="">Выбери получателя…</option>'+s.nodes.filter(o=>!conflict(n.id,o.id)).map(o=>'<option value="'+o.id+'">'+esc((o.p?node(o.p).title+' / ':'')+o.title)+'</option>').join('')+'</select></label>'+
  '<button class="choice" data-a="next">'+ico('corner-down-right')+'Следующий шаг</button>'+
- (!lock&&(!group(n)||n.t==='folder'&&!children(n.id).length)&&n.t!=='start'?'<button class="danger" data-a="remove">'+ico('trash-2')+'Удалить блок</button>':'')+'</div>'
+ (!lock&&!n.origin&&(!group(n)||n.t==='folder'&&!children(n.id).length)&&n.t!=='start'?'<button class="danger" data-a="remove">'+ico('trash-2')+'Удалить блок</button>':'')+'</div>'
 }
 function childList(n){return '<div class="list">'+children(n.id).map(a=>'<button data-visit="'+a.id+'">'+ico(types[a.t][0])+esc(a.title)+'</button>').join('')+'</div>'}
 let samples={};
@@ -964,7 +1329,7 @@ function multiple(){
  const members=multi.map(node),canGroup=members.every(n=>n.p===members[0].p);
  return '<div class="intro"><h2>Выбрано · '+members.length+'</h2></div><div class="list">'+members.map(a=>'<button data-visit="'+a.id+'">'+ico(types[a.t][0])+esc(a.title)+'</button>').join('')+'</div><div class="prop">'+
  '<button class="choice tint" data-a="group" '+(canGroup?'':'disabled')+'>'+ico('group')+'Группа · Ctrl+G</button>'+(canGroup?'':'<small>Для объединения выбери соседние блоки одного уровня.</small>')+
- '<button class="choice" data-a="duplicate">'+ico('copy')+'Дублировать</button><button class="danger" data-a="remove">'+ico('trash-2')+'Удалить выбранное</button><small class="keys">Ctrl + клик · изменить выбор<br>Esc · снять выделение</small></div>'
+ '<button class="choice" data-a="duplicate">'+ico('copy')+'Дублировать</button><button class="danger" data-a="remove">'+ico('trash-2')+'Удалить выбранное</button><small class="keys">Ctrl + ЛКМ · изменить выбор<br>Esc · снять выделение</small></div>'
 }
 function inspector(){
  aside.classList.toggle('library',!!adding);
@@ -988,9 +1353,14 @@ function inspector(){
   if(!n.p&&!inbound(n).length&&!group(n)&&!n.binding&&n.mode!=='Pulse'&&defs[n.t]?.cat!==0)
    aside.insertAdjacentHTML('afterbegin','<small class="warning">Без связи · без выполнения</small>')
  }
+ if(!edge&&!adding&&!multi.length&&s.page==='setup'&&n.step!=null&&!n.origin){
+   const owner=node(n.p),row=under(n,6)?base.steps[n.step]:(owner?.template||base.rules[owner?.index])?.graph?.[n.step]
+   if(row&&!row.parts)aside.insertAdjacentHTML('beforeend',componentBox(row))
+ }
  icons()
 }
-function draw(){stage.innerHTML=layer(0);inspector();buttons();wires();camera();badges();changes()}
+let loginRanks=new Map();
+function draw(){loginRanks=new Map(loginNodes().map((n,i)=>[n.id,i]));stage.innerHTML=layer(0);inspector();buttons();wires();camera();badges();changes()}
 function finish(t){reset();draw();save();status(t,'check')}
 function conflict(i,j){
  if(node(i).t==='frame'||node(j).t==='frame')return 'Для связи раскрой группу и выбери шаг';
@@ -1133,10 +1503,52 @@ function library(p=0,pt,after,between){
 }
 view.addEventListener('contextmenu',e=>{
  e.preventDefault();const l=e.target.closest('[data-edge]'),block=e.target.closest('[data-node]');
- if(l)pickEdge(l.dataset.edge);
- else if(block&&node(+block.dataset.node).open&&!e.target.closest('.heading'))library(+block.dataset.node,local(e.clientX,e.clientY));
- else if(block){s.panel=true;pick(+block.dataset.node)}
- else library(0,local(e.clientX,e.clientY));
+ const t=(en,ru)=>io.lang?ru:en,pt=local(e.clientX,e.clientY)
+ const items=[],add=(icon,en,ru,fn,danger=false)=>items.push([icon,t(en,ru),fn,danger])
+ let title=t('Canvas','Полотно')
+ if(l){
+    const k=l.dataset.edge,[a,b]=k.split('-').map(Number)
+    title=node(a).title+' → '+node(b).title
+    add('settings','Condition and delay','Условие и задержка',()=>pickEdge(k))
+    add('plus','Insert a step','Вставить шаг',()=>library(node(a).p===node(b).p?node(a).p:0,undefined,a,b))
+    if(!contextOnly(a,b)&&!s.links.some(x=>x[0]===b&&x[1]===a)&&!node(b).host&&!node(a).host){
+      add('refresh','Reverse direction','Сменить направление',()=>{
+        remember()
+        const before=rule(k)
+        s.links=s.links.filter(x=>key(x)!==k);delete s.rules[k]
+        const reverse=b+'-'+a
+        s.rules[reverse]={...before,when:contextOnly(b,a)?'ref':before.when}
+        s.links.push([b,a]);finish(t('Reversed','Направление изменено'));pickEdge(reverse)
+      })
+    }
+    add('trash','Disconnect','Разорвать связь',()=>{edge=k;cut()},true)
+ }else if(block){
+    const id=+block.dataset.node,n=node(id)
+    if(!isSelected(id))pick(id)
+    title=n.title
+    if(multi.length>1){
+       title=t('Selected','Выбрано')+' · '+multi.length
+       add('tree','Group selection','Объединить в группу',pack)
+    }else{
+       add('panel','Properties','Свойства',()=>{s.panel=true;pick(id)})
+       if(group(n)){
+          add(n.open?'up':'down',n.open?'Collapse':'Expand',n.open?'Свернуть':'Развернуть',()=>fold(id))
+          if(!n.host||n.managed)add('plus','Add inside','Добавить внутрь',()=>library(id,pt))
+          if(n.t==='frame'&&!n.binding)add('tree','Ungroup','Разгруппировать',unpack)
+       }else if(!n.fixed)add('plus','Add next step','Добавить следующий шаг',()=>library(n.p,undefined,id))
+       add('play','Simulate from here','Проверить отсюда',()=>simulate(id))
+       if(!n.fixed&&!n.host&&!n.profile&&!n.legacy&&(!flexible(n)||n.binding))add('pause',n.on?'Disable':'Enable',n.on?'Отключить':'Включить',()=>{remember();n.on=!n.on;finish(t('Changed','Изменено'))})
+    }
+    if(selected().some(i=>!protectedIds.has(i)&&!group(node(i))))add('copies','Duplicate','Дублировать',duplicate)
+    if(selected().some(i=>!protectedIds.has(i)&&!children(i).length))add('trash','Remove','Удалить',remove,true)
+ }else{
+    add('plus','Component library','Библиотека компонентов',()=>library(0,pt))
+    add('tree','New group','Новая группа',()=>{reset();pack()})
+    add('target','Fit to view','Показать всю доску',()=>{fit(true);save()})
+    if(history.length)add('back','Undo','Отменить',()=>undo(false))
+    if(future.length)add('restart','Redo','Повторить',()=>undo(true))
+ }
+ io.menu(e,title,items)
 });
 function overlap(x,y,w,h,n){const d=size(n);return x<n.x+d.w+22&&x+w+22>n.x&&y<n.y+d.h+16&&y+h+16>n.y}
 function insert(t){
@@ -1161,7 +1573,8 @@ function insert(t){
  if(t==='folder'||t==='frame'){n.title=io.translate('Группа')+' '+(1+s.nodes.filter(flexible).length);n.trigger=from?'По связи':'Вручную';n.open=true}
  if(t==='app')n.mode=from?'По связи':p?'В составе группы':'Вручную';
  if(t==='svc'){
-  n.machine=envName(p)==='Windows'?distros[0]:envName(p);n.unit=listUnits(n.machine)[0]||'user/example.service';n.title=unitName(n.unit);n.scope=n.unit.split('/')[0]
+  n.machine=envName(p)==='Windows'?distros[0]:envName(p);n.unit=listUnits(n.machine).find(u=>!s.nodes.some(a=>a.machine===n.machine&&a.unit===u))||''
+  n.title=n.unit?unitName(n.unit):tr2('Выберите юнит','Choose a unit');n.scope=n.unit.split('/')[0]
  }
  if(['wslevent','distro','backup'].includes(t))n.machine=distros[0]||'';
  if(t==='svc'&&parent?.profile)n.required=parent.required!==false;
@@ -1387,10 +1800,44 @@ root.addEventListener('click',e=>{
   s.nodes.push(g);n.p=g.id;n.x=24;n.y=60;if(n.t==='app'||n.t==='auto')n.mode='В составе группы';
   s.sel=g.id;s.page='setup';makeRoom(g);finish('Группа запускается как сценарий. Состав и положение сохранены.');fit(true);return
  }
- if(d.native){
-  const n=node(s.sel);
-  if(d.native==='manual'&&identity()!==savedKey)return status('Сначала примените изменения');
-  return io.action(d.native,n,base,answerFile)
+ if(d.conditionCheck){
+    const n=node(s.sel)
+    q('[data-condition-result]').textContent=io.condition(n)?tr2('Условие выполнено · без запуска','Condition met · no commands run'):tr2('Условие не выполнено','Condition not met')
+    return
+ }
+ if(d.previewRoute)return testRoute(node(s.sel),b)
+ if(d.jsonAdd)return jsonCopy(b)
+ if(d.native)return runNative(d.native,node(s.sel))
+ if(d.template!=null)return importWorkflow(io.template(+d.template),-1)
+ if(d.unitadd){
+    adding={p:+d.unitadd};insert('svc');return
+ }
+ if(d.technical){
+    const parent=node(s.sel)
+    if(!flexible(parent))return
+    const row=newRaw(d.technical)
+    const tails=membersOf(parent.id).filter(a=>!s.links.some(l=>l[0]===a.id))
+    adding={p:parent.id,after:tails.length===1?tails[0].id:0};insert('custom')
+    const n=node(s.sel);if(n===parent)return
+    Object.assign(n,{raw:row,title:row.name,legacy:true})
+    finish(tr2('Добавлен шаг','Step added'));return
+ }
+ if(d.append){
+   const n=node(s.sel)
+   let g=n.raw;for(const k of d.append.split('.'))g=g[k]
+   if(g.graph.length>=20)return
+   remember();const last=g.graph.at(-1)
+   if(last.okTo===-1)last.okTo=g.graph.length
+   g.graph.push({...newRaw(b.parentElement.querySelector('select').value),okTo:-1})
+   finish(tr2('Добавлен шаг','Step added'));return
+ }
+ if(d.deleteRule){
+   const n=node(+d.deleteRule)
+   if(!n?.binding&&!n?.template)return
+   const ids=s.nodes.filter(x=>x===n||under(x,n.id))
+   if(ids.some(x=>x.fixed||x!==n&&x.binding))return status(tr2('Сначала перенесите вложенные сценарии','Move nested workflows first'))
+   remember();if(n.binding)(s.deleted??=[]).push(n.index);erase(ids.map(x=>x.id));s.sel=1
+   finish(tr2('Сценарий удалён из черновика · Ctrl+Z отменяет','Removed from draft · Ctrl+Z to undo'));return
  }
  if(d.reveal)return reveal(+d.reveal);
  if(d.family){category=d.family;pageIndex=0;searchTerm='';palette();return}
@@ -1401,7 +1848,7 @@ root.addEventListener('click',e=>{
   draw();save();status(n.join==='and'?'AND · после всех входящих сигналов':'OR · после первого сигнала, без повторного запуска','git-merge');return
  }
  if(d.sample){stop();clearReport();samples[d.sample]=b.textContent!==io.translate('Пришёл');inspector();status('Сигналы для примера · черновик не изменён','info');return}
- if(d.visit)return reveal(+d.visit);
+ if(d.visit)return focusCard(node(+d.visit));
  if(d.page){s.page=d.page;inspector();save();return}
  if(d.port&&e.detail===0){if(armed)join(b);else arm(b);return}
  if(d.move&&e.detail===0){pick(+d.move);return}
@@ -1438,10 +1885,12 @@ root.addEventListener('click',e=>{
 });
 aside.addEventListener('input',e=>{if(e.target.hasAttribute('data-find')){pageIndex=0;filterPalette(e.target.value)}});
 aside.addEventListener('change',e=>{
+ if(e.target.dataset.position)return reorder(e.target.closest('[data-lane]').dataset.lane,+e.target.dataset.position,+e.target.value)
+ if(e.target.dataset.tech)return changeTechnical(e.target)
  if(e.target.dataset.place){
   const k=e.target.dataset.place;adding[k]=+e.target.value;
   if(k==='p'){adding.pt=null;pageIndex=0;filterPalette(searchTerm)}
-  else if(k==='after')q('.library summary').textContent='Связь · '+(node(adding.after)?.title||'без связи');
+  else if(k==='after')q('.library details:last-of-type summary').textContent='Связь · '+(node(adding.after)?.title||'без связи');
   return
  }
  if(e.target.dataset.to&&e.target.value){connect(s.sel,+e.target.value);return}
@@ -1460,10 +1909,32 @@ aside.addEventListener('change',e=>{
  }
  const el=e.target,k=el.dataset.k,n=node(s.sel);if(!k)return;
  let v=el.type==='checkbox'?el.checked:el.type==='number'?Math.min(+el.max,Math.max(+el.min,Math.round(el.valueAsNumber||0))):el.value.trim();
- if(v===''&&!['args','description','argsIn','resultName'].includes(k)){el.value=n[k];return}
+ if(['condition','op1','op2','builtin'].includes(k))v=Number(v)
+ if(v===''&&!['sourceHost','args','description','argsIn','resultName'].includes(k)){el.value=n[k];return}
  if(el.type==='number'&&el.valueAsNumber!==v)el.value=v;
  if(v===n[k])return;
  remember();n[k]=v;
+ if(k==='memoryCondition'){n.condition=v?2:0;delete n.memoryCondition}
+ if(k==='sourceHost'&&n.legacy&&!v){
+    if(![0,2,3].includes(n.condition))n.condition=0
+    if(![1,2,3].includes(n.op1))n.op1=2
+    if(![1,2,3].includes(n.op2))n.op2=-1
+ }
+ if(k==='sourceHost')n.watchUnit=''
+ if(k==='gate'&&v==='cpu')n.limit=Math.min(100,n.limit??50)
+ if(k==='gate'&&v==='port')n.limit=n.limit||8080
+ if(k==='trigger'){
+    if(v===triggerName(6))n.sourceHost=n.sourceHost||distros[0]||''
+    if(!n.legacy&&![2,6].map(triggerName).includes(v))n.sourceHost=''
+    if(!n.legacy&&[2,6,7].map(triggerName).includes(v))n.condition=0
+    if(v===triggerName(3)&&!n.legacy)n.condition=2
+    const id='1-'+n.id
+    if(v===triggerName(0)&&!s.links.some(l=>key(l)===id)){s.links.push([1,n.id]);s.rules[id]={when:'start',delay:0}}
+    if(v!==triggerName(0)&&v!=='По связи'&&s.rules[id]?.when==='start'){delete s.rules[id];s.links=s.links.filter(l=>key(l)!==id)}
+ }
+ if(['gate','sourceHost','memoryCondition','condition','op1','op2','beforeQueue','on'].includes(k)){
+    const pos=aside.scrollTop;finish(tr2('Черновик изменён','Draft updated'));aside.scrollTop=pos;return
+ }
  if(n.host&&['seconds','login'].includes(k)){
   const id='1-'+n.id;s.links=s.links.filter(l=>key(l)!==id);delete s.rules[id];
   if(n.login){s.links.push([1,n.id]);s.rules[id]={when:'start',delay:n.seconds}}
@@ -1484,7 +1955,7 @@ aside.addEventListener('change',e=>{
   n.t=v==='Windows'?'ws':'svc';delete n.serviceEnv;delete n.record;n.detail='Запустить';n.mode='Вручную';
   if(n.t==='svc'){n.machine=v;n.unit=listUnits(v)[0]||'user/example.service';n.title=unitName(n.unit);n.scope=n.unit.split('/')[0]}else{delete n.unit;delete n.machine;n.title=catalogs.ws[0]||'Служба Windows'}
  }
- if(k==='unit'){n.title=unitName(v);n.scope=records.linux.find(r=>r[1]===v)?.[2]==='Система'?'system':'user';delete n.record}
+ if(k==='unit'){n.title=unitName(v);n.scope=v.split('/')[0];delete n.record}
  if(k==='title'){delete n.record;if(n.t==='ws')delete n.service}
  if(['trigger','serviceEnv','unit','join','env'].includes(k)||k==='value'&&n.t==='usage'){finish('Параметры изменены в черновике');return}
  if(k==='keep'&&!v)n.recover=false;
@@ -1532,7 +2003,7 @@ root.addEventListener('keydown',e=>{
 const executable=new Set(['app','auto','ws','svc','distro','note','wait','cmd','probe','frame','manual','signin','clock','wake','procEvent','svcEvent','loadEvent','wslevent','variable','network','state','usage','compare','ifelse','stopFlow','sequence','gate','comment']);
 function answerFile(id,path){
  const n=node(id);if(!n||!path||pending)return;
- remember();n.path=path;n.title=path.split('\\').pop();finish('Черновик изменён')
+ remember();n.path=path;if(!n.legacy)n.title=path.split('\\').pop();finish('Черновик изменён')
 }
 function compileBoard(){
  const layout=structuredClone(s),copy=n=>layout.nodes.find(x=>x.id===n.id);
@@ -1550,7 +2021,7 @@ function compileBoard(){
   if(s.nodes.some(a=>under(a,n.id)&&a.planIndex!=null&&inbound(a).length))error(n,'План WSL · Только привязка');
   const units=sorted(s.nodes.filter(a=>under(a,n.id)&&a.t==='svc'&&(node(a.p)?.profile||a.p===n.id||a.planIndex!==undefined)&&a.on&&!inbound(a).length));
   const plan=units.map((a,i)=>{
-   if(a.machine!==n.host||a.detail!=='Запустить')error(a,'План WSL поддерживает запуск служб этого дистрибутива');
+   if(!a.unit||a.machine!==n.host||a.detail!=='Запустить')error(a,'План WSL поддерживает запуск служб этого дистрибутива');
    copy(a).planIndex=i;
    return {id:a.unit,optional:a.required===undefined?node(a.p)?.required===false:!a.required}
   });
@@ -1565,7 +2036,8 @@ function compileBoard(){
   if(original&&prior&&same(fields(prior),fields(n))&&!extraDelay)return structuredClone(original);
   const m=n.machine||distros[0]||'';
   const x={name:n.title,machine:'',kind:n.t,origin:'',args:'',gate:'time',limit:50,skip:false,...original,on:!!n.on,delay:(n.delay||0)+extraDelay,timeout:n.timeout||original?.timeout||90};
-  if(n.legacy&&original)return x;
+  if(n.raw)return copyTiming(n,{...structuredClone(n.raw),on:!!n.on,delay:x.delay,timeout:x.timeout});
+  copyTiming(n,x);
   switch(n.t){
    case 'auto':case 'app':
     if(n.mode==='Windows')error(n,'Штатный запуск настраивается в Автозагрузке');
@@ -1601,10 +2073,10 @@ function compileBoard(){
   }
   return x
  };
- function fields({id,t,on,delay,title,unit,machine,detail,path,args,timeout,mode,env,value,endpoint,threshold,free,criterion,data,resultName}){
-  return [id,t,on,delay,title,unit,machine,detail,path,args,timeout,mode,env,value,endpoint,threshold,free,criterion,data,resultName]
+ function fields({id,t,on,delay,title,unit,machine,detail,path,args,timeout,mode,env,value,endpoint,threshold,free,criterion,data,resultName,gate,limit,skip,delivery,format,raw,condition,pressure,watchApp,watchUnit,sourceHost,op1,op2,builtin,service}){
+  return [id,t,on,delay,title,unit,machine,detail,path,args,timeout,mode,env,value,endpoint,threshold,free,criterion,data,resultName,gate,limit,skip,delivery,format,raw,condition,pressure,watchApp,watchUnit,sourceHost,op1,op2,builtin,service]
  }
- const items=membersOf(6).filter(n=>n.t!=='comment');
+ const items=ordered('queue');
  // Queue steps use their own sequential engine. Explicit links can reorder a linear chain.
  const queueEdges=s.links.filter(l=>active(l)&&l.every(i=>items.some(n=>n.id===i)));
  if(queueEdges.length){
@@ -1616,8 +2088,8 @@ function compileBoard(){
   }
   items.splice(0,items.length,...chain)
  }
- const steps=items.map((n,i)=>{copy(n).step=i;const x=leaf(n,base.steps[n.step]);const l=queueEdges.find(l=>l[1]===n.id);
-  if(l){if(rule(key(l)).when!=='success')error(n,'Используйте подробный редактор');x.delay=(n.delay||0)+rule(key(l)).delay}
+ const steps=items.map((n,i)=>{copy(n).step=i;delete copy(n).queueRank;const x=leaf(n,base.steps[n.step]);const l=queueEdges.find(l=>l[1]===n.id);
+  if(l){if(rule(key(l)).when!=='success')error(n,'Очередь поддерживает только связи по успеху');x.delay=(n.delay||0)+rule(key(l)).delay}
   return x});
  copy(node(6)).hash=fingerprint(steps);
 
@@ -1667,18 +2139,34 @@ function compileBoard(){
   if(prior)bound.add(n.index);
   const ids=list.map(a=>a.id);
   const spec=(tree,root,arr)=>[fields(root),root.trigger,root.atTime,root.beforeQueue,root.state,root.period,arr.map(fields),tree.links.filter(l=>l.every(i=>ids.includes(i))||l[1]===root.id).map(l=>[l,tree.rules[key(l)]])];
-  if(prior&&old(n)&&list.every(a=>old(a))&&same(spec(s,n,list),spec(before,old(n),list.map(old)))&&
+  if(prior&&!n.template&&old(n)&&list.every(a=>old(a))&&same(spec(s,n,list),spec(before,old(n),list.map(old)))&&
     (!prior.graph||list.length===prior.graph.length)&&t===prior.t&&n.on===prior.on)return;
-  if(n.legacy)error(n,'Используйте подробный редактор');
   if(t==null||t===-1)error(n,'Выберите способ запуска сценария');
-  const r={a:2,c:0,next:-1,script:0,limit:85,unit:'',time:'09:00',...prior,
-    windows:true,machine:'',on:n.on,name:n.title,t,...graph(n,list,prior)};
+  const src=n.template||prior;
+  const r={a:2,c:0,next:-1,script:0,limit:85,unit:'',windows:true,machine:'',...src,
+    on:!!n.on,name:n.title,t};
+  if(n.legacy){
+    if(list.length)error(n,tr2('Добавляйте действия в сценарий с графом','Add actions to a graph workflow'));
+    Object.assign(r,{a:n.op1,next:n.op2,script:n.builtin,unit:n.watchUnit||''});
+    if(n.path||r.app)r.app=n.path||''
+  }else{
+    // Do not rewrite an existing graph when editing its trigger or place in the login sequence.
+    const wiring=tree=>tree.links.filter(l=>l.every(i=>ids.includes(i))||l[1]===n.id&&tree.rules[key(l)]?.delay).map(l=>[l,tree.rules[key(l)]]);
+    if(n.template||!prior?.graph||prior.graph.length!==list.length||
+       list.some((a,i)=>a.step!==i||!old(a)||!same(fields(a),fields(old(a))))||!same(wiring(s),wiring(before)))
+      Object.assign(r,graph(n,list,src));
+  }
+  r.c=n.condition??r.c;
   if(t===1)r.time=event?.value||n.atTime||'09:00';
-  if(t===4)r.triggerApp=event?.value||prior?.triggerApp;
-  if(t===2)r.unit=event?.value||prior?.unit;
-  if(t===3)r.limit=event?.threshold||prior?.limit||80;
-  if(t===6||t===2&&prior&&!prior.windows){r.machine=event?.machine||prior?.machine;r.windows=false}
-  if(t===0)r.beforeQueue=!!n.beforeQueue;
+  if(t===4)r.triggerApp=event?.value||n.watchApp||'';
+  if(t===2)r.unit=event?.value||n.watchUnit||'';
+  if(t===3||r.c===2)r.limit=event?.threshold||n.pressure||85;
+  if(t===6||t===2||n.legacy){
+    r.machine=event?.machine||n.sourceHost||'';r.windows=!r.machine;
+    if(t===6&&!r.machine)error(n,tr2('Выберите дистрибутив','Choose a distribution'))
+  }else if(src?.t!==t){r.machine='';r.windows=true}
+  if(t===0&&(n.beforeQueue||r.beforeQueue!=null))r.beforeQueue=!!n.beforeQueue;
+  if(t!==0)delete r.beforeQueue;
   const i=prior?n.index:rules.length;rules[i]=r;
   Object.assign(copy(n),{index:i,binding:fingerprint(r)})
  }
@@ -1700,7 +2188,7 @@ function compileBoard(){
   const event=Object.hasOwn(events,n.t)?n:null;
   const list=event?branch(n.id):membersOf(n.id).filter(a=>!flexible(a)&&a.t!=='comment'&&!a.binding);
   if(!event&&list.some(a=>a.planIndex!=null))error(n,'План WSL · Только привязка');
-  if(!list.length&&!n.binding)continue;
+  if(!list.length&&!n.binding&&!n.legacy)continue;
   let t=event?events[n.t]:n.trigger==='По связи'?(inbound(n).some(l=>[1,11].includes(l[0]))?0:-1):[0,1,2,3,4,5,6,7].find(t=>triggerName(t)===n.trigger);
   if(event&&((t===3&&n.value!=='RAM')||(t===1&&n.period&&n.period!=='Каждый день')||([4,6].includes(t)&&n.state==='Завершение')||(t===6&&n.value==='Остановка')||(t===2&&n.state!=='Остановлена')))error(n,'Этот триггер доступен для моделирования');
   if(event&&list.length&&inbound(list[0]).some(l=>rule(key(l)).when==='fail'))error(n,'Этот триггер доступен для моделирования');
@@ -1723,8 +2211,24 @@ function compileBoard(){
   compile(n,[n,...branch(n.id)],direct.t,direct)
  }
  const removed=base.rules.map((_,i)=>i).filter(i=>!bound.has(i));
- if(removed.length)throw Error('Сценарии изменены. Обновите доску');
- return {token:base.token,base:base.rules,rules,old:base.steps,steps,plans,layout}
+ if(removed.some(i=>!s.deleted?.includes(i)))throw Error('Сценарии изменены. Обновите доску');
+ delete layout.deleted;
+ const ids=rules.map((_,i)=>i).filter(i=>!removed.includes(i));
+ if(s.nodes.some(n=>n.loginRank!=null)){
+   const order=loginNodes().filter(n=>n.id!==6).map(n=>copy(n).index).filter(i=>Number.isInteger(i)&&rules[i]?.t===0);
+   const slots=ids.filter(i=>order.includes(i));
+   if(slots.length!==order.length)throw Error(tr2('Проверьте порядок входа','Check sign-in order'));
+   let j=0;ids.forEach((v,i)=>{if(slots.includes(v))ids[i]=order[j++]})
+ }
+ const next=ids.map(i=>rules[i]);
+ for(const n of layout.nodes){
+   delete n.loginRank;delete n.template;
+   if(!n.binding)continue;
+   n.index=ids.indexOf(n.index);
+   if(n.index<0)error(n,'Обновите доску');
+   n.binding=fingerprint(next[n.index])
+ }
+ return {token:base.token,base:base.rules,rules:next,old:base.steps,steps,plans,layout}
 }
 
 function mount(){
@@ -1733,7 +2237,7 @@ function mount(){
  draw();center();status('Перетащи компонент на холст · Ctrl+G объединяет выбранное · A открывает библиотеку','blocks');
  const observer=new ResizeObserver(()=>{if(!drag)center()});observer.observe(view);
  const locale=io.localize(root);
- return {refresh,answer,dirty:()=>identity()!==savedKey,pending:()=>pending,destroy(){stop();observer.disconnect();locale?.disconnect()}}
+ return {refresh,answer,focus,dirty:()=>identity()!==savedKey,pending:()=>pending,destroy(){stop();observer.disconnect();locale?.disconnect()}}
 }
 return mount()
 }
@@ -1829,7 +2333,7 @@ const studioLabels=new Map([
  ["Черновик","Draft"],
  ["есть изменения","unsaved changes"],
  ["Текущий профиль","Current profile"],
- ["клик","click"],
+ ["ЛКМ","left click"],
  ["несколько блоков","multi-select"],
  ["группа","group"],
  ["протяжка","drag"],

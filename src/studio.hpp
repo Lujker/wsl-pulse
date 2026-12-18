@@ -65,7 +65,7 @@ void apply(const J& j){
     if(queueChanged){flow::steps=nextQueue;flow::outcome.clear();}
     for(auto& [name,candidate]:updates){
         auto& rt=runtimes.at(name);bool changed=rt.config.keep!=candidate.keep;rt.config=candidate;
-        if(!changed)continue;
+        if(!changed||rt.paused())continue;
         if(candidate.keep)rt.resume();
         else {rt.armed=false;rt.lease.reset();rt.state=Run::Idle;}
     }

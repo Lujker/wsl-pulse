@@ -1,12 +1,12 @@
 // Fixed, interactive operations shared by both privileged backends.
-enum class Action : DWORD { Start, Stop, Auto, Delayed, Manual, Disable, RunOn, RunOff, Scheme, LinkOn, LinkOff, TaskOn, TaskOff };
+enum class Action : DWORD { Start, Stop, Auto, Delayed, Manual, Disable, RunOn, RunOff, Scheme, LinkOn, LinkOff, TaskOn, TaskOff, Restart };
 struct Request {
     Action action{};
     DWORD previous{},delayed{},x86{},ru{};
     HWND owner{};
     wchar_t name[256]{},target[1024]{};
 };
-bool startupAction(Action a){return a==Action::RunOn||a==Action::RunOff||a>=Action::LinkOn;}
+bool startupAction(Action a){return a==Action::RunOn||a==Action::RunOff||(a>=Action::LinkOn&&a<=Action::TaskOff);}
 constexpr wchar_t serviceId[]=L"WslPulsePrivileged";
 constexpr wchar_t endpoint[]=L"\\\\.\\pipe\\WSLPulse-Manual-v1";
 constexpr wchar_t preference[]=L"PersistentAdmin.v1";
@@ -14,9 +14,9 @@ constexpr wchar_t scopeKey[]=L"AdminScope.v1";
 constexpr DWORD maskAll=31;
 enum Scope : DWORD { Services=1, ServiceBoot=2, MachineRun=4, Power=8, Scheduled=16 };
 DWORD scopeFor(Action a){
-    return a<=Action::Stop?Services:a<=Action::Disable?ServiceBoot:a==Action::Scheme?Power:a>=Action::TaskOn?Scheduled:MachineRun;
+    return (a<=Action::Stop||a==Action::Restart)?Services:a<=Action::Disable?ServiceBoot:a==Action::Scheme?Power:a>=Action::TaskOn?Scheduled:MachineRun;
 }
-bool permitted(DWORD mask,Action a){return mask<=maskAll&&a<=Action::TaskOff&&(mask&scopeFor(a))!=0;}
+bool permitted(DWORD mask,Action a){return mask<=maskAll&&a<=Action::Restart&&(mask&scopeFor(a))!=0;}
 wstring guidText(const GUID& guid){
     wchar_t text[48]{};StringFromGUID2(guid,text,48);return text;
 }
@@ -40,7 +40,7 @@ std::vector<Scheme> plans(){
 }
 bool confirm(const Request&,const wstring&,HANDLE);
 bool valid(const Request& r){
-    if(r.action>Action::TaskOff||r.name[255]||r.target[1023]||r.x86>1||r.delayed>1||r.ru>1)return false;
+    if(r.action>Action::Restart||r.name[255]||r.target[1023]||r.x86>1||r.delayed>1||r.ru>1)return false;
     wstring n=r.name;
     if(n.empty()||n.find_first_of(L"/\\")!=wstring::npos)return false;
     for(auto c:n)if(c<32||(c>=0x202a&&c<=0x202e)||(c>=0x2066&&c<=0x2069))return false;
@@ -50,8 +50,8 @@ bool valid(const Request& r){
     return !r.x86&&!r.target[0]&&r.previous>=2&&r.previous<=4;
 }
 wstring caption(Action a,bool ru){
-    const wchar_t* en[]={L"Start service",L"Stop service",L"Automatic start",L"Delayed automatic start",L"Manual start",L"Disable service",L"Enable at sign-in for all users",L"Disable at sign-in for all users",L"Switch Windows power plan",L"Enable shared shortcut",L"Disable shared shortcut",L"Enable startup task",L"Disable startup task"};
-    const wchar_t* names[]={L"Запустить службу",L"Остановить службу",L"Автоматический запуск",L"Отложенный запуск",L"Ручной запуск",L"Отключить службу",L"Включить при входе для всех пользователей",L"Отключить при входе для всех пользователей",L"Сменить схему питания Windows",L"Включить общий ярлык",L"Отключить общий ярлык",L"Включить задачу планировщика",L"Отключить задачу планировщика"};
+    const wchar_t* en[]={L"Start service",L"Stop service",L"Automatic start",L"Delayed automatic start",L"Manual start",L"Disable service",L"Enable at sign-in for all users",L"Disable at sign-in for all users",L"Switch Windows power plan",L"Enable shared shortcut",L"Disable shared shortcut",L"Enable startup task",L"Disable startup task",L"Restart service"};
+    const wchar_t* names[]={L"Запустить службу",L"Остановить службу",L"Автоматический запуск",L"Отложенный запуск",L"Ручной запуск",L"Отключить службу",L"Включить при входе для всех пользователей",L"Отключить при входе для всех пользователей",L"Сменить схему питания Windows",L"Включить общий ярлык",L"Отключить общий ярлык",L"Включить задачу планировщика",L"Отключить задачу планировщика",L"Перезапустить службу"};
     return (ru?names:en)[size_t(a)];
 }
 bool protectedName(const wstring& id){
@@ -109,7 +109,7 @@ DWORD execute(const Request& r,HANDLE parent){
     if(protectedName(r.name))return ERROR_ACCESS_DENIED;
     ServiceHandle scm{OpenSCManagerW(nullptr,nullptr,SC_MANAGER_CONNECT)};
     if(!scm.h)return GetLastError();
-    DWORD access=a==Action::Start?SERVICE_START:a==Action::Stop?SERVICE_STOP:SERVICE_CHANGE_CONFIG;
+    DWORD access=a==Action::Restart?(SERVICE_START|SERVICE_STOP):a==Action::Start?SERVICE_START:a==Action::Stop?SERVICE_STOP:SERVICE_CHANGE_CONFIG;
     ServiceHandle svc{OpenServiceW(scm.h,r.name,access|SERVICE_QUERY_CONFIG|SERVICE_QUERY_STATUS)};
     if(!svc.h)return GetLastError();
     alignas(QUERY_SERVICE_CONFIGW) BYTE buffer[8192]{};DWORD len{};
@@ -123,13 +123,21 @@ DWORD execute(const Request& r,HANDLE parent){
            !QueryServiceConfig2W(svc.h,SERVICE_CONFIG_LAUNCH_PROTECTED,reinterpret_cast<BYTE*>(&protection),sizeof(protection),&len)||
            protection.dwLaunchProtected)return false;
         if(a==Action::Start)return status.dwCurrentState==SERVICE_STOPPED&&r.previous!=SERVICE_DISABLED;
-        if(a==Action::Stop)return status.dwCurrentState==SERVICE_RUNNING&&(status.dwControlsAccepted&SERVICE_ACCEPT_STOP);
+        if(a==Action::Stop||a==Action::Restart)return (a!=Action::Restart||r.previous!=SERVICE_DISABLED)&&status.dwCurrentState==SERVICE_RUNNING&&(status.dwControlsAccepted&SERVICE_ACCEPT_STOP);
         return r.previous!=2||(QueryServiceConfig2W(svc.h,SERVICE_CONFIG_DELAYED_AUTO_START_INFO,reinterpret_cast<BYTE*>(&delay),sizeof(delay),&len)&&bool(delay.fDelayedAutostart)==bool(r.delayed));
     };
     if(!matches())return ERROR_REVISION_MISMATCH;
     if(!confirm(r,cfg->lpDisplayName?cfg->lpDisplayName:L"",parent))return ERROR_CANCELLED;
     if(!matches())return ERROR_REVISION_MISMATCH;
     SERVICE_STATUS state{};
+    if(a==Action::Restart){
+        if(!ControlService(svc.h,SERVICE_CONTROL_STOP,&state))return GetLastError();
+        for(int i=0;i<100&&state.dwCurrentState==SERVICE_STOP_PENDING;i++){
+            Sleep(100);if(!QueryServiceStatus(svc.h,&state))return GetLastError();
+        }
+        if(state.dwCurrentState!=SERVICE_STOPPED)return ERROR_TIMEOUT;
+        return StartServiceW(svc.h,0,nullptr)?0:GetLastError();
+    }
     if(a==Action::Start)return StartServiceW(svc.h,0,nullptr)?0:GetLastError();
     if(a==Action::Stop)return ControlService(svc.h,SERVICE_CONTROL_STOP,&state)?0:GetLastError();
     DWORD mode=a==Action::Disable?4:a==Action::Manual?3:2;

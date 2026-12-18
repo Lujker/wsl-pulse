@@ -17,6 +17,10 @@ node tests/agent.js
 node tests/dashboard.js
 node tests/workspace.js
 node tests/board.js
+node tests/systems.js
+node tests/studio.js
+node tests/stop.js
+build\widget.exe --stop-test
 py -3 tests/linux_hooks.py
 ```
 

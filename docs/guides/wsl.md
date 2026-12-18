@@ -33,7 +33,17 @@ Use **Services**, **Logs** and **Packages** for context actions. In **Network**,
 
 **Storage** distinguishes Windows allocation from Linux filesystem usage. RSS can include shared pages. Network traffic may be shared. Analyze cache sizes before clearing downloaded packages. Updates support apt, dnf or zypper where installed. They can restart services. Windows WSL engine updates affect all instances.
 
-Stop the distribution in Pulse before export, cloning, compaction, moving or deletion. Choose a new TAR file outside the instance directory on a drive with enough free space. A failed operation may leave an incomplete file. A TAR export preserves the filesystem, not Windows registration settings. Check the backup independently before relying on it. Restoration always creates a new instance. Disk actions require the corresponding commands in the installed WSL version. A manual stop suspends Pulse recovery until reboot by default. The other options include timed resume, manual resume and disabling keep-alive. External startup tasks can still start WSL.
+### Install another copy
+
+Select an image and review the proposed instance name and location. Use a unique name and a separate empty folder for a second copy. Pulse checks existing registrations and paths before confirmation. For supported direct downloads, follow progress in the catalog and cancel while the cancel button is available. Registration cannot be interrupted from Pulse. Check the installed list before retrying.
+
+### Stop or remove a distribution
+
+**Stop** ends sessions. Save work first and choose how long Pulse should suspend recovery and automatic starts. The default is until a manual start, including across reboots. “Stopped” is the running state. The separate note describes the launch policy. External apps and tasks can still start WSL.
+
+For an urgent stop, right-click the distribution and choose **Force stop now**. The emergency button in the title bar targets all WSL distributions and Docker Desktop. Shift + click targets WSL only, including any running Docker WSL backend. Forced stops can interrupt writes and lose data.
+
+Stop the instance before exporting, cloning, compacting, moving or deleting it. For a backup choose a new TAR file outside the instance directory and verify it independently. A TAR export preserves files but omits Windows registration settings. Restore creates a new instance. When deleting, enter the exact registered name. Leaving the backup path empty and confirming permanent removal deletes the instance without making a new archive.
 
 **Catalog → Sources** also accepts GitHub repository URLs for supported x64 WSL releases with a SHA-256 digest. Cached entries are for reference only. Refresh before installing.
 

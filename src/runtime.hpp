@@ -67,6 +67,19 @@ inline wstring bootStamp() {
     static wstring token=std::to_wstring((value(now)/10000-GetTickCount64()+30000)/60000);
     return token;
 }
+inline bool guestBlocked(const wstring& name){
+    auto tag=stored(L"StopBarrier/"+name);
+    return tag==L"manual"||(!tag.empty()&&tag==bootStamp());
+}
+inline void blockGuest(const wstring& name,bool manual){
+    auto tag=manual?L"manual":bootStamp();
+    storeText(L"StopBarrier/"+name,tag);
+    storeText(L"Hold/"+name,tag);
+}
+inline void clearGuest(const wstring& name){
+    storeText(L"StopBarrier/"+name,L"");
+    storeText(L"Hold/"+name,L"");
+}
 inline void recordEvent(const wstring& machine,const wstring& event) {
     SYSTEMTIME t;GetLocalTime(&t);
     auto entry=std::format(L"{:02}/{:02} {:02}:{:02}:{:02}  {}  ·  {}",t.wDay,t.wMonth,t.wHour,t.wMinute,t.wSecond,machine,event);
@@ -82,7 +95,7 @@ struct Lease {
     Handle input,process;
     bool alive() const {return process.value && WaitForSingleObject(process.value,0)==WAIT_TIMEOUT;}
     bool hold(const wstring& name) {
-        if(!eligible(name) || process.value) return false;
+        if(!eligible(name) || guestBlocked(name) || process.value) return false;
         SECURITY_ATTRIBUTES sa{sizeof(sa),nullptr,TRUE};
         Handle reader;
         if(!CreatePipe(&reader.value,&input.value,&sa,0) || !SetHandleInformation(input.value,HANDLE_FLAG_INHERIT,0)) return false;
@@ -92,7 +105,7 @@ struct Lease {
         si.hStdInput=reader.value;si.hStdError=si.hStdOutput=sink.value;
         auto cmd=L"wsl.exe -d "+name+L" --exec /bin/cat";
         PROCESS_INFORMATION pi{};
-        if(!CreateProcessW(systemFile(L"wsl.exe").c_str(),cmd.data(),nullptr,nullptr,TRUE,CREATE_NO_WINDOW,
+        if(guestBlocked(name)||!CreateProcessW(systemFile(L"wsl.exe").c_str(),cmd.data(),nullptr,nullptr,TRUE,CREATE_NO_WINDOW,
             nullptr,nullptr,&si,&pi)) return false;
         process.value=pi.hProcess;CloseHandle(pi.hThread);
         return WaitForSingleObject(process.value,500)==WAIT_TIMEOUT;
@@ -288,6 +301,7 @@ struct Runtime {
     Run state=Run::Idle;
     bool armed=false,relaunch=false;
     ULONGLONG due=0;
+    bool superseded=false;
     unsigned failures=0;
     std::shared_ptr<Lease> lease;
     std::future<Result> pending;
@@ -299,7 +313,7 @@ struct Runtime {
         return tag==L"manual" || (!tag.empty()&&tag==boot) ||
             (tag.starts_with(L"until:")&&_wcstoui64(tag.c_str()+6,nullptr,10)>now);
     }
-    bool paused() const {return heldAt(stored(L"Hold/"+config.name),bootStamp(),clockSeconds());}
+    bool paused() const {return guestBlocked(config.name)||heldAt(stored(L"Hold/"+config.name),bootStamp(),clockSeconds());}
     void holdFor(int minutes) {
         storeText(L"Hold/"+config.name,minutes<0?L"manual":minutes==0?bootStamp():
             L"until:"+std::to_wstring(clockSeconds()+60ull*minutes));
@@ -332,7 +346,7 @@ struct Runtime {
         }
     }
     void resume() {
-        storeText(L"Hold/"+config.name,L"");state=Run::Pending;armed=true;due=0;failures=0;
+        clearGuest(config.name);state=Run::Pending;armed=true;due=0;failures=0;
     }
     static unsigned retrySeconds(unsigned failures) {return 15u<<std::min(failures,4u);}
 };

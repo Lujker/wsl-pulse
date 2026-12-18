@@ -35,6 +35,9 @@ struct ScanPipe {
     std::string latest;
     std::atomic_bool cancel{};
 };
+// Registered by the desktop runtime. Recheck immediately before spawning a
+// guest command, including probes that were queued before a manual stop.
+inline bool (*allowGuest)(const std::wstring&)=nullptr;
 inline Output capture(const std::wstring& exe, std::wstring cmd, bool bounded, bool utf8=false, DWORD timeout=6000,ScanPipe* progress=nullptr) {
     if (exe.empty()) return {};
     SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
@@ -55,6 +58,10 @@ inline Output capture(const std::wstring& exe, std::wstring cmd, bool bounded, b
     }
     si.hStdOutput = writer.value;
     PROCESS_INFORMATION process{};
+    if(allowGuest && cmd.starts_with(L"wsl.exe -d ")){
+        auto end=cmd.find(L' ',11);
+        if(!allowGuest(cmd.substr(11,end-11)))return {};
+    }
     if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW,
                         nullptr, nullptr, &si, &process)) return {};
     Handle child(process.hProcess), thread(process.hThread);
@@ -143,16 +150,17 @@ struct App {
     double cpu=-1;
 };
 struct Processes {
+    bool summary=false;
     std::map<DWORD,std::pair<Number,Number>> times;
     std::vector<App> items;
     Number last=0;
     void add(const SYSTEM_PROCESS_INFORMATION& p,const Processes& before,Number elapsed) {
         DWORD pid=DWORD(ULONG_PTR(p.UniqueProcessId));
         App row{std::wstring(p.ImageName.Buffer,p.ImageName.Length/sizeof(wchar_t)),pid,1,p.WorkingSetSize};
-        Handle h(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid));
+        Handle h(before.summary?nullptr:OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid));
         FILETIME birth{},end{},kernel{},user{};
         bool read=h.value && GetProcessTimes(h.value,&birth,&end,&kernel,&user);
-        if(!read&&(!_wcsicmp(row.name.c_str(),L"vmmemWSL")||!_wcsicmp(row.name.c_str(),L"vmmem"))){
+        if(!read&&(before.summary||!_wcsicmp(row.name.c_str(),L"vmmemWSL")||!_wcsicmp(row.name.c_str(),L"vmmem"))){
             // The x64 NT process snapshot includes creation/user/kernel times immediately before ImageName.
             static_assert(offsetof(SYSTEM_PROCESS_INFORMATION,ImageName)==56);
             auto bytes=reinterpret_cast<const BYTE*>(&p);
@@ -204,6 +212,7 @@ inline std::optional<Number> resident(Processes* detail=nullptr) {
     }
     Processes current;
     if(detail) {
+        current.summary=detail->summary;
         if(auto t=readCpu()) current.last=t->kernel+t->user;
     }
     Number elapsed=detail && current.last>detail->last?current.last-detail->last:0;

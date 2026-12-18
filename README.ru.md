@@ -16,15 +16,15 @@ Windows 10/11 x64 · Microsoft Edge WebView2 Runtime · Английский и 
 
 Для обновления откройте **О программе → Обновления WSL Pulse**. Если используете службу, после установки [обновите её разрешения](docs/guides/install.ru.md).
 
-**[Новое в 1.12.2](https://github.com/Lujker/wsl-pulse/releases/tag/v1.12.2)** · На общей доске видны Windows, очередь Pulse и каждый дистрибутив. Раскройте группу, соедините шаги и проверьте маршрут до применения изменений.
+**[Новое в 1.12.3](https://github.com/Lujker/wsl-pulse/releases/tag/v1.12.3)** · Настройте виджеты обзора, следите за запуском и завершением процессов Windows и WSL и выбирайте, когда Pulse сможет снова запустить дистрибутив.
 
-[![Общая доска с Windows, Ubuntu и библиотекой компонентов](docs/board-ru.png)](docs/guides/automation.ru.md)
+[![Обзор с демонстрационными показателями Windows и WSL](docs/overview-ru.png)](docs/guides/monitor.ru.md)
 
 ## Руководства
 
 - [Установка и обновление](docs/guides/install.ru.md)
 - [WSL, файлы и терминал](docs/guides/wsl.ru.md)
-- [Графики и панель задач](docs/guides/monitor.ru.md)
+- [Виджеты, процессы и панель задач](docs/guides/monitor.ru.md)
 - [Автозагрузка и автоматизации](docs/guides/automation.ru.md)
 - [Разрешения и приватность](docs/guides/access.ru.md)
 - [Сборка и тестирование (EN)](docs/guides/build.md)

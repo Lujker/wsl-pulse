@@ -16,15 +16,15 @@ Windows 10/11 x64 · Microsoft Edge WebView2 Runtime · English and Russian. Dow
 
 Already using Pulse? Open **About → WSL Pulse updates**. If you use the optional service, [refresh its permissions](docs/guides/install.md) after installation.
 
-**[New in 1.12.2](https://github.com/Lujker/wsl-pulse/releases/tag/v1.12.2)** · See Windows, the Pulse queue and each distribution on one board. Expand a group, connect steps and simulate the route before applying changes.
+**[New in 1.12.3](https://github.com/Lujker/wsl-pulse/releases/tag/v1.12.3)** · Arrange Overview widgets, follow Windows and WSL processes in a live event list, and control which distributions stay stopped.
 
-[![Automation board with Windows, Ubuntu and the component library](docs/board.png)](docs/guides/automation.md)
+[![Overview with sample Windows and WSL readings](docs/overview.png)](docs/guides/monitor.md)
 
 ## Guides
 
 - [Install and update](docs/guides/install.md)
 - [WSL, files and terminal](docs/guides/wsl.md)
-- [Charts and taskbar](docs/guides/monitor.md)
+- [Widgets, processes and taskbar](docs/guides/monitor.md)
 - [Startup and automation](docs/guides/automation.md)
 - [Permissions and privacy](docs/guides/access.md)
 - [Build and test](docs/guides/build.md)

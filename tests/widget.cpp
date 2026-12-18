@@ -41,6 +41,7 @@ int liveDashboard(){
     for(auto& d:inventory.entries)if(eligible(d.name))runtimes[d.name].config=Policy::read(d.name);
     russian=setting(L"Russian",0)!=0;
     desk::rules=dashboard::J::array();
+    desk::primary.persistView=false; // smoke navigation must not overwrite Desktop.v1
     if(!desk::show(1))return 2;
     ShowWindow(desk::window,SW_HIDE);
     auto original=desk::window;
@@ -52,12 +53,18 @@ int liveDashboard(){
     COLORREF border{};
     if(SUCCEEDED(DwmGetWindowAttribute(original,34,&border,sizeof(border))))assert(border==0xfffffffe);
     std::cout<<"Frameless client bounds and resize corners passed"<<std::endl;
-    auto start=GetTickCount64();bool got=false,ok=false,asked=false;
+    auto start=GetTickCount64();bool got=false,ok=false,asked=false,filtered=false;
     while(!got&&GetTickCount64()-start<30000){
         MSG msg{};
         while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessageW(&msg);}
         if(desk::failed)return 3;
         desk::poll();
+        // A virtualized first screen can contain only WSL rows. Filter transiently
+        // without changing user preferences, then verify real Windows icon decoding.
+        if(!filtered&&desk::ready&&desk::web&&GetTickCount64()-start>10000){
+            filtered=true;
+            desk::web->ExecuteScript(L"(()=>{const q=document.querySelector('input[type=search]');if(q){q.value='Windows';q.dispatchEvent(new Event('input',{bubbles:true}))}})()",nullptr);
+        }
         if(!asked&&desk::web&&GetTickCount64()-start>14000){
             std::cout<<"ready="<<desk::ready<<" scan="<<desk::linuxScan.valid()<<" web="<<bool(desk::web)<<" view="<<desk::view<<std::endl;
             asked=true;
@@ -66,7 +73,7 @@ int liveDashboard(){
                     got=true;std::wcout<<L"Dashboard [charts,rows,sparks,controls,linux,icons] "<<(json?json:L"null")<<std::endl;
                     if(SUCCEEDED(code)&&json){
                         auto counts=dashboard::J::parse(dashboard::utf(json),nullptr,false);
-                        ok=counts.is_array()&&counts.size()>=6&&counts[0]==5&&counts[1]>0&&counts[2]>=3&&counts[3]==12&&counts[6]>=32&&counts[7]=="rgb(30, 30, 31)";
+                        ok=counts.is_array()&&counts.size()>=9&&counts[0]==5&&counts[1]>0&&counts[2]>=3&&counts[3]==14&&counts[5]>0&&counts[6]>=32&&counts[7]=="rgb(30, 30, 31)";
                     }
                     return S_OK;
                 }).Get());
@@ -75,6 +82,34 @@ int liveDashboard(){
     }
     std::cout<<"complete ready="<<desk::ready<<" callback="<<got<<" asked="<<asked<<std::endl;
     if(!ok||!desk::web)return 4;
+    // The test child exits naturally while the journal is open. Do not send
+    // process-control commands or rely on other programs starting/stopping.
+    desk::web->ExecuteScript(LR"(document.querySelector('[data-a="peOpen"]').click())",nullptr);
+    wchar_t file[MAX_PATH]{};GetModuleFileNameW(nullptr,file,MAX_PATH);
+    wstring command=L"widget.exe --event-child";
+    STARTUPINFOW si{};si.cb=sizeof(si);PROCESS_INFORMATION pi{};
+    if(!CreateProcessW(file,command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&si,&pi))return 8;
+    CloseHandle(pi.hThread);Handle child(pi.hProcess);
+    desk::interval=1;desk::nextMetrics=0;
+    auto script=wstring(LR"((()=>{const q=document.querySelector('#peQuery');if(!q)return false;
+      const pid=')")+to_wstring(pi.dwProcessId)+LR"(';if(q.value!==pid){q.value=pid;q.dispatchEvent(new Event('input',{bubbles:true}))}
+      return ['start','exit'].every(kind=>Array.from(document.querySelectorAll('#peRows .'+kind)).some(el=>el.children[3].textContent===pid))})())";
+    auto liveEvents=std::make_shared<bool>(false);
+    auto until=GetTickCount64()+22000;
+    while(!*liveEvents&&GetTickCount64()<until){
+        MSG message{};
+        while(PeekMessageW(&message,nullptr,0,0,PM_REMOVE)){TranslateMessage(&message);DispatchMessageW(&message);}
+        desk::poll();
+        desk::web->ExecuteScript(script.c_str(),Microsoft::WRL::Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
+            [liveEvents](HRESULT code,LPCWSTR json)->HRESULT{
+                if(SUCCEEDED(code)&&json&&wstring(json)==L"true")*liveEvents=true;
+                return S_OK;
+            }).Get());
+        Sleep(80);
+    }
+    if(!*liveEvents||WaitForSingleObject(child.value,0)!=WAIT_OBJECT_0)return 9;
+    std::cout<<"Embedded event list observed test process start and natural exit"<<std::endl;
+    desk::web->ExecuteScript(LR"(document.querySelector('.dialog [data-a="close"]').click())",nullptr);
     bool checkedMap=false;
     desk::web->ExecuteScript(L"document.querySelector('[data-a=\"page:3\"]').click()",nullptr);
     auto mapDeadline=GetTickCount64()+8000;
@@ -92,6 +127,24 @@ int liveDashboard(){
     }
     if(!checkedMap||!ok)return 6;
     std::cout<<"Embedded studio and pinned destinations passed"<<std::endl;
+    desk::web->ExecuteScript(LR"(window.chrome.webview.addEventListener('message',e=>{
+       if(e.data.targetCheck?.ticket===9182)window.probeReceived=e.data.targetCheck.issue==='';
+    });window.chrome.webview.postMessage({cmd:'targetCheck',ticket:9182,op:'install',name:'PulseCheckOnly9182',path:''}))",nullptr);
+    auto probeDeadline=GetTickCount64()+12500;
+    auto probeOK=std::make_shared<bool>(false);
+    while(!*probeOK&&GetTickCount64()<probeDeadline){
+        MSG msg{};
+        while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessageW(&msg);}
+        desk::poll();
+        desk::web->ExecuteScript(L"!!window.probeReceived",
+        Microsoft::WRL::Callback<ICoreWebView2ExecuteScriptCompletedHandler>([probeOK](HRESULT code,LPCWSTR json)->HRESULT{
+            if(SUCCEEDED(code)&&json&&wstring(json)==L"true")*probeOK=true;
+            return S_OK;
+        }).Get());
+        Sleep(70);
+    }
+    if(!*probeOK)return 7;
+    std::cout<<"Embedded async WSL target preflight passed"<<std::endl;
     if(!desk::show(5))return 5;
     ShowWindow(desk::window,SW_HIDE);
     auto deadline=GetTickCount64()+20000;
@@ -249,6 +302,30 @@ void centerTests(){
     assert(!center::localPath(L"\\\\host\\share\\disk.tar")&&!center::localPath(L"C:\\foo\\..\\disk.tar"));
     assert(!bootName(L"--name")&&!bootName(L"docker-desktop")&&!bootName(L"docker-desktop-data"));
     assert(!center::checksum(L"abc"));
+    {
+        const std::vector<wstring> names={L"kali-linux",L"Kali-Linux-2"};
+        const auto dir=std::filesystem::absolute(L"build").wstring();
+        J input={{"op","install"},{"name","KALI-LINUX"},{"base","kali-linux"},{"path",""}};
+        auto result=center::inspectTarget(input,names,{});
+        assert(result.at("issue")=="taken"&&result.at("suggest")=="kali-linux-3");
+        assert(center::freeName(wstring(80,L'x'),{wstring(80,L'x')}).size()==80);
+        for(auto n:{"","-oops","a b","a/b","a.","docker-desktop","docker-desktop-data"}){
+            input["name"]=n;assert(center::inspectTarget(input,names,{})["issue"]=="name");
+        }
+        input["name"]="PulseUnitKali-3";assert(center::inspectTarget(input,names,{})["issue"]=="");
+        input["path"]=utf(dir);
+        assert(center::inspectTarget(input,names,{})["issue"]=="nonempty");
+        assert(center::inspectTarget(input,names,{}).contains("child"));
+        input["path"]=utf(dir+L"\\PulseUnitKali-3");
+        assert(center::inspectTarget(input,names,{dir})["issue"]=="owned");
+        assert(center::inspectTarget(input,names,{}).contains("freeMB"));
+        assert(!std::filesystem::exists(dir+L"\\PulseUnitKali-3"));
+        for(auto n:{L"\\..\\x",L"\\aux",L"\\con.txt",L"\\LPT2",L"\\bad*name",L"\\x.\\dir"}){
+            input["path"]=utf(dir+n);assert(center::inspectTarget(input,names,{})["issue"]=="path");
+        }
+        input["op"]="import";input["file"]=utf(dir+L"\\widget.exe");
+        assert(center::inspectTarget(input,names,{})["issue"]=="format");
+    }
     auto candidate=J{{"name","nixos.wsl"},{"size",123},{"digest","sha256:"+std::string(64,'a')},
         {"browser_download_url","https://github.com/nix-community/NixOS-WSL/releases/download/1/nixos.wsl"}};
     J release={{"tag_name","1"},{"assets",J::array({candidate})}};
@@ -822,12 +899,12 @@ void updateTests(){
     using dashboard::J;
     namespace app=desk::updates;
     J asset={{"name",app::fileName},{"size",1700000},{"state","uploaded"},
-        {"browser_download_url","https://github.com/Lujker/wsl-pulse/releases/download/v1.12.2/WSL-Pulse-Setup-x64.exe"},
+        {"browser_download_url","https://github.com/Lujker/wsl-pulse/releases/download/v1.12.3/WSL-Pulse-Setup-x64.exe"},
         {"digest","sha256:"+std::string(64,'a')}};
-    J r={{"draft",false},{"prerelease",false},{"tag_name","v1.12.2"},{"assets",J::array({asset})}};
+    J r={{"draft",false},{"prerelease",false},{"tag_name","v1.12.3"},{"assets",J::array({asset})}};
     assert(app::inspectRelease(r,"1.9.9")["phase"]=="available");
-    for(auto v:{"1.9.0","1.10.0","1.11.0-preview.4","1.11.0-preview.5","1.11.0","1.12.1-preview.1","1.12.2-preview.1","1.12.2-preview.2","1.12.2-preview.3"})assert(app::inspectRelease(r,v)["phase"]=="available");
-    for(auto v:{"1.12.2","2.0.0-preview.1"})assert(app::inspectRelease(r,v)["phase"]=="current");
+    for(auto v:{"1.9.0","1.10.0","1.11.0-preview.4","1.11.0-preview.5","1.11.0","1.12.1-preview.1","1.12.2-preview.1","1.12.2-preview.2","1.12.2-preview.3","1.12.2","1.12.3-preview.1","1.12.3-preview.8"})assert(app::inspectRelease(r,v)["phase"]=="available");
+    for(auto v:{"1.12.3","2.0.0-preview.1"})assert(app::inspectRelease(r,v)["phase"]=="current");
     auto rejected=[](J x){try{app::inspectRelease(x,"1.9.0");return false;}catch(...){return true;}};
     for(auto tag:{"v1.11.0-rc","v1.10","v1.11.0.1","v2/../a","v01.10.0"}){auto x=r;x["tag_name"]=tag;assert(rejected(x));}
     for(auto k:{"draft","prerelease"}){auto x=r;x[k]=true;assert(rejected(x));}
@@ -837,7 +914,193 @@ void updateTests(){
     J expected={{"bytes",std::filesystem::file_size(path)},{"sha",dashboard::utf(desk::center::hashFile(path))}};
     assert(app::verified(path,expected));expected["sha"]=std::string(64,'0');assert(!app::verified(path,expected));
 }
+int stopTests(const wstring& distro){
+    using namespace dashboard;
+    namespace urgent=desk::emergency;
+    HKEY hive{};DWORD created{};
+    auto branch=L"Software\\PulseStopFixture-"+to_wstring(GetCurrentProcessId());
+    assert(!RegCreateKeyExW(HKEY_CURRENT_USER,branch.c_str(),0,nullptr,REG_OPTION_VOLATILE,KEY_ALL_ACCESS,nullptr,&hive,&created));
+    assert(created==REG_CREATED_NEW_KEY&&!RegOverridePredefKey(HKEY_CURRENT_USER,hive));
+    HKEY fixtureKey{};
+    assert(!RegCreateKeyExW(hive,pulse::key,0,nullptr,REG_OPTION_VOLATILE,KEY_ALL_ACCESS,nullptr,&fixtureKey,nullptr));
+    RegCloseKey(fixtureKey);
+    allowGuest=[](const wstring& name){return !guestBlocked(name);};
+    Runtime rt;rt.config.name=L"Demo";rt.config.keep=rt.config.login=rt.config.recover=true;
+    rt.armed=rt.relaunch=true;rt.pending=std::async(std::launch::deferred,[]{return Result{Run::Running};});
+    urgent::holdRuntime(rt,true);
+    assert(rt.paused()&&!rt.armed&&!rt.relaunch&&rt.superseded&&rt.config.keep&&rt.config.login);
+    assert(Runtime::heldAt(stored(L"Hold/Demo"),L"another-boot",0));
+    Runtime fresh;fresh.config=rt.config;fresh.arm(true,1);assert(!fresh.armed);
+    assert(!capture(systemFile(L"cmd.exe"),L"wsl.exe -d Demo --exec /usr/bin/true",true,true));
+    fresh.resume();assert(!fresh.paused()&&fresh.armed&&!guestBlocked(L"Demo"));
+    blockGuest(L"docker-desktop",true);assert(launchBlocked(L"C:\\Demo\\Docker Desktop.exe"));
+    clearGuest(L"docker-desktop");assert(!launchBlocked(L"C:\\Demo\\Docker Desktop.exe"));
+    struct SimulatedHost {
+        mutable std::atomic_int docker{0},boots{0};
+        mutable wstring submitted;
+        bool unknown=false;
+        bool stopDocker()const{++docker;return true;}
+        bool submit(const wstring& cmd)const{submitted=cmd;return true;}
+        Output running()const{if(unknown)return {};return std::vector<wstring>{};}
+        bool active()const{return false;}
+        bool pauseBoot(const wstring&)const{++boots;return false;}
+    } fake;
+    auto both=urgent::execute({L"",true,true,{L"Demo"}},true,fake);
+    assert(both.confirmed&&both.bootErrors.size()==1&&fake.boots==1&&fake.docker==1&&fake.submitted==L"wsl.exe --shutdown");
+    assert(urgent::execute({L"",false,true},false,fake).confirmed&&fake.docker==2&&fake.submitted==L"wsl.exe --terminate docker-desktop");
+    fake.unknown=true;
+    assert(!urgent::execute({L"",true,false},false,fake).confirmed&&fake.docker==2&&fake.submitted==L"wsl.exe --shutdown");
+    assert(urgent::command({L"",true,true})==L"wsl.exe --shutdown");
+    assert(urgent::command({L"--shutdown"}).empty()&&urgent::command({L"docker-desktop"}).empty());
+    assert(urgent::command({L"Example"})==L"wsl.exe --terminate Example");
+    assert(!tickToken("1.2")&&!tickToken("1;exit")&&tickToken("42")&&linuxVerb("unknown",0,L"").empty());
+    {
+        namespace c=desk::center;
+        std::istringstream headers("HTTP/1.1 302 Found\r\nContent-Length: 21\r\n\r\nHTTP/2 200\r\ncontent-length: 45678\r\n\r\n");
+        assert(c::contentLength(headers)==45678);
+        wchar_t self[4096]{};assert(GetModuleFileNameW(nullptr,self,4096)>0);
+        std::filesystem::path tempPath;
+        {
+            c::Scratch temp;tempPath=temp.dir;
+            c::progress.begin();c::progress.set("download");
+            auto ticket=c::progress.snapshot().at("transfer").get<ULONGLONG>();
+            assert(!c::progress.cancel(ticket-1));
+            auto fetch=std::async(std::launch::async,[&]{return c::receive(temp.dir/L"image.wsl",L"https://example.org/test",true,self);});
+            for(int i=0;i<80&&c::progress.snapshot().at("bytes")==0;i++)Sleep(50);
+            assert(c::progress.snapshot().at("bytes")>0);
+            assert(c::progress.cancel(ticket)&&!c::progress.cancel(ticket));
+            assert(fetch.get()=="cancelled"&&!c::progress.seal());
+            assert(std::filesystem::file_size(temp.dir/L"image.wsl")>0);
+            c::progress.begin();assert(!c::progress.cancel(ticket));
+            c::progress.sample(2000,8000);assert(c::progress.snapshot()["percent"]==25);
+            assert(c::progress.seal()&&!c::progress.cancel(ticket+1));
+            c::progress.set("");
+        }
+        assert(!std::filesystem::exists(tempPath));
+        std::cout<<"Transfer progress, scoped cancel, cleanup, stale request and registration boundary passed"<<std::endl;
+        c::OutputMeter meter;
+        string text="Downloading: test 27.";
+        meter.accept(text.data(),text.size());meter.accept("4%",2);
+        assert(c::progress.snapshot()["stage"]=="download"&&c::progress.snapshot()["percent"]==27);
+        meter.accept("Installing:",11);assert(c::progress.snapshot()["percent"]==-1);
+        c::OutputMeter local;
+        wstring chunk=L"Загрузка 100%\rУстановка 31,8%";
+        auto raw=reinterpret_cast<const char*>(chunk.data());
+        local.accept(raw,9);local.accept(raw+9,chunk.size()*2-9);
+        assert(c::progress.snapshot()["stage"]=="install"&&c::progress.snapshot()["percent"]==31);
+        c::progress.set("setup");
+        assert(c::execute(systemFile(L"cmd.exe"),L"cmd.exe /d /u /c echo Installing: 53%",true));
+        assert(c::progress.snapshot()["stage"]=="install"&&c::progress.snapshot()["percent"]==53);
+        c::progress.set("");
+    }
+    assert(desk::equipment::verifiedSlots(L"msi",L"b460m-a pro",1)==2);
+    assert(desk::equipment::verifiedSlots(L"MSI",L"B460M-A PRO (MS-7C88)",2)==2);
+    assert(!desk::equipment::verifiedSlots(L"Unknown",L"Unknown",2));
+    assert(!desk::equipment::verifiedSlots(L"MSI",L"B460M-A PRO",4));
+    assert(desk::admin::permitted(desk::admin::Services,desk::admin::Action::Restart));
+    assert(!desk::admin::permitted(desk::admin::Scheduled,desk::admin::Action::Restart));
+    if(distro.empty()){
+        wchar_t path[MAX_PATH]{};GetModuleFileNameW(nullptr,path,MAX_PATH);
+        std::vector<std::shared_ptr<Handle>> children;
+        for(int i=0;i<2;i++){
+            wstring cmd=L"widget.exe --pulse-child";
+            STARTUPINFOW si{};si.cb=sizeof(si);PROCESS_INFORMATION pi{};
+            assert(CreateProcessW(path,cmd.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&si,&pi));
+            CloseHandle(pi.hThread);children.push_back(std::make_shared<Handle>(pi.hProcess));
+            FILETIME birth{},finish{},k{},u{};assert(GetProcessTimes(pi.hProcess,&birth,&finish,&k,&u));
+            auto id=std::format("p{}-{}",pi.dwProcessId,value(birth));
+            assert(!changeProcess(id+"0",pi.dwProcessId,true));
+            assert(changeProcess(id,pi.dwProcessId,false,"priority",1));
+            assert(GetPriorityClass(pi.hProcess)==BELOW_NORMAL_PRIORITY_CLASS);
+            ULONG_PTR affinity{},system{};
+            assert(GetProcessAffinityMask(pi.hProcess,&affinity,&system));
+            if(GetActiveProcessorGroupCount()==1)assert(changeProcess(id,pi.dwProcessId,false,"affinity",0,affinity&(~affinity+1)));
+            assert(changeProcess(id,pi.dwProcessId,false)&&held.contains(id));
+            assert(changeProcess(id,pi.dwProcessId,false)&&!held.contains(id));
+        }
+        for(auto& h:children){
+            auto pid=GetProcessId(h->value);FILETIME birth{},finish{},k{},u{};
+            assert(GetProcessTimes(h->value,&birth,&finish,&k,&u));
+            assert(changeProcess(std::format("p{}-{}",pid,value(birth)),pid,true));
+            assert(WaitForSingleObject(h->value,3000)==WAIT_OBJECT_0);
+        }
+        assert(!changeProcess("p0-0",0,true));
+        auto hw=desk::equipment::scan();
+        std::cout<<"Hardware: modules "<<hw["ram"]["modules"]<<" firmware "<<hw["ram"]["reported"]<<" verified "<<hw["ram"]["slots"]<<std::endl;
+    }else{
+        // Opt in only with a uniquely named disposable distro containing the matching marker.
+        assert(distro.starts_with(L"PulseLab123-")&&distro.size()==44&&bootName(distro));
+        auto exe=systemFile(L"wsl.exe");
+        auto marker=capture(exe,prefix(distro)+L"cat /etc/pulse-test",true,true);
+        assert(marker&&marker->size()==1&&marker->front()==distro);
+        auto proc=std::async(std::launch::async,[&]{
+            return capture(exe,prefix(distro)+L"sh -c \"sleep 73 & sleep 74 & sleep 75 & wait\"",true,true,30000);
+        });
+        Sleep(650);
+        auto data=linuxData(distro,false,false);
+        std::vector<std::pair<DWORD,string>> ids;
+        for(auto& p:data.at("procs"))if(p.at("exe")=="sleep"&&tickToken(p.at("token")))ids.emplace_back(p.at("pid"),p.at("token"));
+        std::cout<<"WSL fixture workers "<<ids.size()<<std::endl;
+        assert(ids.size()==3);ids.pop_back();
+        assert(linuxBatch(distro,{{ids.front().first,"0"}},"kill").empty());
+        assert(linuxBatch(distro,ids,"priority",1).size()==2);
+        assert(linuxBatch(distro,ids,"affinity",0,L"0").size()==2);
+        assert(linuxBatch(distro,ids,"suspend").size()==2&&linuxBatch(distro,ids,"resume").size()==2);
+        assert(linuxBatch(distro,ids,"kill").size()==2);
+        Sleep(100);assert(linuxBatch(distro,ids,"kill").empty());
+        blockGuest(distro,true);
+        auto stopped=urgent::run({distro,false,false},false);
+        assert(stopped.confirmed&&!runningNow(distro));
+        assert(!capture(exe,prefix(distro)+L"true",true,true)&&!runningNow(distro));
+        proc.wait();std::cout<<"Live disposable WSL stop and anti-relaunch passed"<<std::endl;
+    }
+    assert(!RegOverridePredefKey(HKEY_CURRENT_USER,nullptr));RegCloseKey(hive);
+    assert(!RegDeleteTreeW(HKEY_CURRENT_USER,branch.c_str()));
+    std::cout<<"Stop controls passed"<<std::endl;return 0;
+}
 int main(int argc,char** argv) {
+    if(argc==2&&std::string(argv[1])=="--download-fixture"){
+        char block[8192]{};DWORD written=0;
+        for(int i=0;i<200;++i){
+            if(!WriteFile(GetStdHandle(STD_OUTPUT_HANDLE),block,sizeof(block),&written,nullptr))return 1;
+            Sleep(40);
+        }
+        return 0;
+    }
+    if(argc==2&&std::string(argv[1])=="--manifest-smoke"){
+        namespace c=desk::center;
+        c::Scratch temp;c::progress.begin();
+        auto file=temp.dir/L"catalog.json";
+        auto err=c::receive(file,L"https://raw.githubusercontent.com/microsoft/WSL/master/distributions/DistributionInfo.json",true);
+        if(err.size()){std::cerr<<err<<std::endl;return 2;}
+        std::ifstream in(file,std::ios::binary);
+        auto manifest=dashboard::J::parse(in);
+        auto kali=c::microsoftImage(manifest,"kali-linux");
+        if(!kali.contains("sha")||!kali.contains("url"))return 3;
+        auto measured=c::progress.snapshot();
+        if(measured["bytes"]!=std::filesystem::file_size(file))return 4;
+        std::cout<<"Microsoft catalog only: "<<measured.dump()<<std::endl;
+        return 0;
+    }
+    if(argc==2&&std::string(argv[1])=="--event-child"){Sleep(5000);return 0;}
+    if(argc==2&&std::string(argv[1])=="--pulse-child"){Sleep(30000);return 0;}
+    if(argc==2&&std::string(argv[1])=="--stop-test")return stopTests(L"");
+    if(argc==3&&std::string(argv[1])=="--stop-fixture")return stopTests(dashboard::wide(argv[2]));
+    if(argc==3&&std::string(argv[1])=="--install-check"){
+        // Live inventory and real folder probes only. Never dispatch or run an installer.
+        dashboard::J request={{"op","install"},{"name",argv[2]},{"path",""}};
+        auto used=desk::center::checkTarget(request);
+        if(used.value("issue","")!="taken"||used.value("suggest","").empty())return 2;
+        request["name"]=used.at("suggest");
+        auto fresh=desk::center::checkTarget(request);
+        if(fresh.at("issue")!="")return 3;
+        auto existing=desk::center::disk(dashboard::wide(argv[2]));
+        if(!existing.contains("location"))return 4;
+        request["path"]=existing.at("location");
+        if(desk::center::checkTarget(request).at("issue")!="owned")return 5;
+        std::cout<<"Existing name refused, available suggestion "<<request["name"]<<", original storage protected"<<std::endl;
+        return 0;
+    }
     if(argc==2&&std::string(argv[1])=="--validate-workflow"){
         std::string line;
         if(!std::getline(std::cin,line)||line.size()>48000)return 2;
@@ -847,6 +1110,12 @@ int main(int argc,char** argv) {
         return desk::flow::validChain(item)?0:4;
     }
     if(argc==2&&std::string(argv[1])=="--setup-smoke"){
+        dashboard::J requestDelete={{"op","delete"},{"backup",""},{"machine","Lab"},{"match","Lab"},{"withoutBackup",true}};
+        if(!desk::center::deleteWithoutBackup(requestDelete))return 3;
+        for(auto patch:{dashboard::J{{"op","move"}},dashboard::J{{"match","lab"}},dashboard::J{{"backup","invalid"}},dashboard::J{{"withoutBackup",false}}}){
+            auto bad=requestDelete;bad.update(patch);if(desk::center::deleteWithoutBackup(bad))return 4;
+        }
+        requestDelete.erase("backup");if(desk::center::deleteWithoutBackup(requestDelete))return 5;
         namespace wizard=desk::firstRun;
         auto t=wizard::tools();
         bool platform=wizard::availableWSL();
@@ -895,6 +1164,20 @@ int main(int argc,char** argv) {
         return 0;
     }
     if(argc==2&&std::string(argv[1])=="--hardware-smoke"){
+        dashboard::Sampler overview;
+        auto initial=overview.read(false,3);
+        assert(initial["rows"].empty()&&!initial["leaders"].empty()&&initial["volumes"].is_array());
+        auto silent=overview.read(false);
+        assert(!silent.contains("leaders")&&!silent.contains("volumes"));
+        Sleep(5100);
+        auto active=overview.read(false,3);
+        assert(active["rows"].empty()&&!active["leaders"].empty());
+        std::cout<<"Overview sensors: ";
+        for(auto& p:active.at("leaders")){
+            assert(!p.contains("path")&&!p.contains("pid")&&p.at("value")>=0);
+            std::cout<<p.at("key")<<" ";
+        }
+        std::cout<<active.at("volumes").size()<<" fixed volumes"<<std::endl;
         auto info=desk::equipment::scan();
         std::cout<<"Detected CPU packages "<<info["cpu"].size()<<", memory modules "<<info["ram"]["modules"]<<" / "<<info["ram"]["slots"]<<", disks "<<info["disks"].size()<<", adapters "<<info["network"].size()<<", GPUs "<<info["gpu"].size()<<std::endl;
         for(auto& d:info["disks"])std::cout<<d["media"]<<" "<<d["bus"]<<", letters "<<d.at("letters").get<std::string>().size()/3<<std::endl;

@@ -40,7 +40,7 @@ struct Session {
                     L" --exec /bin/sh -c \"printf '\\033]0;wpid=%s\\007' $$; export TERM=xterm-256color; exec "+
                     (shell=="bash"?L"/bin/bash":shell=="zsh"?L"zsh":shell=="sh"?L"/bin/sh":L"${SHELL:-/bin/sh}")+L" -i\"";
                 PROCESS_INFORMATION pi{};
-                if(CreateProcessW(systemFile(L"wsl.exe").c_str(),cmd.data(),nullptr,nullptr,FALSE,EXTENDED_STARTUPINFO_PRESENT,
+                if(!guestBlocked(machine)&&CreateProcessW(systemFile(L"wsl.exe").c_str(),cmd.data(),nullptr,nullptr,FALSE,EXTENDED_STARTUPINFO_PRESENT,
                                   nullptr,nullptr,&si.StartupInfo,&pi)){
                     CloseHandle(pi.hThread);proc.value=pi.hProcess;
                 }

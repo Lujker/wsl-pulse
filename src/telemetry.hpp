@@ -132,26 +132,100 @@ struct Sampler {
         lastBytes.swap(current);return rates;
     }
     ULONGLONG stamp{};
-    J read(bool details) {
+    ULONGLONG ioSample{},volumesDue{};
+    std::map<std::pair<DWORD,Number>,Number> overviewIO;
+    J busiestIO;
+    J volumes=J::array();
+    J read(bool details,int widgets=0) {
         Apartment apartment;
-        auto m=monitor.read(details?&processes:nullptr);
+        processes.summary=!details&&(widgets&1);
+        auto m=monitor.read(details||processes.summary?&processes:nullptr);
         J out={{"total",m.total/1073741824.},{"memory",(m.total-m.available)/1073741824.},{"cpu",m.cpu},{"rows",J::array()}};
         out["logical"]=GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
         if(m.vm)out["vmGB"]=*m.vm/1073741824.;
         if(m.network){out["down"]=m.network->down/1048576.;out["up"]=m.network->up/1048576.;}
         if(!counters)counters=std::make_unique<Counters>();
-        counters->read(out);
+        counters->read(out,processes.summary);
         auto now=GetTickCount64();
+        // Overview never requests command lines, executable paths, icons or TCP tables.
+        if(processes.summary){
+            J top=J::array();
+            for(bool byCpu:{false,true}){
+                int remaining=3;
+                for(auto& app:processes.ranked(true,byCpu)){
+                    if(!_wcsicmp(app.name.c_str(),L"vmmemWSL")||!_wcsicmp(app.name.c_str(),L"vmmem"))continue;
+                    if(byCpu?app.cpu<=0:app.ram==0)break;
+                    top.push_back({{"exe",utf(app.name)},{"count",app.count},{"key",byCpu?"cpu":"mem"},
+                        {"value",byCpu?app.cpu:app.ram/1048576.}});
+                    if(!--remaining)break;
+                }
+            }
+            for(auto& app:processes.items)if(app.pid==counters->peakProcess){
+                top.push_back({{"exe",utf(app.name)},{"key","gpu"},{"value",counters->peakEngine}});
+                break;
+            }
+            // Read I/O less frequently. Process I/O includes cached and device traffic.
+            if(now-ioSample>=5000||!ioSample){
+                decltype(overviewIO) current;
+                double best=0;
+                busiestIO=nullptr;
+                for(auto& app:processes.items){
+                    auto birth=processes.times.find(app.pid);
+                    if(birth==processes.times.end())continue;
+                    Handle h(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,app.pid));
+                    IO_COUNTERS c{};
+                    FILETIME start{},end{},kernel{},user{};
+                    if(!h.value||!GetProcessTimes(h.value,&start,&end,&kernel,&user)||
+                       value(start)!=birth->second.first||!GetProcessIoCounters(h.value,&c))continue;
+                    auto identity=std::make_pair(app.pid,value(start));
+                    auto bytes=c.ReadTransferCount+c.WriteTransferCount;
+                    current[identity]=bytes;
+                    auto previous=overviewIO.find(identity);
+                    if(previous==overviewIO.end()||bytes<=previous->second||now-ioSample>30000)continue;
+                    auto rate=(bytes-previous->second)*1000./double(now-ioSample)/1048576.;
+                    if(rate>best){
+                        best=rate;
+                        busiestIO={{"exe",utf(app.name)},{"key","io"},{"value",best}};
+                    }
+                }
+                ioSample=now;overviewIO.swap(current);
+            }
+            if(!busiestIO.is_null())top.push_back(busiestIO);
+            out["leaders"]=std::move(top);
+        }
+        if(widgets&2){
+            if(now>=volumesDue){
+                volumes=J::array();volumesDue=now+30000;
+                auto drives=GetLogicalDrives();
+                for(int i=0;i<26;++i)if(drives&(1u<<i)){
+                    wstring root=L"A:\\";root[0]=wchar_t(L'A'+i);
+                    ULARGE_INTEGER freeBytes{},total{};
+                    if(GetDriveTypeW(root.c_str())==DRIVE_FIXED&&GetDiskFreeSpaceExW(root.c_str(),&freeBytes,&total,nullptr)&&total.QuadPart)
+                        volumes.push_back({{"drive",utf(root.substr(0,2))},{"free",freeBytes.QuadPart/1048576.},{"total",total.QuadPart/1048576.}});
+                }
+            }
+            out["volumes"]=volumes;
+        }
         auto tcp=details?tcpRates(now-stamp):std::map<DWORD,double>{};
         std::map<string,Number> io;
         int budget=24;
         if(meta.size()>600)meta.clear();
+        std::map<DWORD,DWORD> parents;
+        if(details){
+            Handle snap(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0));
+            PROCESSENTRY32W pe{sizeof(pe)};
+            if(Process32FirstW(snap.value,&pe))do{
+                parents[pe.th32ProcessID]=pe.th32ParentProcessID;
+            }while(Process32NextW(snap.value,&pe));
+        }
         for(auto& p:processes.items){
             if(!details)break;
             bool vm=!_wcsicmp(p.name.c_str(),L"vmmemWSL")||!_wcsicmp(p.name.c_str(),L"vmmem");
             Number birth=processes.times.contains(p.pid)?processes.times.at(p.pid).first:0;
             auto id=std::format("p{}-{}",p.pid,birth);
             J row={{"id",id},{"pid",p.pid},{"exe",utf(p.name)},{"mem",p.ram/1048576.},{"vm",vm}};
+            if(auto it=parents.find(p.pid);it!=parents.end()&&processes.times.contains(it->second)&&
+               processes.times.at(it->second).first<=birth)row["ppid"]=it->second;
             if(p.cpu>=0)row["cpu"]=p.cpu;
             if(tcp.contains(p.pid))row["net"]=tcp.at(p.pid);
             Handle h(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,p.pid));
@@ -222,7 +296,19 @@ inline J linuxData(const wstring& name,bool wantUnits,bool wantInfo) {
         if(!runningNow(name))return {};
         return capture(exe,prefix(name)+args,true,true,5500);
     };
-    auto data=probe(L"env LC_ALL=C ps -eo pid=,ppid=,user:32=,rss=,pcpu=,lstart=,comm= --sort=-rss");
+    // Read the kernel start tick before ps. A PID reused during sampling
+    // will fail the independent check immediately before the action.
+    auto ticks=runningNow(name)?capture(exe,L"wsl.exe -d "+name+L" --exec /bin/sh -c \"for f in /proc/[0-9]*/stat; do read -r x < $f || continue; p=${x%% *}; x=${x##*) }; set -- $x; u=-; if read -r g < /proc/$p/cgroup; then case $g in *.service) u=${g##*/};; esac; fi; echo $p ${20} $2 ${22} $u; done\"",true,true,5500):Output{};
+    std::map<unsigned,string> born,units;
+    if(ticks)for(auto& line:*ticks){
+        unsigned pid{};unsigned long long time{};std::wistringstream in(line);
+        if(in>>pid>>time){
+            born[pid]=std::to_string(time);
+            unsigned ppid{},pages{};wstring svc;
+            if(in>>ppid>>pages>>svc&&svc.ends_with(L".service"))units[pid]=utf(svc);
+        }
+    }
+    auto data=probe(L"env LC_ALL=C /usr/bin/ps -eo pid=,ppid=,user:32=,rss=,pcpu=,lstart=,comm= --sort=-rss");
     if(data)for(auto& line:*data){
         std::wistringstream in(line);unsigned pid{},ppid{};double rss{},cpu{};wstring comm,owner;
         if(!(in>>pid>>ppid>>owner>>rss>>cpu))continue;
@@ -230,10 +316,36 @@ inline J linuxData(const wstring& name,bool wantUnits,bool wantInfo) {
         for(int i=0;i<5&&in>>part;i++)token+=part;
         std::getline(in>>std::ws,comm);
         if(comm.empty())continue;
-        out["procs"].push_back({{"pid",pid},{"ppid",ppid},{"user",utf(owner)},{"token",utf(token)},{"exe",utf(comm)},{"mem",rss/1024.},{"cpu",cpu}});
+        out["procs"].push_back({{"pid",pid},{"ppid",ppid},{"user",utf(owner)},{"unit",units[pid]},{"token",born.contains(pid)?born[pid]:utf(token)},{"exe",utf(comm)},{"mem",rss/1024.},{"cpu",cpu}});
     }
+    // Minimal distributions often ship BusyBox ps without GNU columns.
+    if(out["procs"].empty()&&ticks&&runningNow(name)){
+        auto names=capture(exe,L"wsl.exe -d "+name+L" --exec /bin/sh -c \"for f in /proc/[0-9]*/comm; do read -r c < $f || continue; x=${f%/*}; echo ${x##*/} $c; done\"",true,true);
+        std::map<unsigned,string> commands;
+        if(names)for(auto& line:*names){
+            unsigned pid{};wstring comm;std::wistringstream in(line);
+            if(in>>pid&&std::getline(in>>std::ws,comm))commands[pid]=utf(comm);
+        }
+        for(auto& line:*ticks){
+            unsigned pid{},ppid{};double pages{};wstring token;std::wistringstream in(line);
+            if(in>>pid>>token>>ppid>>pages&&commands.contains(pid))
+                out["procs"].push_back({{"pid",pid},{"ppid",ppid},{"user",""},{"token",utf(token)},{"exe",commands[pid]},{"mem",pages/256.},{"cpu",nullptr}});
+        }
+    }
+    // A live Linux distribution always has PID 1. Do not report a probe failure as a mass exit.
+    if(out["procs"].empty())out["processScanFailed"]=true;
     if(auto counters=probe(L"cat /proc/net/dev /proc/uptime"))parseCounters(out,*counters);
-    if(wantUnits)out.update(startupUnits(name));
+    if(wantUnits){
+        out.update(startupUnits(name));
+        if(out.contains("units")){
+            std::map<string,unsigned> first;
+            for(auto& [pid,id]:units)if(!id.empty()&&!first.contains(id))first[id]=pid;
+            for(auto& item:out["units"]){
+                auto nameOfUnit=item.at("id").get<string>();nameOfUnit.erase(0,nameOfUnit.find('/')+1);
+                if(first.contains(nameOfUnit))item["pid"]=first[nameOfUnit];
+            }
+        }
+    }
     if(wantInfo){
         setDiskUsage(out,probe(L"df -Pk /"));
         out["kernel"]=linesJson(probe(L"uname -r"));

@@ -1,8 +1,26 @@
 [WSL Pulse](../../README.md)  /  [Русский](monitor.ru.md)
 
-# Charts and taskbar
+# Widgets, processes and taskbar
 
 <p align="center"><a href="../overview.png"><img src="../overview.png" width="100%" alt="Hardware and distributions in Overview with simulated readings"></a></p>
+
+## Arrange Overview
+
+Select **Widgets**. Drag headers to reorder cards or focus one and use Alt + arrow keys. Hide a card with × and add it back from the list at the top. The split rectangle switches small cards between single and double width. Choose **Apply** to keep the layout, **Cancel** to discard edits, or **Reset** and then **Apply** for the defaults.
+
+Six widgets are visible initially. Add disk space, network activity, WSL services or system alerts to the charts, hardware, distributions, top consumers, five-minute changes and automations. Use the down arrow to expand a summary. Changes use the available observation period while samples accumulate. WSL process memory is RSS and can include shared pages.
+
+## Track a process
+
+In **Resources**, switch between grouped and flat lists. Use the column filters or search by name or PID. Hovering pauses the sort while rows continue to update. Green marks a new process. The lightning button toggles the resource heatmap.
+
+Use Ctrl + click to select individual rows, Shift + click for a range or Ctrl + A for the filtered list, including rows outside the viewport. Right-click for actions or press Delete to request force end. Review the targets before confirming. Ending a process or tree may lose unsaved work. Protected processes, stale identities and insufficient permissions can prevent an action.
+
+Open **Event list** with the clock in the upper toolbar. Filter by Windows or a distribution and by starts, exits, Pulse actions or failures. Ctrl + F searches by name, executable or PID. **Pause** freezes the displayed list while new events accumulate. **Resume** shows the newest events with the same filters. Pausing all sampling in the status bar also stops observation.
+
+![Live process events with sample data](../events.png)
+
+The last 1,000 observations stay in memory for the dashboard session. This is a sampled view, not a complete OS audit. The first snapshot establishes a baseline. Brief processes between samples can be missed. Times show detection. A close request and an observed exit are separate events. If no cause is known, Pulse says so.
 
 ## Inspect performance
 

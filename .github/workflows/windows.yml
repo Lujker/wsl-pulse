@@ -28,6 +28,7 @@ jobs:
         with:
           persist-credentials: false
       - run: .\build.cmd
+      - run: .\build\widget.exe --stop-test
       - run: python tests/linux_hooks.py
       - run: python tests/linux_inspect.py
       - run: .\tools\package.ps1 -FetchCompiler

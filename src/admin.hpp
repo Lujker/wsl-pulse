@@ -63,6 +63,7 @@ void publish(){
     J list=J::array();
     if(active&&(effective()&Power))for(auto& p:plans())list.push_back({{"id",utf(p.id)},{"title",utf(p.title)}});
     primary.send({{"admin",{{"active",active},{"starting",bool(child.value)&&!active},{"pending",waiting||bool(persistent::installer.value)},
+        {"service",waiting&&(current.action<=Action::Disable||current.action==Action::Restart)?utf(current.name):""},
         {"linked",persistent::linked},{"enabled",persistent::enabled},{"mask",persistent::scope},{"effective",effective()},
         {"installed",info.installed},{"owned",info.owned},{"running",info.running},{"compatible",info.compatible},{"auto",info.automatic},
         {"error",info.error},{"granted",info.granted},{"plans",list},{"plan",list.empty()?"":utf(activePlan())}}}});

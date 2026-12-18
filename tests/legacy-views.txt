@@ -1,0 +1,263 @@
+function axBoard(){
+ const roots=axModel()
+ const row=list=>list.length?'<div class="axRow">'+list.map(axCard).join('')+'</div>':''
+ const band=(name,list)=>list.length?'<div class="axLane">'+esc(name)+'</div>'+row(list):''
+ let body=''
+ if(ax.view){
+   for(const t of [0,7,1,2,3,4,5,6,-1])body+=band(t<0?T('Other groups','Другие группы'):axMode(t),roots.filter(x=>x.t===t))
+ }else{
+   const order=orderList(s.rules),axRank=x=>x.type==='os'?-1:order.indexOf(x.type==='queue'?-1:x.index)
+   body=row(roots.slice(0,1))+row(roots.slice(1).filter(x=>x.type!=='rule'||x.t===0).sort((a,b)=>axRank(a)-axRank(b)))+
+    row(roots.filter(x=>x.type==='rule'&&x.t!==0))
+ }
+ const count=ax.rows.filter(x=>x.live&&x.type!=='group'&&x.type!=='win').length
+ return '<div class="axMap"><div class="axTop">'+(s.canvasState?.draft?btn('axAgent',I('edit',14)+'MCP','action axActive'):'')+
+ btn('axView:0',I('fork',14)+axTitle(),'action'+(!ax.view?' axActive':''))+
+ btn('axView:1',I('bolt',14)+T('By trigger','По триггерам'),'action'+(ax.view?' axActive':''))+
+ (!ax.view?ib('axLinks','eye',T('Show context links','Показать привязки'),ax.links):'')+
+ ib('axLayout','tree',T('Auto arrange','Упорядочить'))+ib('axCollapse','up',T('Collapse all','Свернуть всё'))+
+ btn('axTrial',I('fork',14)+T('Try an example','Пример графа'),'action',tip(T('Open a disabled manual draft with two nested graphs','Открыть выключенный ручной черновик с двумя подграфами')))+
+ (runList().length?ib('axHistory','time',T('Replay history','История запусков')):'')+
+ '<span class="push"></span>'+btn('axTry',I('play',14)+T('Preview sign-in','Проверить вход'),'action'+(ax.preview?' axActive':''),tip(T('Shows trigger candidates only. Nothing runs.','Только отбор по событию. Ничего не выполняется.')))+'</div>'+
+ (ax.preview?axPlan():'')+
+ '<div class="axScroll"><div class="axStage"><svg class="axLine" aria-hidden="true"></svg>'+body+'</div></div>'+
+ '<div class="axBottom"><span><i class="axSymbol"></i>'+T('Sign-in','При входе')+'</span><span><i class="axSymbol context"></i>'+T('Context only','Только привязка')+'</span><span class="push"></span>'+
+ (ax.preview?(esc(s.canvasState?.profile||'Pulse')+' · '+T('Candidates, no execution','Кандидаты без запуска'))+' · '+count:T('Workflows','Сценарии')+' · '+s.rules.length)+' </div></div>'
+}
+function compatCanvas(){
+ const r=getDraft()
+ const pick=(k,options,label,cl='')=>{
+   if(!r.windows||k==='d')return select('rule.'+k,options,r[k],label,cl)
+   const allowed=k==='t'?[0,1,2,3,4,5]:k==='c'?[0,2,3]:[1,2,3]
+   return '<select class="field" aria-label="'+label+'" data-field="rule.'+k+'">'+allowed.map(i=>'<option value="'+i+'" '+(r[k]===i?'selected':'')+'>'+options[i]+'</option>').join('')+'</select>'
+ }
+ if(r.unit&&services[r.d]){if(!services[r.d].includes(r.unit))services[r.d].push(r.unit);r.svc=services[r.d].indexOf(r.unit)}
+ const svc=()=>btn('pick:service',I('services',16)+'<span>'+esc(r.unit||tr('Choose service'))+'</span>','action pick',tip(r.unit||'Choose service'))
+ const app=(key='app')=>appBtn(key,r[key])+ib('browse:'+key,'file','Browse')
+ const action=k=>pick(k,acts,'Action')+(r[k]===1?svc():r[k]===3?app():r[k]===4?pick('script',scripts,'Script'):'')
+ const nodes=[
+   routeCard(tr('When'),I('bolt',16),pick('t',triggers.slice(0,7),'Trigger')+(r.t===1?input('time',r.time,'Schedule','time'):r.t===2?svc():r.t===4?app('triggerApp'):''),'#ff9b94'),
+   routeCard(tr('If'),I('fork',16),pick('c',conds,'Condition')+(r.c===2?'<div class="h">'+input('limit',r.limit,'Memory threshold','number','min="1" max="100"')+'%</div>':r.c===3?svc():''),'#c3a2ff'),
+   routeCard(tr('Then'),I('play',16),action('a'),'#75dfaf',r.next<0?ib('addNext','plus','Add action'):'')
+ ]
+ if(r.next>=0)nodes.push(routeCard(tr('And then'),I('play',16),action('next'),'#75dfaf',ib('removeNext','close','Remove action')))
+ return '<div class="bpToolbar">'+input('name',r.name,'Rule name','text','style="max-width:230px"')+
+ pick('d',[...machines.map(m=>m.name),'Windows'],'Environment')+(s.ri>=0?ib('delete','trash','Delete rule'):'')+
+ '<span class="push"></span>'+btn('test',I('play',14)+tr('Test rule'),'action')+btn('save',tr('Save'),'action accent')+'</div>'+
+ routeBody(nodes,'<div id="result" aria-live="polite"></div>')
+}
+function recipePage(){
+ if(!recipe)blankBoard()
+ bp.points=bpPositions()
+ const edges=bpEdges(recipe),test=bp.test!==null?bpRoute():null,check=bpInspect(recipe)
+ const library=bpLibrary(),add=library.map(({name,icon,hint,tone,section},i)=>!allowedTile(i,library[i])?'':(i===7?'<div class="bpGroup">'+T('Conditions','Условия')+'</div>':section&&section!==library[i-1]?.section?'<div class="bpGroup">'+esc(section)+'</div>':'')+btn('chainNew:'+i,I(icon,16)+'<span>'+esc(name)+'</span><span class="bpPlus">+</span>','bpPick','draggable="true" data-bkind="'+i+'" style="--ink:'+(tone||'#c6a3ff')+'" '+tip(hint||name))).join('')
+ const toggle=T('Toggle library','Библиотека блоков')
+ const shelf=bp.shelf&&!bp.focus?'<aside class="bpShelf"><h3>'+T('Blocks','Блоки')+'</h3><input id="bpFind" type="search" class="field" placeholder="'+T('Find a block','Найти блок')+'">'+add+btn('chainJSON:-1',I('file',16)+T('Custom JSON','Свой JSON'),'bpPick','style="--ink:#bbb"')+'</aside>':''
+ const first=tr('Trigger'),orphan=check.loose.length?'<span class="bpWarn">'+T('Unconnected · ','Нет пути · ')+check.loose.map(i=>'#'+(i+1)).join(', ')+'</span>':''
+ const issue=(nesting.length?graphIssue(recipe,graphVars(),nesting.length,!!isLane()):wfIssues(recipe.graph))||wfOrdering(recipe)
+ const notes=(issue?'<span class="bpWarn">'+esc(issue)+'</span>':'')+(bp.fromAgent?'<span>MCP · '+T('Draft','Черновик')+'</span>':'')+orphan+
+  (!recipe.graph.length?'<span>'+T('Drag from Start or right-click the grid','Потяните от старта или нажмите ПКМ на сетке')+'</span>':'')
+ return '<div class="bpToolbar">'+ib('bpShelf','panel',toggle,bp.shelf)+
+ '<input id="chainName" aria-label="'+tr('Rule name')+'" class="field" maxlength="100" value="'+esc(recipe.name)+'">'+
+ ib('chainUndo','bpBack',T('Undo','Отменить правку'))+ib('bpRedo','bpForward',T('Redo','Повторить'))+
+ (nesting.length||recipeIndex<0?'':ib('chainRemove','trash','Delete rule'))+'<span class="push"></span>'+
+ (nesting.length?btn('bpLeave',tr('Cancel'),'action'):'<label class="h">'+sw('chainOn',recipe.on,tr('Enabled'))+'<span>'+tr('Enabled')+'</span></label>')+
+ mapRunTools()+
+ btn('seqCheck',I('play',14)+T('Simulate','Проверить'),'action')+btn('chainSave',nesting.length?T('Apply to parent','В родительский граф'):tr('Save'),'action accent')+
+ ib('bpFocus','bpFull',T('Focus canvas','Развернуть доску'),bp.focus)+'</div>'+
+ (nesting.length?partBar():axFolders())+(!nesting.length?agentDelta():'')+
+ (bp.trigger?'<div class="bpToolbar">'+I('bolt')+first+bpTriggerForm()+'</div>':'')+
+ '<div class="bpBody">'+shelf+'<div class="bpSpace" aria-label="'+T('Workflow canvas','Доска сценария')+'"><div class="bpWorld"><div class="wfFrames"></div><svg class="bpWires" width="1" height="1"></svg>'+
+ [-1,...recipe.graph.keys()].map(i=>bpNode(i,edges,test)).join('')+'</div><div class="bpInfo">'+notes+'</div>'+
+ (!nesting.length&&!recipe.graph.length&&!bp.focus?'<div class="boardEmpty">'+
+ btn('routeProfile',I('startup',15)+T('Windows and WSL startup','Запуск Windows и WSL'),'action')+
+ btn('showQueue',I('list',15)+seqTitle(),'action')+
+ btn('templates',I('copies',15)+T('Templates','Шаблоны'),'action')+'</div>':'')+
+ '<span class="bpHelp">'+T('Wheel · zoom    /    RMB · menu    /    Drag a port to connect','Колесо · масштаб    /    ПКМ · меню    /    Потяните порт для связи')+'</span>'+
+ '<svg class="bpOverview" viewBox="0 0 126 74" aria-hidden="true"></svg></div></div>'+
+ (bp.debug?'<div class="bpTest" id="wfDebug"></div>':bpTestPanel())+'<div class="bpFoot">'+ib('bpDebug','eye',T('Live debugger','Отладчик'),bp.debug)+ib('bpPlus','plus',T('Add block','Добавить блок'))+graphTools()+ib('bpLayout','tree',T('Arrange nodes','Расположить блоки'))+
+ ib('bpOut','bpZoom',T('Zoom out','Уменьшить'))+'<span class="bpPct"></span>'+ib('bpIn','plus',T('Zoom in','Увеличить'))+ib('bpFit','bpFit',T('Fit graph','Показать весь граф'))+
+ '<span>'+recipe.graph.length+' / 20</span><span class="bpStop">'+esc(flow.workflow?flow.workflow+' · #'+(flow.index+1):flow.result||'')+'</span>'+
+ (flow.workflow?btn('seqCancel',tr('Stop'),'action danger'):'')+'</div>'
+}
+function queueCanvas(){
+ const list=showFlow(),stale=seqDirty&&stable(seqOld)!==stable(flow.steps)
+ let elapsed=0
+ const nodes=[routeCard(tr('Trigger'),I('bolt',16),laneTitle(tr(triggers[0]),T('Launch Pulse at sign-in','Запускать Pulse при входе'))+
+   '<div class="h">WSL Pulse<span class="push"></span>'+sw('pulse',s.pulse,'WSL Pulse')+'</div>','#ff9b94')]
+ list.forEach((x,i)=>{
+    if(x.on)elapsed+=x.delay
+    const gate=gateNames()[gates.indexOf(x.gate)]+(['cpu','ram','port'].includes(x.gate)?' · '+x.limit:'')
+    const label=(flow.running&&!flow.workflow&&flow.index===i?'▶ ':'')+'#'+(i+1)+' · '+kindNames()[kinds.indexOf(x.kind)]
+    nodes.push(routeCard(label,I('grip',14),laneTitle(appear(x),(x.machine||'Windows')+' · '+gate)+
+     '<div class="h">'+I('time',14)+'<input type="number" min="0" max="3600" class="field" aria-label="'+tr('Delay')+'" data-delay="'+i+'" value="'+x.delay+'"> '+tr('s')+
+     '<span class="push"></span>'+(x.origin?I('lock',13):'')+sw('sequence:'+i,x.on,appear(x))+'</div>',bpTones[kinds.indexOf(x.kind)],ib('seqEdit:'+i,'edit','Edit'),
+     'draggable="true" data-step="'+i+'" data-muted="'+!x.on+'"',i))
+ })
+ const changes=seqDirty?btn('seqDiscard',tr('Cancel'),'action')+btn('seqSave',tr('Save'),'action accent',stale?'disabled':''):list.length?btn('seqRun',T('Run now','Запустить сейчас'),'action accent'):''
+ return '<div class="bpToolbar"><b>'+seqTitle()+'</b>'+libraryButton()+
+ btn('queueUndo',I('bpBack',16),'ib',tip(T('Undo','Отменить правку'))+(queueUndo.length?'':' disabled'))+
+ btn('queueRedo',I('bpForward',16),'ib',tip(T('Redo','Повторить'))+(queueRedo.length?'':' disabled'))+'<span class="push"></span>'+
+ btn('seqEdit:-1',I('plus',15)+T('Step','Шаг'),'action',list.length===64?'disabled':'')+btn('seqCheck',I('play',14)+T('Simulate','Проверить'),'action')+
+ (flow.running?btn('seqCancel',tr('Stop'),'action danger'):changes)+'</div>'+
+ '<div class="routePalette">'+kindNames().map((name,i)=>btn('routeAdd:'+i,I(bpIcons[i],15)+esc(name),'action','draggable="true" data-routekind="'+i+'"')).join('')+'</div>'+
+ routeBody(nodes,'<span class="bpStop">'+esc(stale?tr('Profile changed · Reload'):seqDirty?T('Unsaved changes','Есть несохранённые изменения'):flow.result||T('Drag a block onto another to reorder','Перетащите блок на другой, чтобы изменить порядок'))+'</span><span>'+list.length+' / 64 · ≥ '+elapsed+' '+tr('s')+'</span>')
+}
+function startupCanvas(){
+ const i=s.d,m=machines[i],p=profileDraft(),editable=p&&!m.linked
+ const nodes=[
+   routeCard('Windows',logo('win',17),laneTitle(T('Automatic sign-in','Автовход'),s.login)+btn('login','Microsoft Autologon','action'),'#ff9b94'),
+   routeCard('WSL Pulse',logo('pulse',17),'<div class="h"><span class="grow">'+tr('Launch WSL Pulse')+'</span>'+sw('pulse',s.pulse,'WSL Pulse')+'</div>'+
+    btn('showQueue',I('list',14)+seqTitle(),'action'),'#66cfff',ib('manage:6','startup','Startup apps'))
+ ]
+ if(m){
+   const actions=editable?'<div class="h">'+tr('Start at sign-in')+'<span class="push"></span>'+sw('start:'+i,m.start,'Start at sign-in')+'</div>'+
+    '<div class="h">'+tr('Keep running')+'<span class="push"></span>'+sw('keep:'+i,m.keep,'Keep running')+'</div>'+
+    (m.keep?'<div class="h"><span class="grow">'+T('Recover after stop','Восстанавливать после сбоя')+'</span>'+sw('recover',p.recover,'Recover after an unexpected stop')+'</div>':''):
+    '<small>'+tr('Managed externally')+'</small>'
+   nodes.push(routeCard(m.name,logo(ds[i],18),actions,'#74dfb0',ib('manage:5','services','Services'),editable?'data-plan-root':''))
+ }
+ if(editable){
+    nodes.splice(2,0,routeCard(tr('Delay after sign-in'),I('time',16),
+      '<div class="h">'+numberBox('planDelay',p.delay,300)+' '+tr('s')+'</div><div class="h"><span class="grow">'+tr('Before sign-in')+'</span>'+dot(m.boot?'var(--good)':'var(--sub)')+ib('boot','edit','Configure')+'</div>','#c3a2ff'))
+    p.plan.forEach((x,j)=>{
+      const u=info(i).units?.find(u=>u.id===x.id)
+      nodes.push(routeCard('#'+(j+1)+' · '+(x.id.endsWith('.timer')?T('Timer','Таймер'):tr('Service')),I('grip',14),laneTitle(x.id,u?.state||'—')+
+       '<div class="h">'+tr('Optional')+'<span class="push"></span>'+sw('optional:'+j,x.optional,'Optional')+'</div>','#75b8ff',ib('unitEdit:'+j,'edit','Edit')+ib('dropUnit:'+j,'trash','Remove'),'draggable="true" data-plan="'+j+'"',j))
+    })
+ }
+ const tools=editable?libraryButton()+btn('pick:plan',I('plus',15)+tr('Services and timers'),'action')+ib('check','tick','Check saved profile')+
+ ib('resetPlan','refresh','Reload')+btn('savePlan',tr('Save profile'),'action accent'):''
+ const controls=editable&&hasProfile&&(!s.profileName||s.profileName===m.name)?'<div class="routePalette">'+['Start','Eco','Restart','Stop','Status'].map((t,j)=>btn('control:'+j,tr(t),'action')).join('')+report.map(x=>'<small>'+esc(x)+'</small>').join('')+'</div>':''
+ return '<div class="bpToolbar">'+I('startup',16)+'<b>'+T('Sign-in','Вход в систему')+'</b>'+
+ (m?(ax.inline?'<b>'+dist[i]+'</b>':select('d',machines.map(x=>x.name),i,'Distribution'))+status(i):'')+'<span class="push"></span>'+tools+'</div>'+controls+
+ routeBody(nodes,'<span class="bpStop">'+(editable&&p.revision!==m.revision?tr('Profile changed · Reload'):T('Launch switches apply now. Edit or connect services, then save the profile.','Запуск переключается сразу. Правьте и соединяйте службы, затем сохраните профиль.'))+'</span>'+(editable?p.plan.length+' / 32':''))
+}
+function scenarioList(){
+ const active=constructing()?recipeIndex:s.ri
+ const entries=s.rules.map((p,i)=>'<div class="h rule hov '+(active===i?'sel':'')+'">'+
+ btn('edit:'+i,I(p.graph?'fork':'bolt',15)+'<span class="grow ellipsis">'+esc(p.name)+'<br><small>'+esc(tr(triggers[p.t]))+(p.graph?' · '+p.graph.length:'')+'</small></span>','grow h',tip(p.name))+
+ sw('enabled:'+i,p.on,p.name)+'</div>').join('')
+ return '<div class="scenarioList">'+(entries?'<h3>'+T('Saved','Сохранённые')+'</h3>'+entries:'')+'</div>'
+}
+function templatePicker(){
+ const row=(action,key,name,desc)=>btn(action,I(key,18)+'<span class="grow">'+esc(name)+'<br><small>'+esc(desc)+'</small></span>','chainPick')
+ dialog(T('Scenario templates','Шаблоны сценариев'),'<div class="templates"><h3>'+T('Workflows','Цепочки')+'</h3>'+
+ presetNames().map((n,i)=>row('usePreset:'+i,'fork',n,tr(triggers[preset(i).t])+' · '+preset(i).graph.length+' '+T('steps','шагов'))).join('')+
+ '<h3>'+T('Built-in WSL scripts','Встроенные скрипты WSL')+'</h3>'+
+ (machines.some(m=>m.managed)?scripts.map((n,i)=>row('script:'+i,'file',tr(n),T('Scheduled workflow','Сценарий по расписанию'))).join(''):T('Choose a managed distribution first.','Сначала подключите дистрибутив.'))+'</div>')
+}
+function orderCanvas(){
+ if(!orderBase)resetOrder()
+ const stale=stable(orderBase)!==stable(s.rules)
+ const dirty=stable(orderDraft)!==stable(orderList(orderBase))
+ const nodes=[routeCard(tr(triggers[0]),I('bolt',16),laneTitle('WSL Pulse',s.pulse?tr('Enabled'):T('Launch at sign-in is off','Запуск при входе выключен')),'#ff9b94')]
+ orderDraft.forEach((id,j)=>{
+    const queue=id===-1,x=orderBase[id],count=queue?flow.steps.filter(x=>x.on).length:x.graph?.length??1
+    const active=queue?count>0:x.on
+    const detail=(active?tr('Enabled'):tr('Disabled'))+' · '+T('Steps','Шагов')+' '+count
+    nodes.push(routeCard('#'+(j+1)+' · '+(queue?T('Queue','Очередь'):T('Workflow','Сценарий')),I('grip',14),
+     laneTitle(queue?seqTitle():x.name,detail)+btn(queue?'showQueue':'edit:'+id,I(queue?'list':'fork',14)+T('Open','Открыть'),'action',stale?'disabled':''),
+     queue?'#75deb7':'#75b8ff',ib('orderEdit:'+j,'edit',T('Set position','Задать позицию')),
+     'draggable="true" data-order="'+j+'" data-muted="'+!active+'"',j))
+ })
+ const message=stale?T('Workflows changed. Reload the order.','Сценарии изменились. Обновите порядок.'):
+    flow.running?T('Wait for the current run to finish.','Дождитесь окончания запуска.'):
+    dirty?T('Unsaved order','Порядок не сохранён'):T('For the next sign-in','При следующем входе')
+ return '<div class="bpToolbar">'+I('list',16)+'<b>'+orderTitle()+'</b><span class="push"></span><small>'+message+'</small>'+
+   ib('orderReset','refresh','Reload')+btn('orderSave',tr('Save'),'action accent',!dirty||stale||flow.running?'disabled':'')+'</div>'+
+   '<div class="routePalette"><small>'+T('Drag or connect saved sign-in workflows. The Pulse queue runs as a single block. Windows startup and WSL service policies are independent.','Перетащите или соедините сценарии с событием «Вход в Windows». Очередь Pulse выполняется целиком. Автозагрузка Windows и запуск служб WSL независимы.')+'</small></div>'+
+   routeBody(nodes,'<span class="bpStop">'+T('New → Sign-in → Enable → Save. Disabled workflows are skipped.','Создать → Вход в Windows → Включить → Сохранить. Выключенные сценарии пропускаются.')+'</span>')
+}
+function boardMenu(){
+ const row=(action,icon,name,detail)=>btn(action,I(icon,17)+'<span class="grow">'+esc(name)+'<br><small>'+esc(detail)+'</small></span>','chainPick')
+ dialog(T('Open on canvas','Открыть на доске'),'<div class="templates boardMenu">'+
+ (recipe?row('resumeBoard','fork',recipe.name,recipeUndo.length?T('Resume draft','Вернуться к черновику'):T('Current workflow','Текущий сценарий')):'')+
+ '<h3>'+T('At sign-in','При входе')+'</h3>'+
+ row('loginOrder','list',orderTitle(),T('Run workflows before or after the Pulse queue','Запуск сценариев до или после очереди Pulse'))+
+ row('routeProfile','startup',T('Windows and WSL','Windows и WSL'),T('Pulse, distributions, services and timers','Pulse, дистрибутивы, службы и таймеры'))+
+ row('showQueue','list',seqTitle(),(seqDirty||flow.steps).length+' '+T('steps','шагов')+(seqDirty?' · '+T('Draft','Черновик'):''))+
+ scenarioList()+'</div>')
+}
+function automations(){
+ const journal=s.auto===3
+ if(studioEnabled()){
+   if(!journal)s.auto=6
+   return '<section class="box '+(journal?'singleForm':'boardForm')+'"><div class="subnav boardTabs">'+
+    btn('auto:board',I('fork',15)+T('Editor','Редактор'),journal?'':'current')+
+    btn('auto:3',I('time',15)+T('Activity log','Журнал действий'),journal?'current':'')+'<span class="push"></span>'+
+    (s.canvasState?.draft?btn('axAgent','MCP','action'):'')+'</div>'+
+    (journal?historyRows():'<div id="studioMount" style="flex:1;min-height:0">'+T('Loading profile…','Загрузка профиля…')+'</div>')+'</section>'
+ }
+ if(!journal)lastBoard=s.auto
+ if(s.auto===5&&!recipe)blankBoard()
+ if(s.auto===5&&(recipeIndex<0||!s.rules[recipeIndex]?.graph))ax.inline=false
+ const map=s.auto===6||!journal&&ax.inline&&[1,4,5].includes(s.auto)&&!(s.auto===5&&bp.focus)
+ const body=journal?historyRows():map?axBoard():s.auto===2?orderCanvas():s.auto===4?queueCanvas():s.auto===1?startupCanvas():s.auto===0?compatCanvas():recipePage()
+ const tools=journal?'':'<span class="push"></span><div class="h boardTools">'+
+ (s.auto===6&&!recipeUndo.length?'':ib('axHome','tree',axTitle(),map))+(recipeUndo.length&&s.auto!==5?ib('resumeBoard','edit',T('Return to draft','Вернуться к черновику')):'')+
+ btn('boardMenu',I('panel',15)+T('Workflows','Сценарии')+I('down',12),'action',tip(T('Open saved workflows, Windows and WSL startup or the Pulse queue','Открыть сценарии, запуск Windows и WSL или очередь Pulse')))+
+ btn('loginOrder',I('grip',15)+'<span>'+T('Order','Порядок')+'</span>','action',tip(orderTitle())+' aria-pressed="'+(s.auto===2)+'"')+
+ ib('routeProfile','startup',T('Windows and WSL startup','Запуск Windows и WSL'),s.auto===1)+
+ ib('showQueue','list',seqTitle(),s.auto===4)+ib('templates','copies',T('Templates','Шаблоны'))+
+ btn('boardNew',I('plus',15)+'<span>'+T('New','Создать')+'</span>','action',tip(T('New workflow','Новый сценарий')))+'</div>'
+ return '<section class="box '+(journal?'singleForm':'boardForm'+(s.auto===5&&bp.focus?' bpFocus':''))+'">'+
+ '<div class="subnav boardTabs">'+btn('auto:board',I('fork',15)+(studioEnabled()?T('Canvas','Холст'):T('Editor','Редактор')),journal?'':'current')+
+ btn('auto:3',I('time',15)+T('Activity log','Журнал действий'),journal?'current':'')+tools+'</div>'+body+'</section>'
+}
+function resetOrder(){
+ orderBase=structuredClone(s.rules)
+ orderDraft=orderList(orderBase)
+ orderPending=null
+}
+function orderProjection(){
+ const ids=orderDraft.filter(i=>i>=0),cut=orderDraft.indexOf(-1),slots=[]
+ let pos=0
+ const rows=orderBase.map((x,i)=>{
+    if(x.t!==0)return x
+    slots.push(i)
+    const item={...orderBase[ids[pos]]}
+    if(pos++<cut)item.beforeQueue=true
+    else delete item.beforeQueue
+    return item
+ })
+ return {rows,ids,slots}
+}
+function acceptOrder(rows){
+ if(!orderPending||stable(orderPending.rows)!==stable(rows))return
+ const {ids,slots}=orderPending
+ if(recipe&&recipeBase===JSON.stringify(orderBase)){
+    if(ids.includes(recipeIndex)){
+       recipeIndex=slots[ids.indexOf(recipeIndex)]
+       for(const item of [recipe,...recipeUndo,...recipeRedo]){
+          if(rows[recipeIndex].beforeQueue)item.beforeQueue=true
+          else delete item.beforeQueue
+       }
+    }
+    recipeBase=JSON.stringify(rows)
+ }
+ orderPending=null
+ orderBase=structuredClone(rows);orderDraft=orderList(rows)
+ toast(T('Order saved for next sign-in','Порядок сохранён для следующего входа'))
+}
+// ORDER COMMANDS
+ if(k==='boardMenu')return boardMenu()
+ if(k==='loginOrder'||k==='orderReset'){
+    close()
+    if(k==='orderReset'||!orderBase||stable(orderList(orderBase))===stable(orderDraft))resetOrder()
+    s.page=3;s.auto=2;render();return
+ }
+ if(k==='orderEdit'){
+    const id=orderDraft[i]
+    return dialog(id===-1?seqTitle():orderBase[id].name,'<div class="opform">'+positionBox(i,orderDraft.length)+'</div>',
+      btn('close',tr('Cancel'),'action')+btn('orderApply:'+i,T('Apply','Применить'),'action accent'))
+ }
+ if(k==='orderApply'){
+    moveToPosition(orderDraft,i);close();repaint(true);return
+ }
+ if(k==='orderSave'){
+    if(flow.running||stable(s.rules)!==stable(orderBase))return
+    orderPending=orderProjection()
+    return post('loginOrder',{base:orderBase,order:orderDraft})
+ }
+ if(k==='templates')return templatePicker()

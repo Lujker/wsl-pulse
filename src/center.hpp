@@ -60,18 +60,124 @@ J disk(const wstring& name){
     RegCloseKey(registry);
     return result;
 }
-// Long operations drain output to NUL. Never kill a disk operation on a UI timeout.
-bool execute(const wstring& exe,wstring args){
+// A cancellation belongs to one download. Once sealed, WSL owns the install
+// and no stop request may interrupt registration or disk operations.
+struct Progress {
+    std::mutex guard;
+    string stage;
+    int percent=-1;
+    ULONGLONG serial{},started{},received{},total{},lastByte{},lastSample{},sampleBytes{},rate{};
+    bool open=false,requested=false;
+    void begin(){
+        std::lock_guard lock(guard);
+        ++serial;started=lastByte=lastSample=GetTickCount64();
+        stage="prepare";percent=-1;received=total=sampleBytes=rate=0;
+        open=true;requested=false;
+    }
+    void set(string next,int value=-1){
+        std::lock_guard lock(guard);
+        if(next.empty()){started=0;open=requested=false;}
+        if(next!=stage)lastByte=GetTickCount64();
+        stage=std::move(next);percent=value;
+    }
+    bool cancel(ULONGLONG id){
+        std::lock_guard lock(guard);
+        if(!open||id!=serial||requested)return false;
+        requested=true;return true;
+    }
+    bool stopped(){std::lock_guard lock(guard);return requested;}
+    bool seal(){
+        std::lock_guard lock(guard);
+        open=false;return !requested;
+    }
+    void sample(ULONGLONG size,ULONGLONG length,ULONGLONG now=GetTickCount64()){
+        std::lock_guard lock(guard);
+        if(size>received){received=size;lastByte=now;}
+        if(length&&length>=received)total=length;
+        if(received>total)total=0;
+        if(now-lastSample>=1000){
+            rate=(received-sampleBytes)*1000/(now-lastSample);
+            sampleBytes=received;lastSample=now;
+        }
+        percent=total?int(100.*double(received)/double(total)):-1;
+    }
+    J snapshot(){
+        std::lock_guard lock(guard);
+        J result={{"stage",stage},{"percent",percent}};
+        if(started){
+            auto now=GetTickCount64();
+            result["transfer"]=serial;result["cancelable"]=open&&!requested;result["cancelling"]=requested;
+            result["elapsed"]=(now-started)/1000;result["idle"]=(now-lastByte)/1000;
+            result["bytes"]=received;result["total"]=total;result["rate"]=rate;
+        }
+        return result;
+    }
+};
+Progress progress;
+J sentProgress;
+int catalogIndex=-1;
+struct OutputMeter {
+    string tail,phase="setup";
+    void accept(const char* data,size_t n){
+        tail.append(data,n);
+        if(tail.size()>8192)tail.erase(0,(tail.size()-8192)&~size_t(1));
+        // WSL emits UTF-16LE on redirected handles on some systems, UTF-8 on others.
+        const bool unicode=tail.find('\0')!=string::npos;
+        wstring line;
+        if(unicode){
+            for(size_t i=0;i+1<tail.size();i+=2)
+                line+=wchar_t(static_cast<unsigned char>(tail[i])|(static_cast<unsigned char>(tail[i+1])<<8));
+        }else line=wide(tail);
+        auto download=std::max(line.rfind(L"Downloading")+1,line.rfind(L"Загрузка")+1);
+        auto install=std::max(line.rfind(L"Installing")+1,line.rfind(L"Установка")+1);
+        string now=install>download?"install":download?"download":phase;
+        if(now!=phase){phase=now;progress.set(phase);}
+        auto end=line.rfind(L'%');
+        if(end==wstring::npos||end<std::max(install,download))return;
+        while(end&&line[end-1]==L' ')--end;
+        auto at=end;
+        while(at&&((line[at-1]>=L'0'&&line[at-1]<=L'9')||line[at-1]==L'.'||line[at-1]==L','))--at;
+        if(at==end||end-at>7||!iswdigit(line[at]))return;
+        auto part=line.substr(at,end-at);
+        auto dot=part.find_first_of(L".,");
+        if(dot!=wstring::npos&&(dot+1==part.size()||part.find_first_of(L".,",dot+1)!=wstring::npos))return;
+        int value=_wtoi(part.c_str());
+        if(value>=0&&value<=100)progress.set(phase,value);
+    }
+};
+// Never time out or terminate an installation/disk operation. Drain on its worker.
+bool execute(const wstring& exe,wstring args,bool metered=false,DWORD* exitCode=nullptr){
     SECURITY_ATTRIBUTES sa{sizeof(sa),nullptr,TRUE};
     Handle nul(CreateFileW(L"NUL",GENERIC_READ|GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,&sa,OPEN_EXISTING,0,nullptr));
     if(nul.value==INVALID_HANDLE_VALUE)return false;
     STARTUPINFOW si{};si.cb=sizeof(si);si.dwFlags=STARTF_USESTDHANDLES;
     si.hStdOutput=si.hStdError=si.hStdInput=nul.value;
+    Handle reader,writer;
+    if(metered&&CreatePipe(&reader.value,&writer.value,&sa,65536)&&
+       SetHandleInformation(reader.value,HANDLE_FLAG_INHERIT,0))
+        si.hStdOutput=si.hStdError=writer.value;
+    else metered=false;
     PROCESS_INFORMATION pi{};
     if(!CreateProcessW(exe.c_str(),args.data(),nullptr,nullptr,TRUE,CREATE_NO_WINDOW,nullptr,nullptr,&si,&pi))return false;
     Handle process(pi.hProcess),thread(pi.hThread);
+    writer.reset();
+    if(metered){
+        OutputMeter meter;
+        for(;;){
+            DWORD avail{},count{};char bytes[4096];
+            if(!PeekNamedPipe(reader.value,nullptr,0,nullptr,&avail,nullptr))break;
+            if(!avail){
+                if(WaitForSingleObject(process.value,35)==WAIT_TIMEOUT)continue;
+                if(!PeekNamedPipe(reader.value,nullptr,0,nullptr,&avail,nullptr)||!avail)break;
+            }
+            if(!ReadFile(reader.value,bytes,std::min(avail,DWORD(sizeof(bytes))),&count,nullptr)||!count)break;
+            meter.accept(bytes,count);
+        }
+    }
     DWORD code{};
-    return WaitForSingleObject(process.value,INFINITE)==WAIT_OBJECT_0&&GetExitCodeProcess(process.value,&code)&&!code;
+    if(WaitForSingleObject(process.value,INFINITE)!=WAIT_OBJECT_0||!GetExitCodeProcess(process.value,&code))return false;
+    if(exitCode)*exitCode=code;
+    return !code;
 }
 bool run(const wstring& args){return execute(systemFile(L"wsl.exe"),L"wsl.exe "+args);}
 struct ReleaseSource {const char *id,*repo,*title;};
@@ -189,10 +295,126 @@ J listOnline(const J& urls){
     }catch(...){errors.push_back(entry.value("url","?"));}
     return {{"ok",!entries.empty()},{"items",uniqueImages(entries)},{"errors",errors}};
 }
-bool newName(const wstring& n){
-    if(!bootName(n)||!iswalnum(n.front())||n.ends_with(L".")||!stored(L"Runtime/"+n).empty())return false;
-    auto all=query(false);
-    return all&&std::none_of(all->begin(),all->end(),[&](auto& y){return !_wcsicmp(n.c_str(),y.c_str());});
+bool installOp(const string& op){return op=="install"||op=="download"||op=="import"||op=="clone";}
+bool legalName(const wstring& name){
+    return bootName(name)&&iswalnum(name.front())&&!name.ends_with(L".");
+}
+bool taken(const wstring& name,const std::vector<wstring>& names){
+    return std::any_of(names.begin(),names.end(),[&](const auto& y){return !_wcsicmp(name.c_str(),y.c_str());})
+        ||!stored(L"Runtime/"+name).empty();
+}
+wstring freeName(wstring base,const std::vector<wstring>& names){
+    if(!legalName(base))base=L"Linux";
+    if(!taken(base,names))return base;
+    for(int i=2;i<=999;++i){
+        auto suffix=L"-"+to_wstring(i),id=base.substr(0,80-suffix.size())+suffix;
+        if(!taken(id,names))return id;
+    }
+    return {};
+}
+// Read-only preflight. Never create a directory, mount a disk or start a guest.
+bool safeFolderName(const wstring& path){
+    if(!localPath(path)||path.find(L"\\\\")!=wstring::npos)return false;
+    const auto relative=fs::path(path).relative_path();
+    for(const auto& part:relative){
+        auto name=part.wstring();
+        if(name.empty()||name.ends_with(L" ")||name.ends_with(L".")||
+           std::any_of(name.begin(),name.end(),[](wchar_t c){return c<32;}))return false;
+        auto id=name.substr(0,name.find(L'.'));
+        for(auto& c:id)c=wchar_t(towupper(c));
+        if(id==L"CON"||id==L"PRN"||id==L"NUL"||id==L"AUX"||
+           (id.size()==4&&(id.starts_with(L"COM")||id.starts_with(L"LPT"))&&iswdigit(id.back())))return false;
+    }
+    return true;
+}
+bool inside(const wstring& path,wstring base){
+    while(!base.empty()&&base.back()==L'\\')base.pop_back();
+    return !base.empty()&&path.size()>=base.size()&&!_wcsnicmp(path.c_str(),base.c_str(),base.size())&&
+        (path.size()==base.size()||path[base.size()]==L'\\');
+}
+string checkFolder(const wstring& path,const std::vector<wstring>& roots,J& result){
+    if(!safeFolderName(path))return "path";
+    for(auto& base:roots)if(inside(path,base))return "owned";
+    std::error_code ec;
+    fs::path dir(path);
+    if(fs::exists(dir,ec)){
+        if(!fs::is_directory(dir,ec))return "file";
+        if(!fs::is_empty(dir,ec))return ec?"access":"nonempty";
+        result["existing"]=true;
+    }else{
+        if(ec)return "access";
+        dir=dir.parent_path();
+        if(!fs::is_directory(dir,ec))return "parent";
+    }
+    ULARGE_INTEGER availableBytes{};
+    if(!GetDiskFreeSpaceExW(dir.c_str(),&availableBytes,nullptr,nullptr))return "access";
+    result["freeMB"]=availableBytes.QuadPart/1048576;
+    if(!availableBytes.QuadPart)return "full";
+    return "";
+}
+J inspectTarget(const J& j,const std::vector<wstring>& names,const std::vector<wstring>& roots){
+    J result={{"issue",""}};
+    auto op=j.at("op").get<string>();
+    auto name=wide(j.value("name","")),path=wide(j.value("path",""));
+    auto fail=[&](const char* reason){result["issue"]=reason;return result;};
+    if(!installOp(op)||!legalName(name))return fail("name");
+    if(taken(name,names)){
+        result["suggest"]=utf(freeName(wide(j.value("base",j.value("name",""))),names));
+        return fail("taken");
+    }
+    if(op=="import"){
+        auto file=wide(j.value("file",""));
+        if(!localPath(file)||!fs::is_regular_file(file))return fail("source");
+        if(!file.ends_with(L".wsl")){
+            if(!file.ends_with(L".tar")&&!file.ends_with(L".tar.gz")&&!file.ends_with(L".vhdx"))return fail("format");
+            if(path.empty())return fail("required");
+        }
+    }
+    if(op=="clone"){
+        auto backup=wide(j.value("backup",""));
+        if(!localPath(backup)||!backup.ends_with(L".tar")||fs::exists(backup)||!fs::is_directory(fs::path(backup).parent_path())||
+           (!path.empty()&&inside(backup,path)))return fail("archive");
+        if(path.empty())return fail("required");
+    }
+    if(!path.empty()){
+        auto issue=checkFolder(path,roots,result);
+        if(issue=="nonempty"){
+            auto child=(fs::path(path)/name).wstring();J check;
+            if(checkFolder(child,roots,check).empty())result["child"]=utf(child);
+        }
+        result["issue"]=issue;
+    }
+    return result;
+}
+J checkTarget(const J& j){
+    try{
+        auto names=query(false);
+        if(!names)return {{"issue","inventory"}};
+        std::vector<wstring> roots;
+        if(!j.value("path","").empty())for(auto& x:*names){
+            auto base=disk(x).value("location","");
+            if(!base.empty())roots.push_back(wide(base));
+        }
+        return inspectTarget(j,*names,roots);
+    }catch(...){return {{"issue","access"}};}
+}
+std::future<J> targetProbe;
+J nextProbe;
+void pollProbe(){
+    if(targetProbe.valid()&&done(targetProbe)){
+        auto result=targetProbe.get();
+        if(nextProbe.is_null())send({{"targetCheck",result}});
+    }
+    if(!targetProbe.valid()&&!nextProbe.is_null()){
+        auto input=std::exchange(nextProbe,J(nullptr));
+        targetProbe=std::async(std::launch::async,[input]{
+            auto result=checkTarget(input);result["ticket"]=input.at("ticket");return result;
+        });
+    }
+}
+void probe(const J& j){
+    require(j.at("ticket").is_number_integer()&&installOp(j.at("op").get<string>())&&j.dump().size()<16384);
+    nextProbe=j;pollProbe();
 }
 bool offline(const wstring& name){
     auto list=query(true);
@@ -201,6 +423,12 @@ bool offline(const wstring& name){
 bool emptyFolder(const wstring& path){
     return localPath(path)&&(!fs::exists(path)||(fs::is_directory(path)&&fs::is_empty(path)));
 }
+// An explicit opt-in is required. A missing or invalid export path never authorizes data loss.
+bool deleteWithoutBackup(const J& j){
+    return j.value("op","")=="delete"&&j.value("withoutBackup",false)&&j.contains("backup")&&j.at("backup")==""&&
+        j.contains("match")&&j.at("match")==j.at("machine")&&bootName(wide(j.at("machine")));
+}
+#include "image_transfer.hpp"
 J perform(const J& j){
     auto op=j.at("op").get<string>();
     auto m=wide(j.value("machine","")),path=wide(j.value("path","")),name=wide(j.value("name",""));
@@ -208,31 +436,74 @@ J perform(const J& j){
     if(op=="list")return listOnline(j.at("feeds"));
     if(op=="update")return ok(run(L"--update --web-download"));
     if(op=="install"||op=="import"||op=="download"){
-        require(newName(name)&&(path.empty()||emptyFolder(path)));
+        auto check=[&]()->J{
+            auto result=checkTarget(j);
+            if(result["issue"]=="")return nullptr;
+            return {{"ok",false},{"issue",result["issue"]}};
+        };
+        if(auto error=check();!error.is_null())return error;
+        auto registered=[&](bool started)->J{
+            if(!started)return {{"ok",false},{"issue","wsl"}};
+            progress.set("registration");
+            auto found=query(false);
+            if(!found)return {{"ok",false},{"issue","unverified"}};
+            if(std::none_of(found->begin(),found->end(),[&](const auto& y){return !_wcsicmp(name.c_str(),y.c_str());}))
+                return {{"ok",false},{"issue","unverified"}};
+            return ok(true);
+        };
         auto suffix=L" --name "+name+L" --no-launch"+(path.empty()?wstring{}:L" --location "+quotedArg(path));
-        if(op=="install"){
-            auto id=wide(j.at("id"));require(bootName(id));
-            return ok(run(L"--install "+id+L" --web-download"+suffix));
-        }
         if(op=="import"){
             auto file=wide(j.at("file"));require(localPath(file)&&fs::is_regular_file(file));
-            if(j.contains("expectedHash"))require(hashFile(file)==wide(j.at("expectedHash")));
+            if(j.contains("expectedHash")){progress.set("verify");require(hashFile(file)==wide(j.at("expectedHash")));}
+            if(j.contains("expectedHash"))if(auto error=check();!error.is_null())return error;
+            progress.set("import");
             auto ext=fs::path(file).extension().wstring();
-            if(ext==L".wsl")return ok(run(L"--install --from-file "+quotedArg(file)+suffix));
+            if(ext==L".wsl")return registered(run(L"--install --from-file "+quotedArg(file)+suffix));
             require(!path.empty()&&(ext==L".tar"||ext==L".vhdx"||file.ends_with(L".tar.gz")));
-            return ok(run(L"--import "+name+L" "+quotedArg(path)+L" "+quotedArg(file)+(ext==L".vhdx"?L" --vhd":L" --version 2")));
+            return registered(run(L"--import "+name+L" "+quotedArg(path)+L" "+quotedArg(file)+(ext==L".vhdx"?L" --vhd":L" --version 2")));
         }
-        auto url=wide(j.at("url")),sha=wide(j.at("sha"));require(https(url)&&checksum(sha));
-        wchar_t temp[MAX_PATH]{};auto len=GetTempPathW(MAX_PATH,temp);require(len&&len<MAX_PATH);
-        GUID id{};require(SUCCEEDED(CoCreateGuid(&id)));wchar_t str[64]{};StringFromGUID2(id,str,64);
-        auto dir=fs::path(temp)/str;require(fs::create_directory(dir));
-        auto file=dir/L"image.wsl";
-        struct Temp {fs::path f;~Temp(){std::error_code ec;fs::remove(f,ec);fs::remove(f.parent_path(),ec);}} cleanup{file};
-        if(!execute(systemFile(L"curl.exe"),L"curl.exe -q -fsSL --proto =https --proto-redir =https --max-time 3600 -o "+quotedArg(file.wstring())+L" "+quotedArg(url)))return ok(false);
+        Scratch scratch;
+        auto failure=[](const string& issue)->J{return {{"ok",false},{"issue",issue}};};
+        wstring url,sha;
+        if(op=="install"){
+            auto id=wide(j.at("id"));require(bootName(id));
+            progress.set("source");
+            auto manifest=scratch.dir/L"catalog.json";
+            auto error=receive(manifest,L"https://raw.githubusercontent.com/microsoft/WSL/master/distributions/DistributionInfo.json",false);
+            if(!error.empty())return failure(error=="network"?"catalog":error);
+            J image;
+            try{
+                std::ifstream in(manifest,std::ios::binary);
+                image=microsoftImage(J::parse(in),utf(id));
+            }catch(...){return failure("catalog");}
+            if(image.contains("missing"))return failure("catalog");
+            if(image.contains("legacy")){
+                if(auto problem=check();!problem.is_null())return problem;
+                if(!progress.seal())return failure("cancelled");
+                progress.set("legacy");
+                DWORD exitCode{};
+                auto installed=execute(systemFile(L"wsl.exe"),L"wsl.exe --install "+id+L" --web-download"+suffix,true,&exitCode);
+                auto result=registered(installed);
+                if(exitCode)result["exitCode"]=exitCode;
+                return result;
+            }
+            url=wide(image.at("url"));sha=wide(image.at("sha"));
+        }else{
+            url=wide(j.at("url"));sha=wide(j.at("sha"));require(https(url)&&checksum(sha));
+        }
+        auto file=scratch.dir/L"image.wsl";
+        progress.set("download");
+        auto error=receive(file,url,true);
+        if(!error.empty())return failure(error);
         Handle guard(CreateFileW(file.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr));
         require(guard.value!=INVALID_HANDLE_VALUE);
-        if(_wcsicmp(hashFile(file).c_str(),sha.c_str()))return {{"ok",false},{"reason","SHA-256"}};
-        return ok(run(L"--install --from-file "+quotedArg(file.wstring())+suffix));
+        progress.set("verify");
+        if(progress.stopped())return failure("cancelled");
+        if(_wcsicmp(hashFile(file).c_str(),sha.c_str()))return failure("digest");
+        if(auto problem=check();!problem.is_null())return problem;
+        if(!progress.seal())return failure("cancelled");
+        progress.set("install");
+        return registered(run(L"--install --from-file "+quotedArg(file.wstring())+suffix));
     }
     require(bootName(m));
     if(op=="audit"||op=="clean"||op=="trim"||op=="packages"||op=="upgrade"){
@@ -258,20 +529,35 @@ J perform(const J& j){
     }
     require(offline(m)&&disk(m).at("identity")==j.at("identity"));
     if(op=="export"||op=="clone"||op=="delete"||op=="compact"||op=="move"){
+        if(deleteWithoutBackup(j)){
+            progress.set("delete");
+            return ok(offline(m)&&disk(m).at("identity")==j.at("identity")&&run(L"--unregister "+m));
+        }
+        if(op=="clone"){
+            auto result=checkTarget(j);
+            if(result["issue"]!="")return {{"ok",false},{"issue",result["issue"]}};
+        }
         auto backup=wide(j.at("backup"));
         require(localPath(backup)&&backup.ends_with(L".tar")&&!fs::exists(backup)&&fs::is_directory(fs::path(backup).parent_path()));
         if(op=="move"||op=="clone")require(emptyFolder(path));
-        if(op=="clone")require(newName(name));
         if(op=="delete")require(wide(j.at("match"))==m);
         auto base=wide(disk(m).at("location"));
         auto under=[](wstring f,wstring dir){if(!dir.ends_with(L"\\"))dir+=L"\\";return !_wcsnicmp(f.c_str(),dir.c_str(),dir.size());};
         require(!under(backup,base)&&(path.empty()||(!under(path,base)&&!under(backup,path))));
+        progress.set("export");
         require(run(L"--export "+m+L" "+quotedArg(backup))&&fs::file_size(backup)>1024);
+        progress.set("verify");
         auto sha=hashFile(backup);require(checksum(sha));
         J result={{"backup",utf(backup)},{"sha",utf(sha)},{"ok",false}};
         if(!offline(m)||disk(m).at("identity")!=j.at("identity"))return result;
+        progress.set(op);
         if(op=="export")result["ok"]=true;
-        if(op=="clone"&&newName(name)&&emptyFolder(path))result["ok"]=run(L"--import "+name+L" "+quotedArg(path)+L" "+quotedArg(backup)+L" --version 2");
+        if(op=="clone"){
+            auto again=j;again["op"]="install";
+            auto check=checkTarget(again);
+            if(check["issue"]!="")result["issue"]=check["issue"];
+            else result["ok"]=run(L"--import "+name+L" "+quotedArg(path)+L" "+quotedArg(backup)+L" --version 2");
+        }
         if(op=="move"&&emptyFolder(path))result["ok"]=run(L"--manage "+m+L" --move "+quotedArg(path));
         if(op=="compact")result["ok"]=run(L"--manage "+m+L" --compact");
         if(op=="delete"){
@@ -284,10 +570,16 @@ J perform(const J& j){
     return ok(false);
 }
 J state(){
-    return {{"feeds",feeds},{"suggestions",suggested()},{"cache",items.empty()?cached():J::array()},{"items",items},{"active",utf(active)},{"target",utf(target)},{"result",lastResult}};
+    return {{"feeds",feeds},{"suggestions",suggested()},{"cache",items.empty()?cached():J::array()},{"items",items},{"active",utf(active)},{"target",utf(target)},{"index",catalogIndex},{"progress",progress.snapshot()},{"result",lastResult}};
 }
 void finish(){
-    if(!done(task))return;
+    pollProbe();
+    if(!task.valid())return;
+    if(!done(task)){
+        auto value=progress.snapshot();
+        if(sentProgress!=value){sentProgress=value;send({{"centerProgress",value}});}
+        return;
+    }
     try{lastResult=task.get();}catch(...){lastResult={{"ok",false}};}
     lastResult["op"]=utf(active);lastResult["machine"]=utf(target);
     if(target.size()&&lastResult.value("ok",false)&&runtimes.contains(target)&&
@@ -309,10 +601,12 @@ void finish(){
         }
     }
     if(lastResult.value("ok",false)&&active==L"delete"){
-        runtimes.erase(target);storeText(L"Hold/"+target,L"");
+        runtimes.erase(target);clearGuest(target);storeText(L"BootPaused/"+target,L"");
     }
-    auto msg=active+(lastResult.value("ok",false)?L" · OK":tr(L" · Failed",L" · Ошибка"));
-    active.clear();record(target.empty()?L"WSL":target,msg);
+    if(progress.stopped()&&lastResult.value("issue","")!="cancelFailed")lastResult={{"ok",false},{"op",utf(active)},{"machine",utf(target)},{"issue","cancelled"}};
+    auto msg=active+(lastResult.value("issue","")=="cancelled"?tr(L" · Cancelled",L" · Отменено"):lastResult.value("ok",false)?L" · OK":tr(L" · Failed",L" · Ошибка"));
+    lastResult["index"]=catalogIndex;
+    catalogIndex=-1;progress.set("");sentProgress=nullptr;active.clear();record(target.empty()?L"WSL":target,msg);
     send({{"center",state()},{"exports",load(L"Exports.v1",J::array())}});
 }
 void dispatch(J j){
@@ -323,7 +617,7 @@ void dispatch(J j){
         std::set<string> unique;
         for(auto& row:list)require(row.size()==2&&https(wide(row.at("url")))&&row.at("on").is_boolean()&&unique.insert(row.at("url").get<string>()).second);
         storeText(feedsKey,dump(list));require(load(feedsKey,J::array())==list);feeds=list;items=J::array();storeText(cacheKey,L"[]");
-        active=L"list";target.clear();
+        active=L"list";target.clear();progress.set("list");
         task=std::async(std::launch::async,listOnline,feeds);
         send({{"center",state()}});return;
     }
@@ -333,7 +627,7 @@ void dispatch(J j){
     if(op=="list")j["feeds"]=feeds;
     else if(op=="update")require(m.empty());
     else if(op=="install"||op=="download"||op=="import"){
-        require(m.empty()&&bootName(wide(j.at("name"))));
+        require(m.empty()&&legalName(wide(j.at("name"))));
         if(op=="download"&&j.contains("catalogSource")){
             require(std::any_of(items.begin(),items.end(),[&](auto& r){
                 return r.contains("sha")&&r.at("source")==j.at("catalogSource")&&r.at("url")==j.at("url")&&r.at("sha")==j.at("sha");
@@ -355,20 +649,49 @@ void dispatch(J j){
                     stored(L"Sequence.v1").find(m)!=wstring::npos)
                     return notice(tr(L"Remove startup dependencies first",L"Сначала снимите привязки автозапуска и правил"));
                 require(wide(j.at("match"))==m);
+                require(j.at("backup").is_string()&&(j.at("backup")==""?deleteWithoutBackup(j):!j.value("withoutBackup",false)));
             }
         }else require((op=="audit"||op=="clean"||op=="upgrade"||op=="packages"||op=="trim")&&isUp(m)&&!runtimes.at(m).paused());
     }
     if(op!="list"&&op!="audit"&&op!="packages"){
         auto prompt=tr(L"Confirm operation",L"Подтвердите операцию")+wstring(L" · ")+wide(op)+L"\n"+m;
-        for(auto field:{"id","name","url","file","sha","path","backup"})if(j.contains(field)&&j.at(field)!="")prompt+=L"\n"+wide(j.at(field));
-        if(op=="compact"||op=="move"||op=="delete")prompt+=tr(L"\nExport and verify TAR before continuing. Keep the computer on.",L"\nСначала будет проверена копия TAR. Не выключайте ПК.");
+        if(installOp(op)){
+            require(legalName(wide(j.at("name"))));
+            prompt=tr(L"Create a separate WSL distribution?",L"Создать отдельный дистрибутив WSL?");
+            if(op=="install")prompt+=wstring(L"\nMicrosoft WSL · ")+wide(j.at("id"));
+            if(op=="clone")prompt+=wstring(tr(L"\nSource: ",L"\nИсточник: "))+m;
+            for(auto field:{"url","file","sha","backup"})if(j.contains(field))prompt+=L"\n"+wide(j.at(field));
+            prompt+=wstring(tr(L"\nNew name: ",L"\nНовое имя: "))+wide(j.at("name"));
+            prompt+=wstring(tr(L"\nLocation: ",L"\nПапка: "))+(j.value("path","").empty()?wstring(tr(L"WSL default",L"По умолчанию WSL")):wide(j.at("path")));
+            prompt+=tr(L"\nExisting installations will be kept. No automatic launch.",L"\nСуществующие установки сохранятся. Первый запуск вручную.");
+        }else for(auto field:{"path","backup"})if(j.contains(field)&&j.at(field)!="")prompt+=L"\n"+wide(j.at(field));
+        if(deleteWithoutBackup(j))prompt+=tr(L"\nNO BACKUP. Pulse will permanently remove this distribution without exporting it.",L"\nБЕЗ РЕЗЕРВНОЙ КОПИИ. Pulse удалит дистрибутив без экспорта TAR.");
+        else if(op=="compact"||op=="move"||op=="delete")prompt+=tr(L"\nExport and verify TAR before continuing. Keep the computer on.",L"\nСначала будет проверена копия TAR. Не выключайте ПК.");
         if(op=="delete")prompt+=tr(L"\nPermanent deletion of all distribution data.",L"\nВсе данные дистрибутива будут удалены безвозвратно.");
         if(op=="trim")prompt+=tr(L"\nRun fstrim / as Linux root to mark unused blocks. Files are unchanged. VHDX size may stay the same.",L"\nВыполнить fstrim / от root Linux и отметить свободные блоки. Файлы сохранятся. Размер VHDX может остаться прежним.");
         if(op=="upgrade"||op=="clean")prompt+=tr(L"\nRuns as Linux root. Services may restart.",L"\nВыполняется от root Linux. Возможен перезапуск служб.");
         if(op=="download"||op=="import")prompt+=tr(L"\nOnly install images from trusted publishers.",L"\nУстанавливайте образы только из доверенных источников.");
         if(!approve(prompt))return;
     }
-    target=m;active=wide(op);
+    target=m.empty()?wide(j.value("name","")):m;active=wide(op);
+    catalogIndex=-1;
+    if(op=="import"){
+        auto savedExports=load(L"Exports.v1",J::array());
+        for(size_t i=0;i<savedExports.size();++i)if(savedExports[i].value("path","")==j.value("file","")){
+            catalogIndex=int(i);break;
+        }
+    }
+    if(op=="install"||(op=="download"&&j.contains("catalogSource"))){
+        for(size_t i=0;i<items.size();++i){
+            auto& row=items.at(i);
+            if(op=="install"?(row["source"]=="WSL"&&row["id"]==j["id"]):
+               (row["source"]==j["catalogSource"]&&row.value("url","")==j.value("url",""))){
+                catalogIndex=int(i);break;
+            }
+        }
+    }
+    if(op=="install"||op=="download")progress.begin();
+    else progress.set(op=="import"?"prepare":op);
     task=std::async(std::launch::async,perform,j);
     send({{"center",state()}});
 }

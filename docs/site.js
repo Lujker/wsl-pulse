@@ -9,13 +9,11 @@ function setLanguage(ru) {
   for (const link of document.querySelectorAll('[data-guide]')) {
     link.href = `https://github.com/Lujker/wsl-pulse/blob/main/docs/guides/${link.dataset.guide}${ru ? '.ru' : ''}.md`;
   }
-  const workflow = document.getElementById('workflow');
-  workflow.href = ru ? 'board-ru.png' : 'board.png';
-  workflow.querySelector('img').src = workflow.href;
-  const explorer = document.getElementById('explorer');
-  const screenshot = ru ? 'explorer-ru.png' : 'explorer.png';
-  explorer.href = screenshot;
-  explorer.querySelector('img').src = screenshot;
+  for (const [id, file] of Object.entries({overview: 'overview', events: 'events', workflow: 'board', explorer: 'explorer'})) {
+    const link = document.getElementById(id);
+    link.href = file + (ru ? '-ru.png' : '.png');
+    link.querySelector('img').src = link.href;
+  }
   for (const item of translations) item.node.textContent = ru ? item.ru : item.en;
 }
 const requested = new URLSearchParams(location.search).get('lang');

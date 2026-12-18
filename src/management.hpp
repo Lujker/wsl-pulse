@@ -65,12 +65,14 @@ inline J windowsServices(){
             auto cfg=reinterpret_cast<QUERY_SERVICE_CONFIGW*>(config.data());
             DWORD mode=detail.h&&QueryServiceConfigW(detail.h,cfg,DWORD(config.size()),&needed)?cfg->dwStartType:99;
             wstring path=mode==99?L"":executableOf(cfg->lpBinaryPathName?cfg->lpBinaryPathName:L"");
+            J dependencies=J::array();
+            if(mode!=99&&cfg->lpDependencies)for(auto p=cfg->lpDependencies;*p;p+=wcslen(p)+1)dependencies.push_back(utf(p));
             string description;
             if(detail.h&&QueryServiceConfig2W(detail.h,SERVICE_CONFIG_DESCRIPTION,config.data(),DWORD(config.size()),&needed)){
                 auto text=reinterpret_cast<SERVICE_DESCRIPTIONW*>(config.data())->lpDescription;
                 if(text&&text[0]!=L'@')description=utf(text);
             }
-            rows.push_back({{"description",description},{"id",utf(svc.lpServiceName)},{"name",utf(svc.lpDisplayName)},
+            rows.push_back({{"deps",dependencies},{"description",description},{"id",utf(svc.lpServiceName)},{"name",utf(svc.lpDisplayName)},
                 {"pid",status.dwProcessId},{"state",status.dwCurrentState},{"mode",mode},
                 {"stop",bool(status.dwControlsAccepted&SERVICE_ACCEPT_STOP)}});
             if((mode==SERVICE_AUTO_START||mode==SERVICE_DEMAND_START)&&!path.empty()){
@@ -90,10 +92,18 @@ inline J windowsServices(){
         if(complete)return {{"rows",std::move(rows)},{"icons",icons.batch}};
     }
 }
-inline wstring windowsControl(wstring name,bool start,bool ru){
+inline wstring windowsControl(wstring name,bool start,bool ru,bool restart=false){
     ServiceHandle scm{OpenSCManagerW(nullptr,nullptr,SC_MANAGER_CONNECT)};
-    ServiceHandle svc{scm.h?OpenServiceW(scm.h,name.c_str(),start?SERVICE_START:SERVICE_STOP):nullptr};
+    ServiceHandle svc{scm.h?OpenServiceW(scm.h,name.c_str(),restart?(SERVICE_START|SERVICE_STOP|SERVICE_QUERY_STATUS):start?SERVICE_START:SERVICE_STOP):nullptr};
     SERVICE_STATUS state{};
+    if(svc.h&&restart){
+        if(!ControlService(svc.h,SERVICE_CONTROL_STOP,&state))return name+L" · Windows "+to_wstring(GetLastError());
+        for(int i=0;i<100&&state.dwCurrentState==SERVICE_STOP_PENDING;i++){
+            Sleep(100);if(!QueryServiceStatus(svc.h,&state))break;
+        }
+        if(state.dwCurrentState!=SERVICE_STOPPED)return name+L" · Windows "+to_wstring(ERROR_TIMEOUT);
+        start=true;
+    }
     if(svc.h&&(start?StartServiceW(svc.h,0,nullptr):ControlService(svc.h,SERVICE_CONTROL_STOP,&state)))
         return name+(ru?L" · Запрос принят":L" · Request accepted");
     auto code=GetLastError();
