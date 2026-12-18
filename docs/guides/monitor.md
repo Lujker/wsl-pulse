@@ -10,6 +10,8 @@ Select **Widgets**. Drag headers to reorder cards or focus one and use Alt + arr
 
 Six widgets are visible initially. Add disk space, network activity, WSL services or system alerts to the charts, hardware, distributions, top consumers, five-minute changes and automations. Use the down arrow to expand a summary. Changes use the available observation period while samples accumulate. WSL process memory is RSS and can include shared pages.
 
+**Graphics.** Overview shows one card per model and removes duplicate reports of the same adapter. If Windows reports multiple adapters of one model, hover over the card or right-click it and select **Details**. The number of Windows entries can differ from the physical GPU count. Dedicated memory below 1 GiB is shown in MiB.
+
 ## Track a process
 
 In **Resources**, switch between grouped and flat lists. Use the column filters or search by name or PID. Hovering pauses the sort while rows continue to update. Green marks a new process. The lightning button toggles the resource heatmap.

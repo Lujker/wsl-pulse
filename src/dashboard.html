@@ -1594,9 +1594,9 @@ let hardware=null
 const verifiedMemory=m=>Number.isInteger(m.modules)&&m.modules>0&&Number.isInteger(m.slots)&&m.slots>=m.modules
 function systemStrip(){
  const cards=[],h=hardware||{}
- function card(i,label,title,a,b=''){
-   const detail=[title,a,b].filter(Boolean).join(' · ')
-   cards.push(btn('device:'+i,'<span class="h" style="color:'+colors[i]+'">'+I(['chip','dimm','drive','lan','video'][i],15)+'<small>'+esc(label)+'</small></span><b>'+esc(title)+'</b><small>'+esc(a)+'</small><small>'+esc(b)+'</small>','device',tip(detail+' · '+tr(metrics[i]))))
+ function card(i,label,title,a,b='',more=''){
+   const detail=[title,a,b,more].filter(Boolean).join(' · ')
+   cards.push(btn('device:'+i,'<span class="h" style="color:'+colors[i]+'">'+I(['chip','dimm','drive','lan','video'][i],15)+'<small>'+esc(label)+'</small></span><b>'+esc(title)+'</b><small>'+esc(a)+'</small><small>'+esc(b)+'</small>','device',tip(detail+' · '+tr(metrics[i]))+(more?' data-details="'+esc(more)+'"':'')))
  }
  const parts=(...v)=>v.filter(Boolean).join(' · ')
  for(const c of h.cpu||[])card(0,T('Processor','Процессор'),c.name||'CPU',parts(c.cores&&c.cores+T(' cores',' ядер'),c.threads&&c.threads+T(' threads',' потоков')),c.mhz?(c.mhz/1000).toFixed(2)+' GHz':'')
@@ -1608,7 +1608,19 @@ function systemStrip(){
  }
  for(const d of h.disks||[])card(2,parts(tr('Disk'),d.letters?.trim()),d.name||tr('Disk'),parts(d.media,d.bus),d.gib?Math.round(d.gib)+' GiB':'')
  for(const n of h.network||[])card(3,tr(n.type),n.name||n.type,n.mbps>=1000?+(n.mbps/1000).toFixed(2)+' Gbps':n.mbps?n.mbps+' Mbps':'')
- for(const g of h.gpu||[])card(4,T('Graphics','Видеокарта'),g.name||'GPU',g.gib?g.gib.toFixed(1)+' GiB VRAM':'')
+ // One overview tile per model. Keep distinct Windows entries in Details,
+ // without treating the number of logical adapters as a physical board count.
+ const models=new Map()
+ for(const g of h.gpu||[]){
+   const name=(g.name||'').trim().replace(/\s+/g,' '),key=name?name.toLowerCase():Symbol()
+   if(!models.has(key))models.set(key,{name:name||'GPU',memory:[]})
+   models.get(key).memory.push(g.gib>0?(g.gib<1?Math.round(g.gib*1024)+' MiB':g.gib.toFixed(1)+' GiB'):'')
+ }
+ for(const {name,memory} of models.values()){
+   const sizes=[...new Set(memory.filter(Boolean))]
+   const more=memory.length>1?T('Windows adapter entries','Записи адаптеров Windows')+' · '+memory.map((v,i)=>'#'+(i+1)+' '+(v||'—')).join(' / '):''
+   card(4,T('Graphics','Видеокарта'),name,sizes.length?sizes.join(' / ')+' VRAM':'','',more)
+ }
  if(!cards.length)return ''
  return '<section class="deviceGrid box" aria-label="'+T('This PC','Этот компьютер')+'">'+cards.join('')+'</section>'
 }
@@ -7436,6 +7448,7 @@ function deviceMenu(el,e){
  const n=+el.dataset.a.split(':')[1],m=hardware?.ram
  let extra=hardware?.board?.model?' · '+hardware.board.model:''
  let lines=[...el.querySelectorAll('b,small')].map(x=>x.textContent).filter(Boolean)
+ if(el.dataset.details)lines.push(el.dataset.details)
  if(n===1&&m){
     if(hardware.dimms)lines.push(hardware.dimms.join(' + ')+' GiB')
     if(m.reported)lines.push('SMBIOS · '+m.reported+T(' reported',' по данным прошивки'))

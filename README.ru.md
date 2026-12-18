@@ -16,7 +16,7 @@ Windows 10/11 x64 · Microsoft Edge WebView2 Runtime · Английский и 
 
 Для обновления откройте **О программе → Обновления WSL Pulse**. Если используете службу, после установки [обновите её разрешения](docs/guides/install.ru.md).
 
-**[Новое в 1.12.3](https://github.com/Lujker/wsl-pulse/releases/tag/v1.12.3)** · Настройте виджеты обзора, следите за запуском и завершением процессов Windows и WSL и выбирайте, когда Pulse сможет снова запустить дистрибутив.
+**[Новое в 1.12.4](https://github.com/Lujker/wsl-pulse/releases/tag/v1.12.4)** · В «Обзоре» у каждой модели видеокарты теперь одна карточка. Подробности об адаптерах доступны по ПКМ.
 
 [![Обзор с демонстрационными показателями Windows и WSL](docs/overview-ru.png)](docs/guides/monitor.ru.md)
 

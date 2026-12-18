@@ -16,7 +16,7 @@ Windows 10/11 x64 · Microsoft Edge WebView2 Runtime · English and Russian. Dow
 
 Already using Pulse? Open **About → WSL Pulse updates**. If you use the optional service, [refresh its permissions](docs/guides/install.md) after installation.
 
-**[New in 1.12.3](https://github.com/Lujker/wsl-pulse/releases/tag/v1.12.3)** · Arrange Overview widgets, follow Windows and WSL processes in a live event list, and control which distributions stay stopped.
+**[New in 1.12.4](https://github.com/Lujker/wsl-pulse/releases/tag/v1.12.4)** · Overview now shows one card per graphics model. Right-click a card to see adapter details.
 
 [![Overview with sample Windows and WSL readings](docs/overview.png)](docs/guides/monitor.md)
 

@@ -4,6 +4,23 @@
 #include <cassert>
 #include <iostream>
 
+void graphicsTests(){
+    using desk::equipment::graphics;
+    DXGI_ADAPTER_DESC1 xe{};
+    wcscpy_s(xe.Description,L"Intel(R) Iris(R) Xe Graphics");
+    xe.DedicatedVideoMemory=128ull*1024*1024;
+    xe.AdapterLuid.LowPart=42;
+    auto software=xe;software.Flags=DXGI_ADAPTER_FLAG_SOFTWARE;
+    auto one=graphics({software,xe,xe});
+    assert(one.size()==1&&one[0]["gib"]==0.125&&one[0].size()==2);
+    auto second=xe;second.AdapterLuid.HighPart=1;
+    assert(graphics({xe,second,xe}).size()==2);
+    assert(graphics({xe}).size()==1); // new scan
+    xe.AdapterLuid={};
+    assert(graphics({xe,xe}).size()==2); // no evidence of shared identity
+    assert(graphics({software}).empty()&&graphics({}).empty());
+}
+
 void ruleTests(){
     using namespace dashboard;
     J r={{"name","Watch"},{"machine","Demo"},{"t",2},{"c",3},{"a",1},{"next",-1},{"on",true},{"limit",88},{"script",0},{"unit","user/example.timer"}};
@@ -899,12 +916,12 @@ void updateTests(){
     using dashboard::J;
     namespace app=desk::updates;
     J asset={{"name",app::fileName},{"size",1700000},{"state","uploaded"},
-        {"browser_download_url","https://github.com/Lujker/wsl-pulse/releases/download/v1.12.3/WSL-Pulse-Setup-x64.exe"},
+        {"browser_download_url","https://github.com/Lujker/wsl-pulse/releases/download/v1.12.4/WSL-Pulse-Setup-x64.exe"},
         {"digest","sha256:"+std::string(64,'a')}};
-    J r={{"draft",false},{"prerelease",false},{"tag_name","v1.12.3"},{"assets",J::array({asset})}};
+    J r={{"draft",false},{"prerelease",false},{"tag_name","v1.12.4"},{"assets",J::array({asset})}};
     assert(app::inspectRelease(r,"1.9.9")["phase"]=="available");
-    for(auto v:{"1.9.0","1.10.0","1.11.0-preview.4","1.11.0-preview.5","1.11.0","1.12.1-preview.1","1.12.2-preview.1","1.12.2-preview.2","1.12.2-preview.3","1.12.2","1.12.3-preview.1","1.12.3-preview.8"})assert(app::inspectRelease(r,v)["phase"]=="available");
-    for(auto v:{"1.12.3","2.0.0-preview.1"})assert(app::inspectRelease(r,v)["phase"]=="current");
+    for(auto v:{"1.9.0","1.10.0","1.11.0-preview.4","1.11.0-preview.5","1.11.0","1.12.1-preview.1","1.12.2-preview.1","1.12.2-preview.2","1.12.2-preview.3","1.12.2","1.12.3-preview.1","1.12.3-preview.8","1.12.3","1.12.4-preview.1"})assert(app::inspectRelease(r,v)["phase"]=="available");
+    for(auto v:{"1.12.4","2.0.0-preview.1"})assert(app::inspectRelease(r,v)["phase"]=="current");
     auto rejected=[](J x){try{app::inspectRelease(x,"1.9.0");return false;}catch(...){return true;}};
     for(auto tag:{"v1.11.0-rc","v1.10","v1.11.0.1","v2/../a","v01.10.0"}){auto x=r;x["tag_name"]=tag;assert(rejected(x));}
     for(auto k:{"draft","prerelease"}){auto x=r;x[k]=true;assert(rejected(x));}
@@ -1256,6 +1273,7 @@ int main(int argc,char** argv) {
         }
         return n==2?0:1;
     }
+    graphicsTests();
     ruleTests();
     libraryTests();
     modeTests();

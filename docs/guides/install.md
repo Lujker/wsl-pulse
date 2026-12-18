@@ -12,7 +12,7 @@
 
 The binaries are unsigned. Use the official releases linked above. Before a manual update or removal of the app, right-click the tray icon and choose **Exit monitor**. Uninstall the setup version from Windows Apps. For the portable version, remove the extracted executable.
 
-The dashboard requires Microsoft Edge WebView2 Runtime. Monitoring works with standard user permissions. [Read the release notes](https://github.com/Lujker/wsl-pulse/releases/tag/v1.12.3)
+The dashboard requires Microsoft Edge WebView2 Runtime. Monitoring works with standard user permissions. [Read the release notes](https://github.com/Lujker/wsl-pulse/releases/tag/v1.12.4)
 
 ## Set up WSL and Docker
 

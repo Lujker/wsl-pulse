@@ -42,9 +42,22 @@ unsigned verifiedSlots(const wstring& maker,const wstring& model,int modules){
        (is(model,L"B460M-A PRO (MS-7C88)")||is(model,L"B460M-A PRO"))&&modules>0&&modules<=2)return 2;
     return 0;
 }
+// Adapter LUIDs are meaningful only within this scan. Keep them out of the UI
+// and never discard a second adapter merely because its model name matches.
+J graphics(const std::vector<DXGI_ADAPTER_DESC1>& adapters){
+    J result=J::array();
+    std::set<std::pair<LONG,DWORD>> seen;
+    for(const auto& desc:adapters){
+        if(desc.Flags&DXGI_ADAPTER_FLAG_SOFTWARE)continue;
+        const auto id=desc.AdapterLuid;
+        if((id.HighPart||id.LowPart)&&!seen.emplace(id.HighPart,id.LowPart).second)continue;
+        result.push_back({{"name",utf(desc.Description)},{"gib",desc.DedicatedVideoMemory/1073741824.}});
+    }
+    return result;
+}
 J scan(){
     Apartment apt;
-    J result={{"cpu",J::array()},{"disks",J::array()},{"gpu",J::array()},{"network",J::array()}};
+    J result={{"cpu",J::array()},{"disks",J::array()},{"network",J::array()}};
     ComPtr<IWbemLocator> locator;
     CoCreateInstance(CLSID_WbemLocator,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&locator));
     Provider cim(locator.Get(),L"ROOT\\CIMV2");
@@ -121,13 +134,14 @@ J scan(){
             result["network"].push_back({{"name",utf(nic.Description)},{"type",nic.Type==71?"Wi-Fi":nic.Type==6?"Ethernet":"Network"},{"mbps",nic.ReceiveLinkSpeed==~0ull?0:nic.ReceiveLinkSpeed/1000000}});
         }
     }
+    std::vector<DXGI_ADAPTER_DESC1> adapters;
     ComPtr<IDXGIFactory1> factory;
     if(SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))))for(UINT i=0;i<16;++i){
         ComPtr<IDXGIAdapter1> graphicsAdapter;DXGI_ADAPTER_DESC1 desc{};
         if(FAILED(factory->EnumAdapters1(i,&graphicsAdapter)))break;
-        if(SUCCEEDED(graphicsAdapter->GetDesc1(&desc))&&!(desc.Flags&DXGI_ADAPTER_FLAG_SOFTWARE))
-            result["gpu"].push_back({{"name",utf(desc.Description)},{"gib",desc.DedicatedVideoMemory/1073741824.}});
+        if(SUCCEEDED(graphicsAdapter->GetDesc1(&desc)))adapters.push_back(desc);
     }
+    result["gpu"]=graphics(adapters);
     return result;
 }
 void publish(){if(cache.is_object())primary.send({{"equipment",cache}});}
